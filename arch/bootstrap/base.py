@@ -420,6 +420,11 @@ def _check_real_statistic(base: np.ndarray) -> None:
         )
 
 
+def _is_bool_array(value: Any) -> bool:
+    """Whether the value is an ndarray of Booleans, which includes a 0-d array."""
+    return isinstance(value, np.ndarray) and value.dtype.kind == "b"
+
+
 def _check_null(null: Any) -> Float64Array:
     """
     Check the null of pvalues before func is evaluated.
@@ -445,12 +450,16 @@ def _check_null(null: Any) -> Float64Array:
         If the null has more than 1 dimension, or contains NaN or inf.
     """
     arr: np.ndarray | None = None
-    if _is_real(null):
+    # np.timedelta64 is a subclass of np.signedinteger
+    if _is_real(null) and not isinstance(null, np.timedelta64):
         try:
             arr = np.asarray(float(null))
         except OverflowError:  # A Python int that is too large for a float
             arr = np.asarray(np.inf)
-    elif not (isinstance(null, (list, tuple)) and any(_is_bool(item) for item in null)):
+    elif not (
+        isinstance(null, (list, tuple))
+        and any(_is_bool(item) or _is_bool_array(item) for item in null)
+    ):
         try:
             arr = np.asarray(null)
         except (TypeError, ValueError):  # For example, a ragged list

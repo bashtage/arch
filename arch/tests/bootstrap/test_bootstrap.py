@@ -698,6 +698,8 @@ class _CountingMean:
         np.True_,
         [True, False],
         [0.5, True],
+        [np.array(True), 1.0],
+        (0.5, np.array([True])),
         np.array([True, False]),
         pd.Series([True, False]),
         1 + 0j,
@@ -708,6 +710,8 @@ class _CountingMean:
         {"a": 0.0},
         object(),
         np.array(["2026-01-01", "2026-01-02"], dtype="datetime64[D]"),
+        np.timedelta64(1, "D"),
+        np.array([1, 2], dtype="timedelta64[D]"),
     ],
 )
 def test_pvalues_null_type_checked_before_func(bs_setup, null):
