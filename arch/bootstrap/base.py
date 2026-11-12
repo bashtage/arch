@@ -1631,7 +1631,6 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         # base is the statistic of the original data, if it has been computed
         eps = np.finfo(np.double).eps
         # Private, more complicated version of apply
-        self._last_func = func
         semi = parametric = False
         if sampling == "parametric":
             parametric = True
@@ -1683,6 +1682,9 @@ class IIDBootstrap(metaclass=DocStringInheritor):
                 studentized_results[count] = err / std_err
             count += 1
 
+        # func is recorded with its replications, so that the replications of
+        # another function are not reused if func raises
+        self._last_func = func
         self._base = base
         self._results = np.asarray(results)
         self._studentized_results = np.asarray(studentized_results)

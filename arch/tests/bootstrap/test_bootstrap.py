@@ -496,6 +496,30 @@ def test_pvalues_reuse_conditions(bs_setup, method):
         bs.pvalues(lambda x: x.mean(0), reps=60, reuse=True, **kwargs)
 
 
+@pytest.mark.parametrize("method", ["conf_int", "pvalues"])
+def test_reuse_after_func_raises(bs_setup, method):
+    calls = 0
+
+    def fails_after_10_calls(x):
+        nonlocal calls
+        calls += 1
+        if calls > 10:
+            raise ValueError("failed")
+        return x.mean(0)
+
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    bs.conf_int(bs_setup.func, reps=50)
+    results = bs._results
+    with pytest.raises(ValueError, match="failed"):
+        getattr(bs, method)(fails_after_10_calls, reps=50)
+    # The replications are those of bs_setup.func, which are not reused for the
+    # function that raised
+    calls = -1000
+    with pytest.warns(RuntimeWarning, match="conditions to reuse"):
+        getattr(bs, method)(fails_after_10_calls, reps=50, reuse=True)
+    assert bs._results is not results
+
+
 def test_conf_int_reuse_warning_attributed_to_caller(bs_setup):
     bs = IIDBootstrap(bs_setup.x, seed=0)
     with pytest.warns(RuntimeWarning, match="conditions to reuse") as record:

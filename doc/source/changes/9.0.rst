@@ -111,6 +111,10 @@ Bug fixes
   :issue:`1025`, contributed by Cyber-Marty), and issued divide-by-zero warnings when
   ``lambda`` is -1, although its values were correct (:issue:`1031`, contributed by
   jackiectl2).
+- Fixed ``reuse=True`` in :meth:`~arch.bootstrap.IIDBootstrap.conf_int` after a call
+  whose ``func`` raised an exception during the bootstrap. The replications of the
+  previous function were reused for the function that raised, without a warning. A new
+  bootstrap is now used.
 
 Performance
 ~~~~~~~~~~~
