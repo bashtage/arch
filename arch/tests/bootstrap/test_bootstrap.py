@@ -701,6 +701,72 @@ def test_pvalues_null_beyond_every_interval(bs_setup, method):
         assert p[other] == 1.0
 
 
+@pytest.mark.parametrize("method", ["basic", "percentile", "bc"])
+def test_pvalues_tied_replications(method):
+    # The replications of the median of integers have many ties
+    x = np.random.default_rng(0).integers(0, 10, size=101).astype(float)
+    bs = IIDBootstrap(x, seed=0)
+    bs.conf_int(np.median, reps=199)
+    distinct = np.unique(bs._results[:, 0])
+    assert distinct.shape[0] < 20
+    # Tied values and values between two distinct replications
+    nulls = np.concatenate([distinct, (distinct[1:] + distinct[:-1]) / 2])
+    tested = 0
+    for null in nulls:
+        for alternative in ALTERNATIVES:
+            p = bs.pvalues(
+                np.median,
+                null=null,
+                alternative=alternative,
+                reps=199,
+                method=method,
+                reuse=True,
+            )[0]
+            if not 1e-8 < p < 1 - 1e-8:
+                continue
+            tested += 1
+            tail = ALTERNATIVE_TAILS[alternative]
+            for delta, contains in ((-1e-9, False), (0.0, None), (1e-9, True)):
+                ci = bs.conf_int(
+                    np.median,
+                    reps=199,
+                    method=method,
+                    size=1 - p + delta,
+                    tail=tail,
+                    reuse=True,
+                )
+                if contains is None:
+                    # null is on a bound
+                    assert np.min(np.abs(ci[:, 0] - null)) < 1e-10
+                else:
+                    assert bool(ci[0, 0] <= null <= ci[1, 0]) is contains
+    assert tested > 10
+
+
+def test_pvalues_norm_far_from_estimate(bs_setup):
+    bs = IIDBootstrap(bs_setup.y, seed=0)
+    bs.conf_int(np.mean, reps=199)
+    estimate, std_err = bs._base, bs._results[:, 0].std()
+    for distance in (10.0, 50.0):
+        for sign, rejected, other in ((1, "less", "greater"), (-1, "greater", "less")):
+            null = estimate + sign * distance * std_err
+            p = {
+                alternative: bs.pvalues(
+                    np.mean,
+                    null=null,
+                    alternative=alternative,
+                    reps=199,
+                    method="norm",
+                    reuse=True,
+                )[0]
+                for alternative in ALTERNATIVES
+            }
+            # The p-values are accurate to about 1e-16
+            assert p["two-sided"] < 1e-15
+            assert p[rejected] < 1e-15
+            assert p[other] > 1 - 1e-15
+
+
 class _CountingMean:
     """The mean of each column, counting the calls."""
 
