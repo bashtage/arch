@@ -30,6 +30,8 @@ from arch._typing import (
 from arch.utility._validation import (
     _describe,
     _fail,
+    _is_bool,
+    _is_real,
     check_array,
     check_bool,
     check_callable,
@@ -70,6 +72,7 @@ _CONF_INT_METHODS = {
     "bias-corrected": "bc",
     "bca": "bca",
 }
+_NULL_RULE = "a finite real number or a 1-d array of finite real numbers"
 
 
 def _get_prng_state(
@@ -393,38 +396,69 @@ def _check_real_statistic(base: np.ndarray) -> None:
         )
 
 
-def _check_null_type(name: str, null: float | ArrayLike) -> np.ndarray:
-    """Validate null type and finiteness without knowing the parameter count."""
-    if null is None:
-        _fail(TypeError, name, "a real scalar or a 1-dimensional array", "None")
-    try:
-        null_arr: np.ndarray = np.asarray(null, dtype=np.float64)
-    except (TypeError, ValueError):
-        _fail(
-            TypeError, name, "a real scalar or a 1-dimensional array", _describe(null)
-        )
-    if np.isnan(null_arr).any():
-        _fail(
-            ValueError,
-            name,
-            "a finite scalar or a 1-dimensional array without NaN",
-            _describe(null),
-        )
-    return null_arr
+def _check_null(null: Any) -> Float64Array:
+    """
+    Check the null of pvalues before func is evaluated.
+
+    Parameters
+    ----------
+    null : object
+        The value passed by the user. Python and NumPy integers and floats are
+        accepted, and so are 0-d and 1-d arrays, lists, tuples and Series of
+        integers or floats. Booleans, strings, complex numbers, None and other
+        objects are rejected, including as elements of a list.
+
+    Returns
+    -------
+    ndarray
+        The null as a 0-d or 1-d float64 array.
+
+    Raises
+    ------
+    TypeError
+        If the null is not a real number or an array of real numbers.
+    ValueError
+        If the null has more than 1 dimension, or contains NaN or inf.
+    """
+    arr: np.ndarray | None = None
+    if _is_real(null):
+        try:
+            arr = np.asarray(float(null))
+        except OverflowError:  # A Python int that is too large for a float
+            arr = np.asarray(np.inf)
+    elif not (isinstance(null, (list, tuple)) and any(_is_bool(item) for item in null)):
+        try:
+            arr = np.asarray(null)
+        except (TypeError, ValueError):  # For example, a ragged list
+            arr = None
+        if arr is not None and arr.dtype.kind not in "iuf":
+            arr = None
+    if arr is None:
+        _fail(TypeError, "null", _NULL_RULE, _describe(null))
+    if arr.ndim > 1:
+        _fail(ValueError, "null", _NULL_RULE, _describe(null))
+    arr = arr.astype(np.float64)
+    if not np.all(np.isfinite(arr)):
+        _fail(ValueError, "null", _NULL_RULE, _describe(null))
+    return arr
 
 
-def _broadcast_null(name: str, null_arr: np.ndarray, num_params: int) -> Float64Array:
-    """Broadcast a validated null array to one entry per parameter."""
+def _broadcast_null(null: Any, null_arr: Float64Array, num_params: int) -> Float64Array:
+    """
+    Broadcast the checked null to one value per parameter.
+
+    ``null`` is the value passed by the user, which is described in the error
+    message, and ``null_arr`` is the array returned by ``_check_null``.
+    """
     if null_arr.ndim == 0:
-        return np.full(num_params, null_arr.item(), dtype=np.float64)
+        return np.full(num_params, float(null_arr))
     if null_arr.shape == (num_params,):
         return null_arr
-    _fail(
-        ValueError,
-        name,
-        "a scalar or a 1-dimensional array with one value per parameter",
-        _describe(null_arr),
+    rule = (
+        f"a finite real number or a 1-d array with {num_params} "
+        f"value{'' if num_params == 1 else 's'}, one value per parameter"
     )
+    _fail(ValueError, "null", rule, _describe(null))
 
 
 def _check_extra_kwargs(
@@ -1258,14 +1292,14 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         # Validate null type and finiteness before any computation. The length
         # check needs the number of parameters, which is obtained by evaluating
         # func once on the original data, below.
-        null_arr = _check_null_type("null", null)
+        null_arr = _check_null(null)
 
         # Evaluate func once on the original data so the null length can be
         # validated before the bootstrap runs.
         kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
         base = np.asarray(func(*self._args, **kwargs))
         num_params = 1 if base.ndim == 0 else base.shape[0]
-        null_values = _broadcast_null("null", null_arr, num_params)
+        null_values = _broadcast_null(null, null_arr, num_params)
 
         _reuse = False
         if reuse:

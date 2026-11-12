@@ -423,32 +423,137 @@ def test_pvalues_bca_scalar(bs_setup):
     assert np.all((p >= 0.0) & (p <= 1.0))
 
 
-def test_pvalues_rejects_bad_null_before_bootstrap(bs_setup):
-    bs = IIDBootstrap(bs_setup.x, seed=0)
-    calls: list[int] = []
+class _CountingMean:
+    """The mean of each column, counting the calls."""
 
-    def counting_func(x):
-        calls.append(1)
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def __call__(self, x):
+        self.calls += 1
         return x.mean(axis=0)
 
-    with pytest.raises(TypeError, match="real scalar or a 1-dimensional array"):
-        bs.pvalues(counting_func, null=None, reps=500)
-    assert calls == []
 
-    with pytest.raises(ValueError, match="without NaN"):
-        bs.pvalues(counting_func, null=np.nan, reps=500)
-    assert calls == []
+@pytest.mark.parametrize(
+    "null",
+    [
+        None,
+        "0.5",
+        b"0",
+        True,
+        np.True_,
+        [True, False],
+        [0.5, True],
+        np.array([True, False]),
+        pd.Series([True, False]),
+        1 + 0j,
+        np.array([1 + 0j, 0.0]),
+        [None, 0.0],
+        ["0", "0"],
+        [[0.0], [0.0, 0.0]],
+        {"a": 0.0},
+        object(),
+        np.array(["2026-01-01", "2026-01-02"], dtype="datetime64[D]"),
+    ],
+)
+def test_pvalues_null_type_checked_before_func(bs_setup, null):
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    func = _CountingMean()
+    with pytest.raises(TypeError, match="null must be a finite real number"):
+        bs.pvalues(func, null=null, reps=50)
+    assert func.calls == 0
 
-    with pytest.raises(TypeError, match="real scalar or a 1-dimensional array"):
-        bs.pvalues(counting_func, null="zero", reps=500)
-    assert calls == []
 
-    with pytest.raises(ValueError, match="one value per parameter"):
-        bs.pvalues(counting_func, null=np.zeros(1), reps=500)
-    assert len(calls) == 1
+@pytest.mark.parametrize(
+    "null",
+    [
+        np.nan,
+        np.inf,
+        -np.inf,
+        10**400,
+        [0.0, np.nan],
+        np.array([0.0, np.inf]),
+        [[0.0, 0.0]],
+        np.zeros((2, 1)),
+    ],
+)
+def test_pvalues_null_value_checked_before_func(bs_setup, null):
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    func = _CountingMean()
+    with pytest.raises(ValueError, match="null must be a finite real number"):
+        bs.pvalues(func, null=null, reps=50)
+    assert func.calls == 0
 
-    with pytest.raises(ValueError, match="alternative"):
-        bs.pvalues(counting_func, alternative="dragon")
+
+@pytest.mark.parametrize(
+    ("null", "received"),
+    [
+        (np.zeros(1), r"shape \(1,\) \(ndarray\)"),
+        ([0.0, 0.0, 0.0], r"\[0.0, 0.0, 0.0\] \(list\)"),
+        (pd.Series([0.0, 0.0, 0.0]), r"shape \(3,\) \(Series\)"),
+    ],
+)
+def test_pvalues_null_length_checked_before_bootstrap(bs_setup, null, received):
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    func = _CountingMean()
+    with pytest.raises(ValueError, match="2 values, one value per parameter; got "):
+        bs.pvalues(func, null=null, reps=50)
+    with pytest.raises(ValueError, match=received):
+        bs.pvalues(func, null=null, reps=50)
+    # Evaluated once on the original data for each call, and never bootstrapped
+    assert func.calls == 2
+
+
+@pytest.mark.parametrize(
+    "null",
+    [
+        0,
+        0.0,
+        -0.0,
+        np.float32(0.0),
+        np.int64(0),
+        np.uint8(0),
+        np.array(0.0),
+        [0, 0],
+        (0.0, 0.0),
+        np.array([0, 0]),
+        np.array([0.0, 0.0], dtype=np.float32),
+        pd.Series([0.0, 0.0]),
+    ],
+)
+def test_pvalues_null_real_numbers(bs_setup, null):
+    expected = IIDBootstrap(bs_setup.x, seed=0).pvalues(
+        bs_setup.func, null=0.0, reps=50
+    )
+    p = IIDBootstrap(bs_setup.x, seed=0).pvalues(bs_setup.func, null=null, reps=50)
+    assert_equal(p, expected)
+
+
+def test_pvalues_null_vector_and_scalar_statistic(bs_setup):
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    p = bs.pvalues(bs_setup.func, null=[0.0, 0.1], reps=50)
+    p0 = bs.pvalues(bs_setup.func, null=0.0, reps=50, reuse=True)
+    p1 = bs.pvalues(bs_setup.func, null=0.1, reps=50, reuse=True)
+    assert_equal(p, [p0[0], p1[1]])
+    # A scalar statistic has one parameter, and a null with 1 value is accepted
+    bs = IIDBootstrap(bs_setup.y, seed=0)
+    p = bs.pvalues(np.mean, null=[0.0], reps=50)
+    assert p.shape == (1,)
+    assert_equal(p, bs.pvalues(np.mean, null=0.0, reps=50, reuse=True))
+
+
+def test_pvalues_alternative_checked(bs_setup):
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    func = _CountingMean()
+    with pytest.raises(ValueError, match="alternative must be one of"):
+        bs.pvalues(func, alternative="dragon")
+    with pytest.raises(TypeError, match="alternative must be one of"):
+        bs.pvalues(func, alternative=1)
+    assert func.calls == 0
+    p = bs.pvalues(bs_setup.func, alternative="TWO-SIDED", reps=20)
+    assert_equal(
+        p, bs.pvalues(bs_setup.func, alternative="two-sided", reps=20, reuse=True)
+    )
 
 
 def test_reuse(bs_setup, seed):
