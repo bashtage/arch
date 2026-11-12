@@ -5,7 +5,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
-from typing import Any, Union, cast
+from typing import Any, NamedTuple, Union, cast
 import warnings
 
 import numpy as np
@@ -72,7 +72,31 @@ _CONF_INT_METHODS = {
     "bias-corrected": "bc",
     "bca": "bca",
 }
+# Lower case names of the sampling schemes, including the aliases
+_SAMPLING_METHODS = {
+    "nonparametric": "nonparametric",
+    "parametric": "parametric",
+    "semi": "semiparametric",
+    "semi-parametric": "semiparametric",
+    "semiparametric": "semiparametric",
+}
+# The tail of the confidence interval that pvalues inverts for each alternative
+_ALTERNATIVE_TAILS = {"two-sided": "two", "less": "upper", "greater": "lower"}
 _NULL_RULE = "a finite real number or a 1-d array of finite real numbers"
+
+_Tail = Literal["two", "upper", "lower"]
+_Sampling = Literal["nonparametric", "semiparametric", "parametric"]
+
+
+class _IntervalOptions(NamedTuple):
+    """The checked options shared by conf_int and pvalues."""
+
+    reps: int
+    method: str
+    reuse: bool
+    std_err_func: Callable[..., ArrayLike] | None
+    studentize_reps: int
+    sampling: _Sampling
 
 
 def _get_prng_state(
@@ -985,104 +1009,109 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         >>> bs = IIDBootstrap(y)
         >>> ci = bs.conf_int(func, 1000)
         """
-        studentized = "studentized"
+        options = self._check_interval_options(
+            func,
+            reps,
+            method,
+            extra_kwargs,
+            reuse,
+            std_err_func,
+            studentize_reps,
+            sampling,
+        )
+        size = check_float("size", size, lower=0.0, upper=1.0, inclusive="neither")
+        tail_name = cast("_Tail", check_option("tail", tail, ("two", "lower", "upper")))
+        if not self._reuse_estimates(func, options):
+            self._construct_bootstrap_estimates(
+                func,
+                options.reps,
+                extra_kwargs,
+                std_err_func=options.std_err_func,
+                studentize_reps=options.studentize_reps,
+                sampling=options.sampling,
+                real_only=True,
+            )
+        return self._conf_int_from_estimates(
+            size, tail_name, options.method, func, extra_kwargs
+        )
+
+    def _check_interval_options(
+        self,
+        func: Any,
+        reps: Any,
+        method: Any,
+        extra_kwargs: Any,
+        reuse: Any,
+        std_err_func: Any,
+        studentize_reps: Any,
+        sampling: Any,
+    ) -> _IntervalOptions:
+        """Check the arguments that conf_int and pvalues share."""
         check_callable("func", func)
         reps = check_int("reps", reps, lower=1)
-        method = check_option("method", method, _CONF_INT_METHODS)
-        size = check_float("size", size, lower=0.0, upper=1.0, inclusive="neither")
-        tail_name = check_option("tail", tail, ("two", "lower", "upper"))
+        method_name = check_option("method", method, _CONF_INT_METHODS)
         _check_extra_kwargs(self._kwargs, extra_kwargs)
         reuse = check_bool("reuse", reuse)
         std_err_func = check_callable("std_err_func", std_err_func, allow_none=True)
+        studentized = method_name == "studentized"
         # The value is ignored, and so can be anything, unless it is used
-        used = method == studentized and std_err_func is None
+        used = studentized and std_err_func is None
         studentize_reps = check_int(
             "studentize_reps", studentize_reps, lower=1 if used else None
         )
-        studentize_reps = studentize_reps if method == studentized else 0
-        sampling = check_option(
-            "sampling",
-            sampling,
-            {
-                "nonparametric": "nonparametric",
-                "parametric": "parametric",
-                "semi": "semiparametric",
-                "semi-parametric": "semiparametric",
-                "semiparametric": "semiparametric",
-            },
+        sampling_name = check_option("sampling", sampling, _SAMPLING_METHODS)
+        return _IntervalOptions(
+            reps=reps,
+            method=method_name,
+            reuse=reuse,
+            std_err_func=std_err_func,
+            studentize_reps=studentize_reps if studentized else 0,
+            sampling=cast("_Sampling", sampling_name),
         )
-        _reuse = False
-        if reuse:
-            # check conditions for reuse
-            _reuse = (
-                self._results is not None
-                and len(self._results) == reps
-                and method != studentized
-                and self._last_func is func
-            )
 
-        if not _reuse:
-            if reuse:
-                warn = (
-                    "The conditions to reuse the previous bootstrap has "
-                    "not been satisfied. A new bootstrap will be used."
-                )
-                warnings.warn(warn, RuntimeWarning, stacklevel=2)
-            self._construct_bootstrap_estimates(
-                func,
-                reps,
-                extra_kwargs,
-                std_err_func=std_err_func,
-                studentize_reps=studentize_reps,
-                sampling=sampling,
-                real_only=True,
-            )
+    def _reuse_estimates(
+        self, func: Callable[..., ArrayLike], options: _IntervalOptions
+    ) -> bool:
+        """
+        Whether the replications of the previous bootstrap can be reused
 
-        return self._conf_int_from_estimates(
-            size, tail_name, method, func, extra_kwargs
+        They are reused if ``reuse`` is True, the previous bootstrap used the same
+        func and number of replications, and the method is not "studentized". A
+        RuntimeWarning is issued if ``reuse`` is True and they cannot be reused.
+        """
+        if not options.reuse:
+            return False
+        if (
+            self._results is not None
+            and len(self._results) == options.reps
+            and options.method != "studentized"
+            and self._last_func is func
+        ):
+            return True
+        warn = (
+            "The conditions to reuse the previous bootstrap has "
+            "not been satisfied. A new bootstrap will be used."
         )
+        warnings.warn(warn, RuntimeWarning, stacklevel=3)
+        return False
 
     def _conf_int_from_estimates(
         self,
         size: float,
-        tail_name: Literal["two", "upper", "lower"],
+        tail_name: _Tail,
         method: str,
         func: Callable[..., Float64Array],
         extra_kwargs: dict[str, Any] | None,
     ) -> Float64Array:
-        """Build a confidence interval from already-computed bootstrap estimates.
-
-        This is the interval-building half of :meth:`conf_int`. It reads the
-        bootstrap replications cached on the instance and is kept separate so
-        that :meth:`pvalues` can reuse the same replications while searching over
-        the confidence level.
         """
-        base, results = self._base, self._results
-        assert results is not None
-        assert base is not None
-        _check_real_statistic(base)
-        num_params = 1 if base.ndim == 0 else base.shape[0]
+        Compute the interval from the replications of the last bootstrap
 
-        bias = None
-        acceleration = None
-        if method in ("bc", "bca"):
-            bias = np.asarray(self._bca_bias()).ravel()
-            if method == "bca":
-                lens = [len(arg) for arg in self._args] + [
-                    len(kwarg) for kwarg in self._kwargs.values()
-                ]
-                if min(lens) != max(lens):
-                    raise ValueError(
-                        "BCa cannot be applied to statistics "
-                        "computed from datasets with "
-                        "different lengths"
-                    )
-                acceleration = np.asarray(
-                    self._bca_acceleration(func, extra_kwargs)
-                ).ravel()
-            else:
-                acceleration = np.zeros(num_params)
-
+        Returns the interval as conf_int does, with the lower bounds in row 0 and
+        the upper bounds in row 1.
+        """
+        bias, acceleration = self._interval_constants(method, func, extra_kwargs)
+        assert self._results is not None
+        num_params = self._results.shape[1]
         lower = np.zeros(num_params)
         upper = np.zeros(num_params)
         for param in range(num_params):
@@ -1091,28 +1120,69 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             )
         return np.vstack((lower, upper))
 
+    def _interval_constants(
+        self,
+        method: str,
+        func: Callable[..., Float64Array],
+        extra_kwargs: dict[str, Any] | None,
+    ) -> tuple[Float64Array | None, Float64Array | None]:
+        """
+        Check the replications of the last bootstrap and compute the BC constants
+
+        Returns
+        -------
+        bias : ndarray or None
+            The bias correction of each parameter if method is "bc" or "bca", and
+            None otherwise.
+        acceleration : ndarray or None
+            The acceleration of each parameter if method is "bca", 0 if method is
+            "bc", and None otherwise.
+        """
+        base = self._base
+        assert base is not None
+        # The replications that are reused can come from cov or var, which accept
+        # complex statistics
+        _check_real_statistic(base)
+        if method not in ("bc", "bca"):
+            return None, None
+        bias = np.asarray(self._bca_bias()).ravel()
+        if method == "bc":
+            return bias, np.zeros_like(bias)
+        lens = [len(arg) for arg in self._args] + [
+            len(kwarg) for kwarg in self._kwargs.values()
+        ]
+        if min(lens) != max(lens):
+            raise ValueError(
+                "BCa cannot be applied to statistics "
+                "computed from datasets with "
+                "different lengths"
+            )
+        return bias, np.asarray(self._bca_acceleration(func, extra_kwargs)).ravel()
+
     def _conf_int_parameter_from_estimates(
         self,
         size: float,
-        tail_name: Literal["two", "upper", "lower"],
+        tail_name: _Tail,
         method: str,
         param: int,
         bias: Float64Array | None,
         acceleration: Float64Array | None,
     ) -> tuple[float, float]:
-        """Build the interval for a single parameter from cached estimates."""
+        """
+        Compute the interval of one parameter from the replications
+
+        ``bias`` and ``acceleration`` are returned by ``_interval_constants``.
+        """
         base_all = self._base
         results = self._results
         assert base_all is not None
         assert results is not None
         base = base_all[param] if base_all.ndim else base_all
+        values = results[:, param]
         std_err = 0.0
         if method in ("norm", "studentized"):
-            raw_values = results[:, param]
-            errors = raw_values - raw_values.mean()
+            errors = values - values.mean()
             std_err = float(np.sqrt(np.dot(errors, errors) / errors.shape[0]))
-
-        values = results[:, param]
         if method == "studentized":
             studentized_results = self._studentized_results
             assert studentized_results is not None
@@ -1160,6 +1230,35 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         elif tail_name == "upper":
             lower = -np.inf
         return lower, upper
+
+    def _invert_interval(
+        self,
+        null: float,
+        tail_name: _Tail,
+        method: str,
+        param: int,
+        bias: Float64Array | None,
+        acceleration: Float64Array | None,
+    ) -> float:
+        """
+        The p-value of one parameter, 1 - the smallest size that contains null
+
+        The interval widens as its size increases, so a bisection finds the
+        smallest size. 60 steps find it to within 2**-60.
+        """
+        low = 0.0
+        high = 1.0
+        for _ in range(60):
+            size = (low + high) / 2.0
+            lower, upper = self._conf_int_parameter_from_estimates(
+                size, tail_name, method, param, bias, acceleration
+            )
+            # The one-sided intervals have an infinite bound
+            if lower <= null <= upper:
+                high = size
+            else:
+                low = size
+        return 1.0 - high
 
     def pvalues(
         self,
@@ -1263,123 +1362,58 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         >>> p.shape
         (2,)
         """
-        check_callable("func", func)
-        reps = check_int("reps", reps, lower=1)
-        method = check_option("method", method, _CONF_INT_METHODS)
-        alternative = check_option(
-            "alternative", alternative, ("two-sided", "less", "greater")
-        )
-        reuse = check_bool("reuse", reuse)
-        _check_extra_kwargs(self._kwargs, extra_kwargs)
-        std_err_func = check_callable("std_err_func", std_err_func, allow_none=True)
-        used = method == "studentized" and std_err_func is None
-        studentize_reps = check_int(
-            "studentize_reps", studentize_reps, lower=1 if used else None
-        )
-        studentize_reps = studentize_reps if method == "studentized" else 0
-        sampling = check_option(
-            "sampling",
+        options = self._check_interval_options(
+            func,
+            reps,
+            method,
+            extra_kwargs,
+            reuse,
+            std_err_func,
+            studentize_reps,
             sampling,
-            {
-                "nonparametric": "nonparametric",
-                "parametric": "parametric",
-                "semi": "semiparametric",
-                "semi-parametric": "semiparametric",
-                "semiparametric": "semiparametric",
-            },
         )
-
-        # Validate null type and finiteness before any computation. The length
-        # check needs the number of parameters, which is obtained by evaluating
-        # func once on the original data, below.
+        tail_name = cast(
+            "_Tail", check_option("alternative", alternative, _ALTERNATIVE_TAILS)
+        )
+        # The type and the values of null are checked before func is evaluated,
+        # and its length before the bootstrap, once the number of parameters is
+        # known
         null_arr = _check_null(null)
-
-        # Evaluate func once on the original data so the null length can be
-        # validated before the bootstrap runs.
-        kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
-        base = np.asarray(func(*self._args, **kwargs))
+        reused = self._reuse_estimates(func, options)
+        if reused:
+            assert self._base is not None
+            base = self._base
+        else:
+            kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
+            # Snapshot lists, tuples, scalars and arrays before evaluating func again.
+            base = np.array(func(*self._args, **kwargs))
         num_params = 1 if base.ndim == 0 else base.shape[0]
         null_values = _broadcast_null(null, null_arr, num_params)
-
-        _reuse = False
-        if reuse:
-            _reuse = (
-                self._results is not None
-                and len(self._results) == reps
-                and method != "studentized"
-                and self._last_func is func
-            )
-        if not _reuse:
-            if reuse:
-                warn = (
-                    "The conditions to reuse the previous bootstrap has "
-                    "not been satisfied. A new bootstrap will be used."
-                )
-                warnings.warn(warn, RuntimeWarning, stacklevel=2)
+        if not reused:
             self._construct_bootstrap_estimates(
                 func,
-                reps,
+                options.reps,
                 extra_kwargs,
-                std_err_func=std_err_func,
-                studentize_reps=studentize_reps,
-                sampling=sampling,
+                std_err_func=options.std_err_func,
+                studentize_reps=options.studentize_reps,
+                sampling=options.sampling,
                 real_only=True,
+                base=base,
             )
-
-        base = self._base
-        assert base is not None
-        num_params = 1 if base.ndim == 0 else base.shape[0]
-        tail_map: dict[str, Literal["two", "upper", "lower"]] = {
-            "two-sided": "two",
-            "less": "upper",
-            "greater": "lower",
-        }
-        tail_name = tail_map[alternative]
-
-        bias = None
-        acceleration = None
-        if method in ("bc", "bca"):
-            bias = np.asarray(self._bca_bias()).ravel()
-            if method == "bca":
-                lens = [len(arg) for arg in self._args] + [
-                    len(kwarg) for kwarg in self._kwargs.values()
-                ]
-                if min(lens) != max(lens):
-                    raise ValueError(
-                        "BCa cannot be applied to statistics "
-                        "computed from datasets with "
-                        "different lengths"
-                    )
-                acceleration = np.asarray(
-                    self._bca_acceleration(func, extra_kwargs)
-                ).ravel()
-            else:
-                acceleration = np.zeros(num_params)
-
+        bias, acceleration = self._interval_constants(
+            options.method, func, extra_kwargs
+        )
         pvals = np.zeros(num_params)
         for param in range(num_params):
-            low = 0.0
-            high = 1.0
-            for _ in range(60):
-                size = (low + high) / 2.0
-                lower, upper = self._conf_int_parameter_from_estimates(
-                    size, tail_name, method, param, bias, acceleration
-                )
-                if tail_name == "two":
-                    inside = lower <= null_values[param] <= upper
-                elif tail_name == "upper":
-                    inside = null_values[param] <= upper
-                else:
-                    inside = null_values[param] >= lower
-                # ``inside`` is monotone increasing in ``size``: wider
-                # intervals include the null more often. Track the smallest
-                # size that includes the null for this parameter.
-                if inside:
-                    high = size
-                else:
-                    low = size
-            pvals[param] = 1.0 - high
-        return cast("Float64Array", pvals)
+            pvals[param] = self._invert_interval(
+                null_values[param],
+                tail_name,
+                options.method,
+                param,
+                bias,
+                acceleration,
+            )
+        return pvals
 
     def _check_data(self) -> None:
         supported = (np.ndarray, pd.DataFrame, pd.Series)
@@ -1545,7 +1579,9 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             "nonparametric", "semi-parametric", "semi", "parametric", "semiparametric"
         ] = "nonparametric",
         real_only: bool = False,
+        base: np.ndarray | None = None,
     ) -> None:
+        # base is the statistic of the original data, if it has been computed
         eps = np.finfo(np.double).eps
         # Private, more complicated version of apply
         self._last_func = func
@@ -1555,14 +1591,17 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         elif sampling == "semiparametric":
             semi = True
 
-        kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
-        # Snapshot lists, tuples, scalars and arrays before evaluating func again.
-        base = np.array(func(*self._args, **kwargs))
+        if base is None:
+            kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
+            # Snapshot lists, tuples, scalars and arrays before evaluating func again.
+            base = np.array(func(*self._args, **kwargs))
         if real_only:
             _check_real_statistic(base)
 
         num_params = 1 if base.ndim == 0 else base.shape[0]
-        results = np.zeros((reps, num_params), dtype=_replication_dtype(base))
+        results: np.ndarray = np.zeros(
+            (reps, num_params), dtype=_replication_dtype(base)
+        )
         studentized_results = np.zeros((reps, num_params))
 
         count = 0
