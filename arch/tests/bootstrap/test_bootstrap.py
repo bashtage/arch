@@ -322,105 +322,359 @@ def test_conf_int_norm(bs_setup):
     assert_equal(-1 * inf, ci_u[0, :])
 
 
-@pytest.mark.parametrize("method", ["basic", "percentile", "norm", "bc", "bca"])
-@pytest.mark.parametrize("alternative", ["two-sided", "less", "greater"])
-def test_pvalues_inverts_conf_int(bs_setup, method, alternative):
-    num_bootstrap = 500
-    seed = 1234
-    tail = {"two-sided": "two", "less": "upper", "greater": "lower"}[alternative]
-    bs = IIDBootstrap(bs_setup.x, seed=seed)
-    null = bs_setup.func(bs_setup.x) + 1.0
+PVALUE_METHODS = ["basic", "percentile", "norm", "studentized", "bc", "bca"]
+ALTERNATIVES = ["two-sided", "less", "greater"]
+ALTERNATIVE_TAILS = {"two-sided": "two", "less": "upper", "greater": "lower"}
 
+
+def _std_err_mean(params, x):
+    return x.std(0) / np.sqrt(x.shape[0])
+
+
+def _empirical_level(values, x):
+    """The q in [0, 1] at which np.percentile(values, 100 * q) is x."""
+    ordered = np.sort(values)
+    return np.interp(x, ordered, np.linspace(0.0, 1.0, ordered.shape[0]))
+
+
+def _expected_pvalues(bs, func, method, null, alternative):
+    """
+    The p-values in closed form, from the replications stored by the bootstrap.
+
+    ``level`` is the level of the interval whose lower bound is the null, which is
+    the p-value of "greater". The upper bound is the null at 1 - level, the
+    p-value of "less", and the two-sided p-value is twice the smaller of the two.
+    """
+    base = np.atleast_1d(bs._base)
+    null = np.broadcast_to(null, base.shape)
+    expected = []
+    for j in range(base.shape[0]):
+        values = bs._results[:, j]
+        theta, h0 = base[j], null[j]
+        std_err = values.std()
+        if method == "percentile":
+            level = _empirical_level(values, h0)
+        elif method == "basic":
+            level = 1 - _empirical_level(values, 2 * theta - h0)
+        elif method == "norm":
+            level = stats.norm.cdf((h0 - theta) / std_err)
+        elif method == "studentized":
+            t = bs._studentized_results[:, j]
+            level = 1 - _empirical_level(t, (theta - h0) / std_err)
+        else:
+            b = stats.norm.ppf(np.mean(values < theta))
+            a = 0.0
+            if method == "bca":
+                nobs = bs._num_items
+                jk = _loo_jackknife(func, nobs, bs._args, bs._kwargs).reshape(nobs, -1)
+                u = jk[:, j].mean() - jk[:, j]
+                a = np.sum(u**3) / (6 * np.sum(u**2) ** 1.5)
+            # Invert Phi(b + w / (1 - a w)) with w = b + z
+            d = stats.norm.ppf(_empirical_level(values, h0)) - b
+            level = stats.norm.cdf(d / (1 + a * d) - b)
+        if alternative == "greater":
+            expected.append(level)
+        elif alternative == "less":
+            expected.append(1 - level)
+        else:
+            expected.append(min(1.0, 2 * min(level, 1 - level)))
+    return np.array(expected)
+
+
+@pytest.mark.parametrize("method", PVALUE_METHODS)
+@pytest.mark.parametrize("alternative", ALTERNATIVES)
+def test_pvalues_closed_form(bs_setup, method, alternative):
+    bs = IIDBootstrap(bs_setup.x, seed=1234)
+    # One null below and one above the estimate, about 1 standard error away
+    null = bs_setup.func(bs_setup.x) + np.array([-0.03, 0.02])
+    kwargs = {"std_err_func": _std_err_mean} if method == "studentized" else {}
     p = bs.pvalues(
         bs_setup.func,
         null=null,
         alternative=alternative,
-        reps=num_bootstrap,
+        reps=499,
         method=method,
+        **kwargs,
     )
+    expected = _expected_pvalues(bs, bs_setup.func, method, null, alternative)
     assert p.shape == (2,)
-
-    sizes = np.linspace(0.01, 0.9999, 30)
-    included = np.zeros((sizes.shape[0], 2), dtype=bool)
-    for i, size in enumerate(sizes):
-        ci = bs.conf_int(
-            bs_setup.func,
-            reps=num_bootstrap,
-            size=size,
-            method=method,
-            tail=tail,
-            reuse=True,
-        )
-        if alternative == "less":
-            included[i] = null <= ci[1]
-        elif alternative == "greater":
-            included[i] = null >= ci[0]
-        else:
-            included[i] = (ci[0] <= null) & (null <= ci[1])
-
-    boundary = np.array(
-        [sizes[included[:, j]].min() if included[:, j].any() else 1.0 for j in range(2)]
-    )
-    assert_allclose(p, 1.0 - boundary, atol=0.05)
+    assert p.dtype == np.float64
+    assert np.all((expected > 0.05) & (expected < 0.95))
+    assert_allclose(p, expected, rtol=0, atol=1e-10)
 
 
-def test_pvalues_studentized_inverts_conf_int(bs_setup):
-    num_bootstrap = 500
-    seed = 1234
-
-    def std_err_func(params, x):
-        return x.std(0) / np.sqrt(x.shape[0])
-
-    bs = IIDBootstrap(bs_setup.x, seed=seed)
-    null = bs_setup.func(bs_setup.x) + 0.05
+@pytest.mark.parametrize("method", PVALUE_METHODS)
+@pytest.mark.parametrize("alternative", ALTERNATIVES)
+def test_pvalues_smallest_interval_containing_null(bs_setup, method, alternative):
+    tail = ALTERNATIVE_TAILS[alternative]
+    null = bs_setup.func(bs_setup.x) + np.array([-0.03, 0.02])
+    kwargs = {"std_err_func": _std_err_mean} if method == "studentized" else {}
+    bs = IIDBootstrap(bs_setup.x, seed=1234)
     p = bs.pvalues(
         bs_setup.func,
         null=null,
-        reps=num_bootstrap,
-        method="studentized",
-        std_err_func=std_err_func,
+        alternative=alternative,
+        reps=499,
+        method=method,
+        **kwargs,
     )
-
     for j in range(2):
-        assert 0.0 < p[j] < 1.0
-        fresh = IIDBootstrap(bs_setup.x, seed=seed)
-        ci = fresh.conf_int(
-            bs_setup.func,
-            reps=num_bootstrap,
-            size=1.0 - p[j],
-            method="studentized",
-            std_err_func=std_err_func,
-        )
-        assert min(abs(ci[0, j] - null[j]), abs(ci[1, j] - null[j])) < 1e-6
+        for delta, contains in ((-1e-9, False), (1e-9, True)):
+            if method == "studentized":
+                # conf_int cannot reuse the replications of the studentized
+                # bootstrap, so it uses a new bootstrap with the same seed
+                bs = IIDBootstrap(bs_setup.x, seed=1234)
+            ci = bs.conf_int(
+                bs_setup.func,
+                reps=499,
+                method=method,
+                size=1 - p[j] + delta,
+                tail=tail,
+                reuse=method != "studentized",
+                **kwargs,
+            )
+            assert bool(ci[0, j] <= null[j] <= ci[1, j]) is contains
+            # null is a bound of the interval
+            assert np.min(np.abs(ci[:, j] - null[j])) < 1e-8
 
 
-@pytest.mark.parametrize("bootstrap_cls", [IIDBootstrap, StationaryBootstrap])
-def test_pvalues_block_and_iid_bootstrap(bs_setup, bootstrap_cls):
-    if bootstrap_cls is StationaryBootstrap:
-        bs = bootstrap_cls(12, bs_setup.x, seed=1234)
-    else:
-        bs = bootstrap_cls(bs_setup.x, seed=1234)
-
-    p = bs.pvalues(bs_setup.func, null=[0.0, 0.0], reps=200, method="basic")
-    assert p.shape == (2,)
-    assert np.all((p >= 0.0) & (p <= 1.0))
-
-
-def test_pvalues_independent_samples_bootstrap(bs_setup):
-    def two_means(a, b):
-        return np.array([a.mean(), b.mean()])
-
-    bs = IndependentSamplesBootstrap(bs_setup.x[:, 0], bs_setup.x[:, 1], seed=1234)
-    p = bs.pvalues(two_means, null=[0.0, 0.0], reps=200, method="basic")
-    assert p.shape == (2,)
-    assert np.all((p >= 0.0) & (p <= 1.0))
-
-
-def test_pvalues_bca_scalar(bs_setup):
+@pytest.mark.parametrize("method", ["basic", "percentile", "norm", "bc", "bca"])
+@pytest.mark.parametrize("tail", ["two", "upper", "lower"])
+def test_pvalues_reuse_conf_int(bs_setup, method, tail):
+    alternative = {value: key for key, value in ALTERNATIVE_TAILS.items()}[tail]
+    func = _CountingMean()
     bs = IIDBootstrap(bs_setup.x, seed=1234)
-    p = bs.pvalues(np.mean, null=0.0, reps=200, method="bca")
-    assert p.shape == (1,)
-    assert np.all((p >= 0.0) & (p <= 1.0))
+    ci = bs.conf_int(func, reps=499, method=method, tail=tail, size=0.9)
+    results = bs._results
+    calls = func.calls
+    # The bounds of the 90% interval, the lower bound of the first parameter and
+    # the upper bound of the second if the interval is two-sided
+    if tail == "two":
+        null = np.array([ci[0, 0], ci[1, 1]])
+    else:
+        null = ci[0] if tail == "lower" else ci[1]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        p = bs.pvalues(
+            func,
+            null=null,
+            alternative=alternative,
+            reps=499,
+            method=method,
+            reuse=True,
+        )
+    assert bs._results is results
+    # The jackknife of BCa evaluates func, and nothing else does
+    assert func.calls == calls + (bs_setup.x.shape[0] if method == "bca" else 0)
+    assert_allclose(p, [0.1, 0.1], rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("method", ["basic", "studentized"])
+def test_pvalues_reuse_conditions(bs_setup, method):
+    func = bs_setup.func
+    kwargs = {"method": method, "std_err_func": _std_err_mean}
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    # No previous bootstrap
+    with pytest.warns(RuntimeWarning, match="conditions to reuse") as record:
+        bs.pvalues(func, reps=50, reuse=True, **kwargs)
+    # The warning is attributed to the caller
+    assert record[0].filename == __file__
+    if method == "basic":
+        results = bs._results
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            bs.pvalues(func, reps=50, reuse=True, **kwargs)
+        assert bs._results is results
+    else:
+        # The studentized replications are never reused
+        with pytest.warns(RuntimeWarning, match="conditions to reuse"):
+            bs.pvalues(func, reps=50, reuse=True, **kwargs)
+    with pytest.warns(RuntimeWarning, match="conditions to reuse"):
+        bs.pvalues(func, reps=60, reuse=True, **kwargs)
+    assert bs._results.shape[0] == 60
+    with pytest.warns(RuntimeWarning, match="conditions to reuse"):
+        bs.pvalues(lambda x: x.mean(0), reps=60, reuse=True, **kwargs)
+
+
+def test_conf_int_reuse_warning_attributed_to_caller(bs_setup):
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    with pytest.warns(RuntimeWarning, match="conditions to reuse") as record:
+        bs.conf_int(bs_setup.func, reps=50, reuse=True)
+    assert record[0].filename == __file__
+
+
+def test_pvalues_complex_statistic(bs_setup):
+    def complex_mean(x):
+        return x.mean(0) + 1j * x.std(0)
+
+    # The replications of cov, which accepts a complex statistic, are reused
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    bs.cov(complex_mean, reps=50)
+    with pytest.raises(TypeError, match="func must be real numbers"):
+        bs.pvalues(complex_mean, reps=50, reuse=True)
+    with pytest.raises(TypeError, match="func must be real numbers"):
+        IIDBootstrap(bs_setup.x, seed=0).pvalues(complex_mean, reps=50)
+
+
+def test_pvalues_evaluates_func_once_on_data(bs_setup):
+    func = _CountingMean()
+    IIDBootstrap(bs_setup.x, seed=0).pvalues(func, reps=50)
+    assert func.calls == 51
+
+
+def test_pvalues_bca_datasets_of_different_lengths(bs_setup):
+    def diff(a, b):
+        return np.array([a.mean() - b.mean()])
+
+    bs = IndependentSamplesBootstrap(bs_setup.x[:, 0], bs_setup.y[:500], seed=0)
+    with pytest.raises(ValueError, match="BCa cannot be applied"):
+        bs.pvalues(diff, reps=50, method="bca")
+
+
+@pytest.mark.parametrize("method", ["percentile", "bca"])
+@pytest.mark.parametrize(
+    "bootstrap",
+    [
+        lambda x: StationaryBootstrap(12, x, seed=0),
+        lambda x: CircularBlockBootstrap(12, x, seed=0),
+        lambda x: MovingBlockBootstrap(12, x, seed=0),
+        lambda x: LocalBlockBootstrap(12, 50, x, seed=0),
+    ],
+    ids=["stationary", "circular", "moving", "local"],
+)
+def test_pvalues_block_bootstraps(bs_setup, bootstrap, method):
+    bs = bootstrap(bs_setup.x)
+    null = bs_setup.func(bs_setup.x) + np.array([-0.03, 0.02])
+    p = bs.pvalues(bs_setup.func, null=null, reps=199, method=method)
+    expected = _expected_pvalues(bs, bs_setup.func, method, null, "two-sided")
+    assert_allclose(p, expected, rtol=0, atol=1e-10)
+
+
+def test_pvalues_independent_samples(bs_setup):
+    def diff(a, b):
+        return np.array([a.mean() - b.mean(), a.std() - b.std()])
+
+    a, b = bs_setup.x[:, 0], bs_setup.y[:500]
+    null = diff(a, b) + np.array([0.05, -0.03])
+    bs = IndependentSamplesBootstrap(a, b, seed=0)
+    for i, method in enumerate(["basic", "percentile", "norm", "bc"]):
+        p = bs.pvalues(diff, null=null, reps=199, method=method, reuse=i > 0)
+        expected = _expected_pvalues(bs, diff, method, null, "two-sided")
+        assert_allclose(p, expected, rtol=0, atol=1e-10)
+
+
+def _simulated_mean(x, params=None, state=None):
+    if params is None:
+        return x.mean(0)
+    if state is None:
+        # Semi-parametric
+        return 0.5 * params + 0.5 * x.mean(0)
+    return params + state.standard_normal(x.shape).mean(0) * x.std(0)
+
+
+@pytest.mark.parametrize("sampling", ["semi", "parametric"])
+@pytest.mark.parametrize("method", ["percentile", "norm", "bc"])
+def test_pvalues_simulated_data(bs_setup, sampling, method):
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    null = bs_setup.x.mean(0) + np.array([-0.03, 0.02])
+    p = bs.pvalues(
+        _simulated_mean, null=null, reps=199, method=method, sampling=sampling
+    )
+    expected = _expected_pvalues(bs, _simulated_mean, method, null, "two-sided")
+    assert_allclose(p, expected, rtol=0, atol=1e-10)
+
+
+def test_pvalues_nested_studentized(bs_setup):
+    null = bs_setup.func(bs_setup.x) + np.array([-0.03, 0.02])
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    p = bs.pvalues(
+        bs_setup.func, null=null, reps=99, method="studentized", studentize_reps=25
+    )
+    expected = _expected_pvalues(bs, bs_setup.func, "studentized", null, "two-sided")
+    assert_allclose(p, expected, rtol=0, atol=1e-10)
+    # The nested bootstrap of conf_int with the same seed has the same bounds
+    fresh = IIDBootstrap(bs_setup.x, seed=0)
+    ci = fresh.conf_int(
+        bs_setup.func,
+        reps=99,
+        method="studentized",
+        studentize_reps=25,
+        size=1 - p[0] + 1e-9,
+    )
+    assert_allclose(ci[0, 0], null[0], rtol=0, atol=1e-8)
+
+
+@pytest.mark.parametrize("method", PVALUE_METHODS)
+def test_pvalues_alternatives_consistent(bs_setup, method):
+    # Each null has its own bootstrap with the same seed, and so the same
+    # replications, since the studentized replications cannot be reused
+    estimate = bs_setup.y.mean()
+    nulls = estimate + np.linspace(-0.12, 0.12, 13)
+    kwargs = {"std_err_func": _std_err_mean} if method == "studentized" else {}
+    p = {
+        alternative: np.array(
+            [
+                IIDBootstrap(bs_setup.y, seed=0).pvalues(
+                    np.mean,
+                    null=null,
+                    alternative=alternative,
+                    reps=199,
+                    method=method,
+                    **kwargs,
+                )[0]
+                for null in nulls
+            ]
+        )
+        for alternative in ALTERNATIVES
+    }
+    # Larger nulls are less likely to be rejected in favor of "greater"
+    assert np.all(np.diff(p["greater"]) >= 0)
+    assert np.all(np.diff(p["less"]) <= 0)
+    assert p["greater"][0] < 0.01
+    assert p["less"][-1] < 0.01
+    assert_allclose(p["less"] + p["greater"], 1.0, rtol=0, atol=1e-12)
+    two_sided = np.minimum(1.0, 2 * np.minimum(p["less"], p["greater"]))
+    assert_allclose(p["two-sided"], two_sided, rtol=0, atol=1e-12)
+
+
+def test_pvalues_scalar_statistic(bs_setup):
+    bs = IIDBootstrap(bs_setup.y, seed=0)
+    null = bs_setup.y.mean() + 0.02
+    for i, method in enumerate(["percentile", "bca"]):
+        p = bs.pvalues(np.mean, null=null, reps=199, method=method, reuse=i > 0)
+        assert p.shape == (1,)
+        expected = _expected_pvalues(bs, np.mean, method, null, "two-sided")
+        assert_allclose(p, expected, rtol=0, atol=1e-10)
+
+
+@pytest.mark.parametrize("method", ["basic", "percentile", "bc", "bca"])
+def test_pvalues_null_beyond_every_interval(bs_setup, method):
+    bs = IIDBootstrap(bs_setup.y, seed=0)
+    bs.conf_int(np.mean, reps=199)
+    results, estimate = bs._results[:, 0], bs._base
+    # The bounds are replications, reflected about the estimate by "basic"
+    if method == "basic":
+        low, high = 2 * estimate - results.max(), 2 * estimate - results.min()
+    else:
+        low, high = results.min(), results.max()
+    for null, rejected, other in (
+        (high + 0.01, "less", "greater"),
+        (low - 0.01, "greater", "less"),
+    ):
+        p = {
+            alternative: bs.pvalues(
+                np.mean,
+                null=null,
+                alternative=alternative,
+                reps=199,
+                method=method,
+                reuse=True,
+            )[0]
+            for alternative in ALTERNATIVES
+        }
+        assert p["two-sided"] == 0.0
+        assert p[rejected] == 0.0
+        assert p[other] == 1.0
 
 
 class _CountingMean:
