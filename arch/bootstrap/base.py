@@ -1202,13 +1202,18 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             if method in ("bc", "bca"):
                 b = bias[param] if bias is not None else 0.0
                 a = acceleration[param] if acceleration is not None else 0.0
-                z = np.clip(norm_quantiles, -30.0, 30.0)
-                if a == 0.0:
-                    adjusted = b + b + z
-                else:
-                    adjusted = b + (b + z) / (1.0 - a * (b + z))
+                # The quantiles are infinite if size is 1, which pvalues can reach
+                w = b + np.clip(norm_quantiles, -30.0, 30.0)
+                denom = 1.0 - a * w
+                # b + w / (1 - a w) jumps from inf to -inf where 1 - a w = 0 (from
+                # -inf to inf if a < 0). The percentile is 100 (0) beyond this
+                # point, which a large size reaches if a is large, so that the
+                # interval widens as the size increases.
+                with np.errstate(divide="ignore"):
+                    adjusted = np.where(
+                        denom > 0.0, b + w / denom, np.copysign(np.inf, w)
+                    )
                 percentiles = stats.norm.cdf(adjusted) * 100.0
-                percentiles = np.clip(percentiles, 0.0, 100.0)
             else:
                 percentiles = 100.0 * percentiles
             lower_q, upper_q = np.percentile(values, list(percentiles))

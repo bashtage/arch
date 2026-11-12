@@ -556,6 +556,46 @@ def test_pvalues_alternative_checked(bs_setup):
     )
 
 
+@pytest.mark.parametrize("acceleration", [0.4, -0.4])
+def test_bca_interval_widens_past_acceleration_singularity(
+    bs_setup, monkeypatch, acceleration
+):
+    # b + w / (1 - a w) jumps to the other tail where 1 - a w = 0. A jackknife
+    # acceleration is at most 1/6 in absolute value, so this is reached only at a
+    # very large size, unless the bias is large, so a larger acceleration is set.
+    bs = IIDBootstrap(bs_setup.y, seed=0)
+    monkeypatch.setattr(
+        bs, "_bca_acceleration", lambda func, extra_kwargs: np.array([[acceleration]])
+    )
+    sizes = [0.5, 0.9, 0.95, 0.98, 0.99, 0.999, 1 - 1e-9]
+    cis = np.array(
+        [
+            bs.conf_int(np.mean, reps=500, method="bca", size=size, reuse=i > 0)
+            for i, size in enumerate(sizes)
+        ]
+    )[:, :, 0]
+    assert np.all(np.diff(cis[:, 0]) <= 0)
+    assert np.all(np.diff(cis[:, 1]) >= 0)
+    results = bs._results[:, 0]
+    if acceleration > 0:
+        # 1 - a w = 0 at a size of about 0.987, beyond which the bound is extreme
+        assert_equal(cis[-3:, 1], results.max())
+    else:
+        assert_equal(cis[-3:, 0], results.min())
+    # The p-value of a null between the bound of the 50% interval and the
+    # extreme replication is 1 - the smallest size that contains it
+    side = 1 if acceleration > 0 else 0
+    extreme = results.max() if acceleration > 0 else results.min()
+    for null in np.linspace(cis[0, side], extreme, 6)[1:]:
+        p = bs.pvalues(np.mean, null=null, reps=500, method="bca", reuse=True)[0]
+        assert 1e-6 < p < 0.5
+        for delta, contains in ((1e-9, True), (-1e-9, False)):
+            ci = bs.conf_int(
+                np.mean, reps=500, method="bca", size=1 - p + delta, reuse=True
+            )
+            assert bool(ci[0, 0] <= null <= ci[1, 0]) is contains
+
+
 def test_reuse(bs_setup, seed):
     num_bootstrap = 100
     bs = IIDBootstrap(bs_setup.x, seed=seed)
