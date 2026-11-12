@@ -1020,7 +1020,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
 
         This is the interval-building half of :meth:`conf_int`. It reads the
         bootstrap replications cached on the instance and is kept separate so
-        that :meth:`p_value` can reuse the same replications while searching over
+        that :meth:`pvalues` can reuse the same replications while searching over
         the confidence level.
         """
         base, results = self._base, self._results
@@ -1127,7 +1127,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             lower = -np.inf
         return lower, upper
 
-    def p_value(
+    def pvalues(
         self,
         func: Callable[..., Float64Array],
         null: float | ArrayLike = 0.0,
@@ -1225,7 +1225,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         ...     return x.mean(0)
         >>> y = np.random.default_rng(1234).standard_normal((1000, 2))
         >>> bs = IIDBootstrap(y, seed=1234)
-        >>> p = bs.p_value(func, null=0.0, reps=1000, method="basic")
+        >>> p = bs.pvalues(func, null=0.0, reps=1000, method="basic")
         >>> p.shape
         (2,)
         """

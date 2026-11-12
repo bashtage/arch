@@ -104,7 +104,7 @@ See :doc:`Parametric Bootstraps <semiparametric-parametric-bootstrap>`
 P-values
 ========
 
-``p_value`` inverts a bootstrap confidence interval to produce a p-value. It
+``pvalues`` inverts a bootstrap confidence interval to produce a p-value. It
 uses the same interval methods as ``conf_int``, so the p-value matches the
 interval by construction whenever both calls share the same bootstrap
 replications. Pass ``reuse=True`` to reuse replications from a preceding call,
@@ -115,9 +115,9 @@ in the same way as ``conf_int``.
     from arch.bootstrap import IIDBootstrap
 
     bs = IIDBootstrap(returns)
-    p = bs.p_value(sharpe_ratio, null=0.0, reps=1000, method='basic')
+    p = bs.pvalues(sharpe_ratio, null=0.0, reps=1000, method='basic')
 
-By default ``p_value`` tests the two-sided alternative that a parameter differs
+By default ``pvalues`` tests the two-sided alternative that a parameter differs
 from ``null``. Pass ``alternative='less'`` or ``alternative='greater'`` for a
 one-sided test, and pass an array with one value per parameter when the statistic
 is vector-valued. The effective resolution of a p-value is about ``1 / reps``;

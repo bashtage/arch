@@ -324,14 +324,14 @@ def test_conf_int_norm(bs_setup):
 
 @pytest.mark.parametrize("method", ["basic", "percentile", "norm", "bc", "bca"])
 @pytest.mark.parametrize("alternative", ["two-sided", "less", "greater"])
-def test_p_value_inverts_conf_int(bs_setup, method, alternative):
+def test_pvalues_inverts_conf_int(bs_setup, method, alternative):
     num_bootstrap = 500
     seed = 1234
     tail = {"two-sided": "two", "less": "upper", "greater": "lower"}[alternative]
     bs = IIDBootstrap(bs_setup.x, seed=seed)
     null = bs_setup.func(bs_setup.x) + 1.0
 
-    p = bs.p_value(
+    p = bs.pvalues(
         bs_setup.func,
         null=null,
         alternative=alternative,
@@ -364,7 +364,7 @@ def test_p_value_inverts_conf_int(bs_setup, method, alternative):
     assert_allclose(p, 1.0 - boundary, atol=0.05)
 
 
-def test_p_value_studentized_inverts_conf_int(bs_setup):
+def test_pvalues_studentized_inverts_conf_int(bs_setup):
     num_bootstrap = 500
     seed = 1234
 
@@ -373,7 +373,7 @@ def test_p_value_studentized_inverts_conf_int(bs_setup):
 
     bs = IIDBootstrap(bs_setup.x, seed=seed)
     null = bs_setup.func(bs_setup.x) + 0.05
-    p = bs.p_value(
+    p = bs.pvalues(
         bs_setup.func,
         null=null,
         reps=num_bootstrap,
@@ -395,35 +395,35 @@ def test_p_value_studentized_inverts_conf_int(bs_setup):
 
 
 @pytest.mark.parametrize("bootstrap_cls", [IIDBootstrap, StationaryBootstrap])
-def test_p_value_block_and_iid_bootstrap(bs_setup, bootstrap_cls):
+def test_pvalues_block_and_iid_bootstrap(bs_setup, bootstrap_cls):
     if bootstrap_cls is StationaryBootstrap:
         bs = bootstrap_cls(12, bs_setup.x, seed=1234)
     else:
         bs = bootstrap_cls(bs_setup.x, seed=1234)
 
-    p = bs.p_value(bs_setup.func, null=[0.0, 0.0], reps=200, method="basic")
+    p = bs.pvalues(bs_setup.func, null=[0.0, 0.0], reps=200, method="basic")
     assert p.shape == (2,)
     assert np.all((p >= 0.0) & (p <= 1.0))
 
 
-def test_p_value_independent_samples_bootstrap(bs_setup):
+def test_pvalues_independent_samples_bootstrap(bs_setup):
     def two_means(a, b):
         return np.array([a.mean(), b.mean()])
 
     bs = IndependentSamplesBootstrap(bs_setup.x[:, 0], bs_setup.x[:, 1], seed=1234)
-    p = bs.p_value(two_means, null=[0.0, 0.0], reps=200, method="basic")
+    p = bs.pvalues(two_means, null=[0.0, 0.0], reps=200, method="basic")
     assert p.shape == (2,)
     assert np.all((p >= 0.0) & (p <= 1.0))
 
 
-def test_p_value_bca_scalar(bs_setup):
+def test_pvalues_bca_scalar(bs_setup):
     bs = IIDBootstrap(bs_setup.x, seed=1234)
-    p = bs.p_value(np.mean, null=0.0, reps=200, method="bca")
+    p = bs.pvalues(np.mean, null=0.0, reps=200, method="bca")
     assert p.shape == (1,)
     assert np.all((p >= 0.0) & (p <= 1.0))
 
 
-def test_p_value_rejects_bad_null_before_bootstrap(bs_setup):
+def test_pvalues_rejects_bad_null_before_bootstrap(bs_setup):
     bs = IIDBootstrap(bs_setup.x, seed=0)
     calls: list[int] = []
 
@@ -432,23 +432,23 @@ def test_p_value_rejects_bad_null_before_bootstrap(bs_setup):
         return x.mean(axis=0)
 
     with pytest.raises(TypeError, match="real scalar or a 1-dimensional array"):
-        bs.p_value(counting_func, null=None, reps=500)
+        bs.pvalues(counting_func, null=None, reps=500)
     assert calls == []
 
     with pytest.raises(ValueError, match="without NaN"):
-        bs.p_value(counting_func, null=np.nan, reps=500)
+        bs.pvalues(counting_func, null=np.nan, reps=500)
     assert calls == []
 
     with pytest.raises(TypeError, match="real scalar or a 1-dimensional array"):
-        bs.p_value(counting_func, null="zero", reps=500)
+        bs.pvalues(counting_func, null="zero", reps=500)
     assert calls == []
 
     with pytest.raises(ValueError, match="one value per parameter"):
-        bs.p_value(counting_func, null=np.zeros(1), reps=500)
+        bs.pvalues(counting_func, null=np.zeros(1), reps=500)
     assert len(calls) == 1
 
     with pytest.raises(ValueError, match="alternative"):
-        bs.p_value(counting_func, alternative="dragon")
+        bs.pvalues(counting_func, alternative="dragon")
 
 
 def test_reuse(bs_setup, seed):
