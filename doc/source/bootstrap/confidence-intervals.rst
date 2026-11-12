@@ -123,7 +123,8 @@ pass an array with one value per parameter when the statistic is vector-valued.
 
 ``reuse=True`` reuses the replications of a previous call to ``conf_int`` or
 ``pvalues``, under the same conditions as in ``conf_int``. The interval with a
-``size`` of 1 minus the p-value then has the null on its bound. The p-values of
+``size`` of 1 minus the p-value then has the null on its bound, unless the p-value
+is 0 or 1. The p-values of
 the methods other than ``norm`` cannot be resolved more finely than about
 ``1 / reps``, and they are 0 if no interval with a size less than 1 contains the
 null.

@@ -1379,13 +1379,13 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  If
         :meth:`conf_int` then uses the same replications, for example with
         ``reuse=True``, the interval with a ``size`` of 1 minus the p-value has
-        ``null`` on its bound. The replications of the studentized bootstrap
-        cannot be reused, but a new bootstrap with the same seed has the same
-        replications.
+        ``null`` on its bound when the p-value is between 0 and 1. The
+        replications of the studentized bootstrap cannot be reused, but a new
+        bootstrap with the same seed has the same replications.
 
-        The smallest size is found by 60 bisection steps. The p-value is
-        accurate to about 1e-16, the precision of a float near 1, and a smaller
-        p-value is 0. The bounds of the intervals of the methods other than
+        The smallest size is found by 60 bisection steps, and the p-value is
+        accurate to about 1e-16, the precision of a float near 1. The bounds of
+        the intervals of the methods other than
         "norm" are quantiles of the replications, so their p-values cannot be
         resolved more finely than about ``1 / reps``, and they are 0 if no
         interval with a size less than 1 contains ``null``, for example if
