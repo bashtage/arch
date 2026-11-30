@@ -114,7 +114,11 @@ def _single_optimal_block(x: Float64Array) -> tuple[float, float]:
         Estimated optimal window length for circular bootstrap
     """
     nobs = x.shape[0]
-    eps = x - x.mean(0)
+    # The ratios below are scale invariant but form fourth powers of the
+    # data's scale. Rescale by a power of two before centering.
+    _, exponent = np.frexp(np.max(np.abs(x)))
+    scaled = np.ldexp(x, -exponent)
+    eps = scaled - scaled.mean(0)
     b_max = np.ceil(min(3 * np.sqrt(nobs), nobs / 3))
     kn = max(5, int(np.log10(nobs)))
     m_max = int(np.ceil(np.sqrt(nobs))) + kn
