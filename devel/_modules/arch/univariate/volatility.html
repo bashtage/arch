@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.volatility - arch v9.0.1 (+37)</title>
+        <title>arch.univariate.volatility - arch v9.0.1 (+41)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+37)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+37)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+41)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+41)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+37)
+            arch v9.0.1 (+41)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+37)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+37)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+41)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+41)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+37)
+    arch v9.0.1 (+41)
   </label>
   
     <div class="md-nav__source">
@@ -2782,7 +2782,7 @@
         <span class="n">data</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">initial_value</span><span class="p">)</span>
         <span class="c1"># The squared data, to avoid squaring it once for each term of each sum</span>
         <span class="n">data2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
-        <span class="n">data2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">**</span> <span class="mf">2.0</span>
+        <span class="n">data2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">**</span> <span class="mf">2.0</span>
         <span class="c1"># The weight and the lag of each term that is added to omega, in order.</span>
         <span class="c1"># The terms are added one at a time, in this order, using a cumulative sum</span>
         <span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
@@ -3118,7 +3118,7 @@
         <span class="n">data</span><span class="p">[:</span><span class="n">m</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">initial_value</span><span class="p">)</span>
         <span class="c1"># The squared data, to avoid squaring it once for each term of each sum</span>
         <span class="n">data2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
-        <span class="n">data2</span><span class="p">[:</span><span class="n">m</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">**</span> <span class="mf">2.0</span>
+        <span class="n">data2</span><span class="p">[:</span><span class="n">m</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[:</span><span class="n">m</span><span class="p">]</span> <span class="o">**</span> <span class="mf">2.0</span>
         <span class="c1"># Coefficient on the first m values, which are initial values</span>
         <span class="n">init_coef</span> <span class="o">=</span> <span class="n">aw</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">gw</span>
         <span class="c1"># The m terms that are added to omega are added one at a time, in order of</span>
@@ -5749,7 +5749,7 @@
             <span class="n">a</span><span class="p">[</span><span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="n">i</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
             <span class="n">a</span><span class="p">[</span><span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="n">o</span> <span class="o">+</span> <span class="n">i</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">q</span><span class="p">):</span>
-            <span class="n">a</span><span class="p">[</span><span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">o</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="n">o</span> <span class="o">+</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
+            <span class="n">a</span><span class="p">[</span><span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">o</span> <span class="o">+</span> <span class="n">i</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="n">o</span> <span class="o">+</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_est_delta</span><span class="p">:</span>
             <span class="n">a</span><span class="p">[</span><span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">o</span> <span class="o">+</span> <span class="n">q</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="n">o</span> <span class="o">+</span> <span class="n">q</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
             <span class="n">a</span><span class="p">[</span><span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">o</span> <span class="o">+</span> <span class="n">q</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">p</span> <span class="o">+</span> <span class="n">o</span> <span class="o">+</span> <span class="n">q</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
