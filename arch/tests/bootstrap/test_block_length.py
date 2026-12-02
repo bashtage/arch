@@ -1,6 +1,7 @@
 import numpy as np
 from numpy.testing import assert_allclose
 import pandas as pd
+import pytest
 
 from arch.bootstrap.base import optimal_block_length
 
@@ -30,3 +31,12 @@ def test_block_length():
 
     bl = optimal_block_length(np.asarray(df))
     assert tuple(bl.index) == (0, 1)
+
+
+@pytest.mark.parametrize("exponent", [-400, 400])
+def test_block_length_is_invariant_to_scale(exponent):
+    x = np.array([2.0, 5.0, 4.0, 0.0, 5.0, 5.0, 5.0, -5.0, -1.0, 1.0, -2.0, -1.0])
+    expected = optimal_block_length(x)
+    with np.errstate(over="raise", divide="raise", invalid="raise"):
+        actual = optimal_block_length(np.ldexp(x, exponent))
+    assert_allclose(actual, expected, rtol=1e-13, equal_nan=False)
