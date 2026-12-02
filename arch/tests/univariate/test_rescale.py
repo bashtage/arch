@@ -66,7 +66,7 @@ def test_rescale_refit_window(amplitude, scale):
     y[200:] *= amplitude
     model = ARX(y, lags=1, rescale=True)
     first = model.fit(last_obs=200, disp="off")
-    assert first.scale == 10000.0
+    assert_allclose(first.scale, 10000.0)
     result = model.fit(first_obs=200, disp="off")
 
     # OLS on the second window in the units selected for this window.
@@ -74,7 +74,7 @@ def test_rescale_refit_window(amplitude, scale):
     x = np.column_stack((np.ones(window.size - 1), window[:-1]))
     params = np.linalg.lstsq(x, window[1:], rcond=None)[0]
     sigma2 = np.mean((window[1:] - x @ params) ** 2)
-    assert result.scale == scale
+    assert_allclose(result.scale, scale)
     assert_allclose(result.params, [*params, sigma2])
     forecast = result.forecast()
     assert_allclose(forecast.mean.iloc[-1, 0], params[0] + params[1] * window[-1])
