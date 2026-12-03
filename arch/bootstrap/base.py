@@ -943,6 +943,11 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             ``tail`` or ``sampling`` is not one of the options, or
             ``extra_kwargs`` has a key that is the name of bootstrapped data.
 
+        See Also
+        --------
+        pvalues : The p-values of the tests that reject if the interval does not
+            contain the null.
+
         Notes
         -----
         When there are no extra keyword arguments, the function is called
@@ -1283,77 +1288,100 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         studentize_reps: int = 1000,
     ) -> Float64Array:
         """
-        Compute a bootstrap p-value by inverting a confidence interval.
+        Compute bootstrap p-values by inverting a confidence interval.
 
         Parameters
         ----------
         func : callable
-            Function that computes parameter values. See :meth:`conf_int` for the
-            required signature.
-        null : float or array-like, optional
-            Value(s) of the parameter under the null hypothesis. Must be a scalar
-            or a 1-dimensional array with one value per parameter returned by
-            ``func``.
+            Function that computes parameter values.  See the Notes of
+            :meth:`conf_int` for its requirements.
+        null : {float, array_like}, optional
+            The values of the parameters under the null hypothesis. A real number
+            is used for every parameter. An array must be 1-d with one value for
+            each parameter returned by ``func``. The values must be finite.
+            Integers are accepted, but not Booleans, strings or complex numbers.
         alternative : {"two-sided", "less", "greater"}, optional
-            The alternative hypothesis. ``"less"`` tests that the parameter is
-            less than ``null``, ``"greater"`` that it is greater than ``null``,
-            and ``"two-sided"`` that it is different from ``null``.
+            The alternative hypothesis. "less" is that the parameter is less than
+            ``null``, "greater" that it is greater than ``null``, and "two-sided"
+            that it is different from ``null``. Not case sensitive.
         reps : int, optional
             Number of bootstrap replications. Must be at least 1.
         method : {"basic", "percentile", "studentized", "norm", "bc", "bca"}, optional
-            The confidence interval method to invert. Not case sensitive.
+            The method of the confidence interval that is inverted.  "norm" is
+            identical to "var" and "cov", and "bc" is identical to "debiased" and
+            "bias-corrected".  See the Notes of :meth:`conf_int` for a
+            description of each method. Not case sensitive.
         reuse : bool, optional
             Flag indicating whether to reuse previously computed bootstrap
-            results. The conditions are the same as in :meth:`conf_int`.
+            results, for example those of :meth:`conf_int`.  Reuse is ignored if
+            reps is not the same across multiple runs, func changes across calls,
+            or method is "studentized".  Otherwise the previous results are
+            reused even if extra_kwargs or sampling have changed.
         extra_kwargs : dict, optional
-            Extra keyword arguments to use when calling ``func`` and
-            ``std_err_func``, when appropriate.
+            Extra keyword arguments to use when calling func and std_err_func,
+            when appropriate.
         sampling : {"nonparametric", "semi-parametric", "parametric"}, optional
-            Type of sampling to use. Not case sensitive.
+            Type of sampling to use.  Not case sensitive.  "semi" and
+            "semiparametric" are identical to "semi-parametric".  See
+            :ref:`semiparametric-bootstraps` and :ref:`parametric-bootstraps`
+            for the changes to func required when using "semi-parametric" or
+            "parametric".
         std_err_func : callable, optional
             Function to use when standardizing estimated parameters when using
-            the studentized bootstrap.
+            the studentized bootstrap.  Providing an analytical function
+            eliminates the need for a nested bootstrap.
         studentize_reps : int, optional
             Number of bootstraps to use in the inner bootstrap when using the
-            studentized bootstrap without ``std_err_func``.
+            studentized bootstrap.  Its value is ignored, but it must be an int,
+            when ``std_err_func`` is provided or ``method`` is not
+            "studentized". Otherwise it must be at least 1.
 
         Returns
         -------
         ndarray
-            A 1-dimensional array of p-values, one per parameter returned by
-            ``func``.
+            The p-values, a 1-d array with one value for each parameter returned
+            by ``func``.
 
         Raises
         ------
         TypeError
             If ``func`` or ``std_err_func`` is not callable, ``reps`` or
-            ``studentize_reps`` is not an int, ``method``, ``alternative`` or
-            ``sampling`` is not a str, or ``extra_kwargs`` is not a dict.
+            ``studentize_reps`` is not an int, ``null`` is not a real number or
+            an array of real numbers, ``reuse`` is not a bool, ``alternative``,
+            ``method`` or ``sampling`` is not a str, ``extra_kwargs`` is not a
+            dict, or ``func`` returns complex values.
         ValueError
-            If ``reps`` is less than 1, ``studentize_reps`` is less than 1 when it
-            is used, ``null`` contains NaN or is not one value per parameter,
-            ``method``, ``alternative`` or ``sampling`` is not one of the options,
-            or ``extra_kwargs`` has a key that is the name of bootstrapped data.
+            If ``null`` contains NaN or inf, has more than 1 dimension or does
+            not have one value for each parameter, ``reps`` is less than 1,
+            ``studentize_reps`` is less than 1 when it is used, ``alternative``,
+            ``method`` or ``sampling`` is not one of the options, or
+            ``extra_kwargs`` has a key that is the name of bootstrapped data.
+
+        See Also
+        --------
+        conf_int : The confidence intervals that are inverted.
 
         Notes
         -----
-        The p-value is the smallest significance level at which the
-        :meth:`conf_int` interval excludes ``null``, computed by inverting the
-        interval. When the same bootstrap replications are used, the p-value
-        matches the corresponding ``conf_int`` call by construction, for every
-        interval method, including bias-corrected and accelerated intervals.
+        The p-value is 1 minus the smallest ``size`` of the :meth:`conf_int`
+        interval that contains ``null``, which is the p-value of the test that
+        rejects the null if the interval does not contain it. "less" uses the
+        upper bound (``tail="upper"``), "greater" the lower bound
+        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  If
+        :meth:`conf_int` then uses the same replications, for example with
+        ``reuse=True``, the interval with a ``size`` of 1 minus the p-value has
+        ``null`` on its bound. The replications of the studentized bootstrap
+        cannot be reused, but a new bootstrap with the same seed has the same
+        replications.
 
-        ``alternative="less"`` inverts the upper confidence bound,
-        ``alternative="greater"`` inverts the lower bound, and
-        ``alternative="two-sided"`` inverts the two-sided interval.
-
-        The p-value is resolved by 60 bisection steps, so its effective
-        resolution is about ``1 / reps``: a p-value is exactly 0 when every
-        replication lies on one side of ``null``.
-
-        The studentized method uses the same nested bootstrap as
-        :meth:`conf_int`. The bias-corrected accelerated method computes the
-        acceleration constant once, before the search.
+        The smallest size is found by 60 bisection steps. The p-value is
+        accurate to about 1e-16, the precision of a float near 1, and a smaller
+        p-value is 0. The bounds of the intervals of the methods other than
+        "norm" are quantiles of the replications, so their p-values cannot be
+        resolved more finely than about ``1 / reps``, and they are 0 if no
+        interval with a size less than 1 contains ``null``, for example if
+        "percentile" is used with ``alternative="less"`` and ``null`` is larger
+        than every replication.
 
         Examples
         --------
@@ -1364,8 +1392,13 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         >>> y = np.random.default_rng(1234).standard_normal((1000, 2))
         >>> bs = IIDBootstrap(y, seed=1234)
         >>> p = bs.pvalues(func, null=0.0, reps=1000, method="basic")
-        >>> p.shape
-        (2,)
+
+        One-sided tests with a different null for each parameter, which reuse
+        the replications of the previous call
+
+        >>> p = bs.pvalues(
+        ...     func, null=[0.1, -0.1], alternative="less", reps=1000, reuse=True
+        ... )
         """
         options = self._check_interval_options(
             func,

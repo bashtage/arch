@@ -15,7 +15,7 @@ New features
   non-proportional series could hide. The result is a
   :class:`~arch.univariate.MaxUndetectableUnderstatementResult` with the limit, the
   binding test, and the exceptions it would add (:issue:`904`, :issue:`1015`).
-- Added :meth:`~arch.bootstrap.IIDBootstrap.p_value` to the bootstraps, which computes
+- Added :meth:`~arch.bootstrap.IIDBootstrap.pvalues` to the bootstraps, which computes
   bootstrap p-values by inverting the confidence intervals of
   :meth:`~arch.bootstrap.IIDBootstrap.conf_int`. The p-value is the smallest
   significance level at which the interval excludes the null, for the basic,
@@ -56,6 +56,14 @@ Changes that alter results
   scale, estimates and forecasts as a new model. The first fit and the results of
   earlier fits do not change, and there is no option to restore the previous behavior.
   Contributed by WeiLiuu (:issue:`1044`).
+- Fixed BCa confidence intervals with a size beyond the point where ``1 - a (b + z)``
+  is 0, where ``a`` is the acceleration, ``b`` the bias correction and ``z`` the normal
+  quantile of the bound. Beyond this point the upper bound fell to the smallest
+  replications, below the lower bound (the lower bound rose to the largest replications
+  if ``a`` is negative). The bound is now the largest (smallest) replication, so that
+  the interval widens as its size increases. The acceleration is at most 1/6 in absolute
+  value, and with 1000 replications the bias correction is at most 3.1, so intervals
+  with a size of 0.99 or less are not affected.
 
 Bug fixes
 ~~~~~~~~~

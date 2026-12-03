@@ -104,11 +104,10 @@ See :doc:`Parametric Bootstraps <semiparametric-parametric-bootstrap>`
 P-values
 ========
 
-``pvalues`` inverts a bootstrap confidence interval to produce a p-value. It
-uses the same interval methods as ``conf_int``, so the p-value matches the
-interval by construction whenever both calls share the same bootstrap
-replications. Pass ``reuse=True`` to reuse replications from a preceding call,
-in the same way as ``conf_int``.
+``pvalues`` computes the p-value of the test that rejects the null if a
+confidence interval does not contain it. The p-value is 1 minus the smallest
+``size`` of the interval that contains the null, and every method of
+``conf_int`` can be used.
 
 .. code-block:: python
 
@@ -119,9 +118,15 @@ in the same way as ``conf_int``.
 
 By default ``pvalues`` tests the two-sided alternative that a parameter differs
 from ``null``. Pass ``alternative='less'`` or ``alternative='greater'`` for a
-one-sided test, and pass an array with one value per parameter when the statistic
-is vector-valued. The effective resolution of a p-value is about ``1 / reps``;
-it is exactly 0 when every replication lies on one side of ``null``.
+one-sided test, which uses the upper or the lower bound of the interval, and
+pass an array with one value per parameter when the statistic is vector-valued.
+
+``reuse=True`` reuses the replications of a previous call to ``conf_int`` or
+``pvalues``, under the same conditions as in ``conf_int``. The interval with a
+``size`` of 1 minus the p-value then has the null on its bound. The p-values of
+the methods other than ``norm`` cannot be resolved more finely than about
+``1 / reps``, and they are 0 if no interval with a size less than 1 contains the
+null.
 
 
 Confidence Interval Methods
