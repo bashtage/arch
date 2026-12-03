@@ -16,6 +16,14 @@ New features
   :class:`~arch.univariate.MaxUndetectableUnderstatementResult` with the limit, the
   binding test, and the exceptions it would add (:issue:`904`, :issue:`1015`).
 
+Performance
+~~~~~~~~~~~
+- :class:`~arch.bootstrap.SPA`, and so :class:`~arch.bootstrap.StepM`, no longer copy the
+  array of simulated statistics, ``k * reps * 3`` float64 values, to select the active
+  models when computing p-values and critical values. The maximum is taken over the
+  active models in place, which halves the memory of ``compute`` and gives the same
+  values.
+
 Bug fixes
 ~~~~~~~~~
 - The regressions of :class:`~arch.unitroot.ADF`,
