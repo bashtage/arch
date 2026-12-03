@@ -15,6 +15,13 @@ New features
   non-proportional series could hide. The result is a
   :class:`~arch.univariate.MaxUndetectableUnderstatementResult` with the limit, the
   binding test, and the exceptions it would add (:issue:`904`, :issue:`1015`).
+- Added :meth:`~arch.bootstrap.IIDBootstrap.p_value` to the bootstraps, which computes
+  bootstrap p-values by inverting the confidence intervals of
+  :meth:`~arch.bootstrap.IIDBootstrap.conf_int`. The p-value is the smallest
+  significance level at which the interval excludes the null, for the basic,
+  percentile, studentized, normal, bias-corrected and BCa intervals and for two-sided
+  and one-sided alternatives. ``reuse=True`` reuses the replications of a previous call
+  to ``conf_int``. Contributed by LuYuan-Zjyy (:issue:`800`, :issue:`1023`).
 
 Changes that alter results
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -69,7 +76,7 @@ Bug fixes
   series whose variation is small compared with its level, for example 5.3 plus
   noise with a standard deviation of 1e-12, and the ``regression`` of
   :class:`~arch.unitroot.PhillipsPerron` returned minimum-norm estimates instead of
-  the estimates of its regression (:issue:`1032`).
+  the estimates of its regression (:issue:`1032`, :issue:`1033`).
 - A pandas Series without a name is given the name of the argument, for example ``y``,
   as a NumPy array is. Previously its name was ``"None"``, which was shown as the
   dependent variable in summaries, in the names of the lags of an AR model
@@ -89,6 +96,25 @@ Bug fixes
   the data overflow or underflow. The data are now scaled by a power of 2, which is
   exact, so the results for other data do not change. Contributed by yqia03
   (:issue:`1045`).
+- Fixed :class:`~arch.univariate.SkewStudent` with ``lambda`` of 1 or -1, where one half
+  of the distribution has no mass. ``cdf`` returned NaN at the end of the support
+  (:issue:`1026`, contributed by Swapnil-byte-798). ``partial_moment`` returned NaN for
+  every bound at or above the end of the support when ``lambda`` is 1 (:issue:`1024`,
+  :issue:`1025`, contributed by Cyber-Marty), and issued divide-by-zero warnings when
+  ``lambda`` is -1, although its values were correct (:issue:`1031`, contributed by
+  jackiectl2).
+
+Performance
+~~~~~~~~~~~
+- Estimating the volatility models is faster. SLSQP is given the exact gradients of the
+  linear constraints on the parameters instead of approximating them by finite
+  differences in every iteration (:issue:`1030`), and the starting values of
+  :class:`~arch.univariate.GARCH` models score each distinct candidate once instead of
+  repeating candidates that only differ in a coefficient that is not used, for example
+  when ``o`` or ``p`` is 0 (:issue:`1029`, :issue:`1036`). Estimating a GARCH(1,1)
+  model, a GJR-GARCH(1,1,1) model with Student's t errors and a GJR-GARCH(0,1,1) model
+  of 2,000 daily S&P 500 returns, with standard errors, took 30% to 45% less time than
+  in 9.0, and the estimates were identical. Contributed by Eoin-Houstoun.
 
 Release 9.0 (November 11, 2026)
 ===============================
