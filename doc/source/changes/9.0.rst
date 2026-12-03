@@ -63,7 +63,7 @@ Changes that alter results
   if ``a`` is negative). The bound is now the largest (smallest) replication, so that
   the interval widens as its size increases. The acceleration is at most 1/6 in absolute
   value, and with 1000 replications the bias correction is at most 3.1, so intervals
-  with a size of 0.99 or less are not affected.
+  with a size of 0.99 or less are not affected (:issue:`1048`).
 
 Bug fixes
 ~~~~~~~~~
@@ -114,7 +114,7 @@ Bug fixes
 - Fixed ``reuse=True`` in :meth:`~arch.bootstrap.IIDBootstrap.conf_int` after a call
   whose ``func`` raised an exception during the bootstrap. The replications of the
   previous function were reused for the function that raised, without a warning. A new
-  bootstrap is now used.
+  bootstrap is now used (:issue:`1048`).
 
 Performance
 ~~~~~~~~~~~
