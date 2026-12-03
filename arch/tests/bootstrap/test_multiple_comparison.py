@@ -686,6 +686,35 @@ def test_single_model(spa_data):
     spa.compute()
 
 
+@pytest.mark.parametrize("selected", ["all", "some", "one"])
+def test_selection_does_not_change_pvalues_and_critical_values(spa_data, selected):
+    spa = SPA(
+        spa_data.benchmark,
+        spa_data.models[:, :50],
+        block_size=10,
+        reps=100,
+        seed=23456,
+    )
+    spa.compute()
+    selector = np.zeros(spa.k, dtype=bool)
+    if selected == "all":
+        selector[:] = True
+    elif selected == "some":
+        selector[::3] = True
+    else:
+        selector[7] = True
+    spa.subset(selector)
+    spa.compute()
+    assert spa._simulated_vals is not None
+    # The maximum over the active models taken from a copy of their simulated values
+    expected = np.max(spa._simulated_vals[selector], axis=0)
+    max_loss_diff = np.max(spa._studentized_mean()[selector])
+    expected_pvalues = (expected > max_loss_diff).mean(axis=0)
+    assert_equal(spa.pvalues.to_numpy(), expected_pvalues)
+    expected_crit = np.percentile(expected, 95.0, axis=0)
+    assert_equal(spa.critical_values(0.05).to_numpy(), expected_crit)
+
+
 class TestStepM:
     @classmethod
     def setup_class(cls):

@@ -57,6 +57,14 @@ Changes that alter results
   earlier fits do not change, and there is no option to restore the previous behavior.
   Contributed by WeiLiuu (:issue:`1044`).
 
+Performance
+~~~~~~~~~~~
+- :class:`~arch.bootstrap.SPA`, and so :class:`~arch.bootstrap.StepM`, no longer copy the
+  array of simulated statistics, ``k * reps * 3`` float64 values, to select the active
+  models when computing p-values and critical values. The maximum is taken over the
+  active models in place, which halves the memory of ``compute`` and gives the same
+  values.
+
 Bug fixes
 ~~~~~~~~~
 - The regressions of :class:`~arch.unitroot.ADF`,
