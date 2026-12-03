@@ -7,6 +7,14 @@ on:
     branches:
       - main
 
+# One deploy to gh-pages at a time. The group has no ref, so push and release runs
+# share it. queue: max keeps every waiting run; by default a new run cancels the one
+# waiting, which could be a release
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   build:
     runs-on: ubuntu-latest
