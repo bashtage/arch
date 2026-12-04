@@ -76,6 +76,26 @@ def test_moment(dist, params):
             assert_almost_equal(m_quad, m_method)
 
 
+@pytest.mark.parametrize(
+    ("nu", "n"),
+    [(3.2, 4), (3.2, 5), (3.2, 6), (4.0, 4), (4.5, 5), (5.0, 5), (2.5, 3)],
+)
+def test_students_t_moment_does_not_exist(nu, n):
+    """Nonexistent Student's t moments are nan."""
+    moment = StudentsT().moment(n, [nu])
+    skew_moment = SkewStudent().moment(n, [nu, 0.0])
+    assert_equal(moment, nan)
+    assert_equal(moment, skew_moment)
+
+
+@pytest.mark.parametrize(
+    ("nu", "expected"), [(4.5, 3 * (4.5 - 2) / (4.5 - 4)), (5.0, 9.0)]
+)
+def test_students_t_fourth_moment_exists(nu, expected):
+    """Student's t fourth moments below the boundary remain finite."""
+    assert_allclose(StudentsT().moment(4, [nu]), expected)
+
+
 @pytest.mark.parametrize("nu", [342.0, 400.0, 500.0])
 def test_students_t_odd_partial_moment_large_nu(nu):
     dist = StudentsT()
