@@ -8,6 +8,7 @@ from statsmodels.iolib.summary import Summary
 
 from arch.covariance.kernel import KERNELS, get_kernel_estimator
 from arch.unitroot.cointegration import CanonicalCointegratingReg, FullyModifiedOLS
+from arch.utility.timeseries import add_trend
 
 
 @pytest.mark.parametrize("trend", ["n", "ct", "ctt"])
@@ -368,6 +369,40 @@ def test_df_adjust_scaling(estimator):
     assert_allclose(res_adj.long_run_variance, scale * res.long_run_variance)
     assert_allclose(res_adj.cov, scale * res.cov)
     assert_allclose(res_adj.params, res.params)
+
+
+@pytest.mark.parametrize("estimator", [CanonicalCointegratingReg, FullyModifiedOLS])
+@pytest.mark.parametrize("trend", ["c", "ct", "ctt"])
+def test_deterministic_terms_added_to_y(trivariate_data, estimator, trend):
+    # Adding the deterministic terms of the cointegrating regression to y only
+    # changes their coefficients, by the amounts added, and not the residuals
+    y, x = trivariate_data
+    terms = add_trend(nobs=x.shape[0], trend=trend)
+    added = np.array([3.0, 0.05, 1e-4])[: terms.shape[1]]
+    res = estimator(y, x, trend=trend).fit(bandwidth=6)
+    res_added = estimator(y + (terms @ added)[:, None], x, trend=trend).fit(bandwidth=6)
+    expected = np.asarray(res.params) + np.r_[np.zeros(x.shape[1]), added]
+    assert_allclose(res_added.params, expected, rtol=1e-9)
+    assert_allclose(res_added.resid, res.resid, rtol=0, atol=1e-7)
+    assert_allclose(res_added.residual_variance, res.residual_variance, rtol=1e-9)
+
+
+@pytest.mark.parametrize("trend", ["ct", "ctt"])
+def test_ccr_resid_with_trend(trend):
+    rs = np.random.RandomState(0)
+    nobs = 500
+    t = np.arange(nobs, dtype=float)
+    x = np.cumsum(rs.standard_normal((nobs, 1)), axis=0)
+    y = 2.0 + 0.5 * t + 1.5 * x[:, 0] + rs.standard_normal(nobs)
+    if trend == "ctt":
+        y += 0.01 * t**2
+    ccr = CanonicalCointegratingReg(y, x, trend=trend).fit(bandwidth=4)
+    fmols = FullyModifiedOLS(y, x, trend=trend).fit(bandwidth=4)
+    # The residuals use the deterministic terms that the parameters were
+    # estimated with, so that they fit as well as the residuals of FMOLS
+    assert_allclose(ccr.residual_variance, fmols.residual_variance, rtol=1e-3)
+    assert_allclose(ccr.rsquared, fmols.rsquared, rtol=1e-6)
+    assert_allclose(ccr.rsquared_adj, fmols.rsquared_adj, rtol=1e-6)
 
 
 def test_ccr_summary_title(trivariate_data):
