@@ -347,6 +347,8 @@ class ARCHModel(metaclass=ABCMeta):
         self.scale: float = 1.0
 
         self._backcast: float | Float64Array1D | None = None
+        # Backcast passed to fit, which forecasts must continue from
+        self._fit_backcast: float | Float64Array1D | None = None
         self._var_bounds: Float64Array | None = None
 
         volatility = check_instance(
@@ -436,6 +438,7 @@ class ARCHModel(metaclass=ABCMeta):
 
         # Everything computed using the previous sample is out-of-date
         self._backcast = None
+        self._fit_backcast = None
         self._var_bounds = None
         self._fit_indices = [0, int(self._y.shape[0])]
         self._fit_y = self._y
@@ -939,6 +942,7 @@ class ARCHModel(metaclass=ABCMeta):
         sigma2 = np.zeros(resids.shape[0], dtype=float)
         backcast = v.backcast(resids)
         self._backcast = backcast
+        self._fit_backcast = None
 
         var_bounds = v.variance_bounds(resids)
 
@@ -1149,9 +1153,11 @@ class ARCHModel(metaclass=ABCMeta):
 
         if backcast is None:
             backcast = v.backcast(resids)
+            self._fit_backcast = None
         else:
             assert backcast is not None
             backcast = v.backcast_transform(backcast)
+            self._fit_backcast = backcast
 
         if has_closed_form:
             try:
