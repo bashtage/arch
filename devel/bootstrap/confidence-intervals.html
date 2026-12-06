@@ -23,7 +23,7 @@
     
   
       
-        <title>Confidence Intervals - arch v9.0.1 (+53)</title>
+        <title>Confidence Intervals - arch v9.0.1 (+65)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+53)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+53)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+65)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+65)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+53)
+            arch v9.0.1 (+65)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+53)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+53)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+65)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+65)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+53)
+    arch v9.0.1 (+65)
   </label>
   
     <div class="md-nav__source">
@@ -1238,22 +1238,27 @@ used.</p>
 <h3 id="parametric-confidence-intervals"><a class="toc-backref" href="#id5" role="doc-backlink">Parametric Confidence Intervals</a><a class="headerlink" href="#parametric-confidence-intervals" title="Link to this heading">¶</a></h3>
 <p>See <a class="reference internal" href="semiparametric-parametric-bootstrap.html"><span class="doc">Parametric Bootstraps</span></a></p>
 <h2 id="p-values"><a class="toc-backref" href="#id6" role="doc-backlink">P-values</a><a class="headerlink" href="#p-values" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">p_value</span></code> inverts a bootstrap confidence interval to produce a p-value. It
-uses the same interval methods as <code class="docutils literal notranslate"><span class="pre">conf_int</span></code>, so the p-value matches the
-interval by construction whenever both calls share the same bootstrap
-replications. Pass <code class="docutils literal notranslate"><span class="pre">reuse=True</span></code> to reuse replications from a preceding call,
-in the same way as <code class="docutils literal notranslate"><span class="pre">conf_int</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">pvalues</span></code> computes the p-value of the test that rejects the null if a
+confidence interval does not contain it. The p-value is 1 minus the smallest
+<code class="docutils literal notranslate"><span class="pre">size</span></code> of the interval that contains the null, and every method of
+<code class="docutils literal notranslate"><span class="pre">conf_int</span></code> can be used.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">arch.bootstrap</span><span class="w"> </span><span class="kn">import</span> <span class="n">IIDBootstrap</span>
 
 <span class="n">bs</span> <span class="o">=</span> <span class="n">IIDBootstrap</span><span class="p">(</span><span class="n">returns</span><span class="p">)</span>
-<span class="n">p</span> <span class="o">=</span> <span class="n">bs</span><span class="o">.</span><span class="n">p_value</span><span class="p">(</span><span class="n">sharpe_ratio</span><span class="p">,</span> <span class="n">null</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">reps</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'basic'</span><span class="p">)</span>
+<span class="n">p</span> <span class="o">=</span> <span class="n">bs</span><span class="o">.</span><span class="n">pvalues</span><span class="p">(</span><span class="n">sharpe_ratio</span><span class="p">,</span> <span class="n">null</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">reps</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'basic'</span><span class="p">)</span>
 </code></pre></div>
 </div>
-<p>By default <code class="docutils literal notranslate"><span class="pre">p_value</span></code> tests the two-sided alternative that a parameter differs
+<p>By default <code class="docutils literal notranslate"><span class="pre">pvalues</span></code> tests the two-sided alternative that a parameter differs
 from <code class="docutils literal notranslate"><span class="pre">null</span></code>. Pass <code class="docutils literal notranslate"><span class="pre">alternative='less'</span></code> or <code class="docutils literal notranslate"><span class="pre">alternative='greater'</span></code> for a
-one-sided test, and pass an array with one value per parameter when the statistic
-is vector-valued. The effective resolution of a p-value is about <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">/</span> <span class="pre">reps</span></code>;
-it is exactly 0 when every replication lies on one side of <code class="docutils literal notranslate"><span class="pre">null</span></code>.</p>
+one-sided test, which uses the upper or the lower bound of the interval, and
+pass an array with one value per parameter when the statistic is vector-valued.</p>
+<p><code class="docutils literal notranslate"><span class="pre">reuse=True</span></code> reuses the replications of a previous call to <code class="docutils literal notranslate"><span class="pre">conf_int</span></code> or
+<code class="docutils literal notranslate"><span class="pre">pvalues</span></code>, under the same conditions as in <code class="docutils literal notranslate"><span class="pre">conf_int</span></code>. The interval with a
+<code class="docutils literal notranslate"><span class="pre">size</span></code> of 1 minus the p-value then has the null on its bound, unless the p-value
+is 0 or 1. The p-values of
+the methods other than <code class="docutils literal notranslate"><span class="pre">norm</span></code> cannot be resolved more finely than about
+<code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">/</span> <span class="pre">reps</span></code>, and they are 0 if no interval with a size less than 1 contains the
+null.</p>
 <h2 id="confidence-interval-methods"><a class="toc-backref" href="#id7" role="doc-backlink">Confidence Interval Methods</a><a class="headerlink" href="#confidence-interval-methods" title="Link to this heading">¶</a></h2>
 <div class="note admonition">
 <p class="admonition-title">Note</p>

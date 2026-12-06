@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.bootstrap.base - arch v9.0.1 (+53)</title>
+        <title>arch.bootstrap.base - arch v9.0.1 (+65)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+53)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+53)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+65)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+65)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+53)
+            arch v9.0.1 (+65)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+53)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+53)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+65)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+65)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+53)
+    arch v9.0.1 (+65)
   </label>
   
     <div class="md-nav__source">
@@ -533,7 +533,7 @@
     <span class="n">Mapping</span><span class="p">,</span>
     <span class="n">Sequence</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Union</span><span class="p">,</span> <span class="n">cast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Union</span><span class="p">,</span> <span class="n">cast</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -558,6 +558,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">arch.utility._validation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_describe</span><span class="p">,</span>
     <span class="n">_fail</span><span class="p">,</span>
+    <span class="n">_is_bool</span><span class="p">,</span>
+    <span class="n">_is_real</span><span class="p">,</span>
     <span class="n">check_array</span><span class="p">,</span>
     <span class="n">check_bool</span><span class="p">,</span>
     <span class="n">check_callable</span><span class="p">,</span>
@@ -598,6 +600,31 @@
     <span class="s2">"bias-corrected"</span><span class="p">:</span> <span class="s2">"bc"</span><span class="p">,</span>
     <span class="s2">"bca"</span><span class="p">:</span> <span class="s2">"bca"</span><span class="p">,</span>
 <span class="p">}</span>
+<span class="c1"># Lower case names of the sampling schemes, including the aliases</span>
+<span class="n">_SAMPLING_METHODS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"nonparametric"</span><span class="p">:</span> <span class="s2">"nonparametric"</span><span class="p">,</span>
+    <span class="s2">"parametric"</span><span class="p">:</span> <span class="s2">"parametric"</span><span class="p">,</span>
+    <span class="s2">"semi"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
+    <span class="s2">"semi-parametric"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
+    <span class="s2">"semiparametric"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
+<span class="p">}</span>
+<span class="c1"># The tail of the confidence interval that pvalues inverts for each alternative</span>
+<span class="n">_ALTERNATIVE_TAILS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"two-sided"</span><span class="p">:</span> <span class="s2">"two"</span><span class="p">,</span> <span class="s2">"less"</span><span class="p">:</span> <span class="s2">"upper"</span><span class="p">,</span> <span class="s2">"greater"</span><span class="p">:</span> <span class="s2">"lower"</span><span class="p">}</span>
+<span class="n">_NULL_RULE</span> <span class="o">=</span> <span class="s2">"a finite real number or a 1-d array of finite real numbers"</span>
+
+<span class="n">_Tail</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"two"</span><span class="p">,</span> <span class="s2">"upper"</span><span class="p">,</span> <span class="s2">"lower"</span><span class="p">]</span>
+<span class="n">_Sampling</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"nonparametric"</span><span class="p">,</span> <span class="s2">"semiparametric"</span><span class="p">,</span> <span class="s2">"parametric"</span><span class="p">]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_IntervalOptions</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The checked options shared by conf_int and pvalues."""</span>
+
+    <span class="n">reps</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">method</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">reuse</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">std_err_func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">studentize_reps</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">sampling</span><span class="p">:</span> <span class="n">_Sampling</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_get_prng_state</span><span class="p">(</span>
@@ -924,38 +951,78 @@
         <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_check_null_type</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">null</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">ArrayLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Validate null type and finiteness without knowing the parameter count."""</span>
-    <span class="k">if</span> <span class="n">null</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">_fail</span><span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"a real scalar or a 1-dimensional array"</span><span class="p">,</span> <span class="s2">"None"</span><span class="p">)</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">null_arr</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">null</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-        <span class="n">_fail</span><span class="p">(</span>
-            <span class="ne">TypeError</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"a real scalar or a 1-dimensional array"</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">null</span><span class="p">)</span>
-        <span class="p">)</span>
-    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">null_arr</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-        <span class="n">_fail</span><span class="p">(</span>
-            <span class="ne">ValueError</span><span class="p">,</span>
-            <span class="n">name</span><span class="p">,</span>
-            <span class="s2">"a finite scalar or a 1-dimensional array without NaN"</span><span class="p">,</span>
-            <span class="n">_describe</span><span class="p">(</span><span class="n">null</span><span class="p">),</span>
-        <span class="p">)</span>
-    <span class="k">return</span> <span class="n">null_arr</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_bool_array</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the value is an ndarray of Booleans, which includes a 0-d array."""</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">and</span> <span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"b"</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_broadcast_null</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">null_arr</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">num_params</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Broadcast a validated null array to one entry per parameter."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_null</span><span class="p">(</span><span class="n">null</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Check the null of pvalues before func is evaluated.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    null : object</span>
+<span class="sd">        The value passed by the user. Python and NumPy integers and floats are</span>
+<span class="sd">        accepted, and so are 0-d and 1-d arrays, lists, tuples and Series of</span>
+<span class="sd">        integers or floats. Booleans, strings, complex numbers, None and other</span>
+<span class="sd">        objects are rejected, including as elements of a list.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    ndarray</span>
+<span class="sd">        The null as a 0-d or 1-d float64 array.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    TypeError</span>
+<span class="sd">        If the null is not a real number or an array of real numbers.</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If the null has more than 1 dimension, or contains NaN or inf.</span>
+<span class="sd">    """</span>
+    <span class="n">arr</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># np.timedelta64 is a subclass of np.signedinteger</span>
+    <span class="k">if</span> <span class="n">_is_real</span><span class="p">(</span><span class="n">null</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">null</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">timedelta64</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">null</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">OverflowError</span><span class="p">:</span>  <span class="c1"># A Python int that is too large for a float</span>
+            <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="ow">not</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">null</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span>
+        <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">_is_bool</span><span class="p">(</span><span class="n">item</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_is_bool_array</span><span class="p">(</span><span class="n">item</span><span class="p">)</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">null</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">null</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>  <span class="c1"># For example, a ragged list</span>
+            <span class="n">arr</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">arr</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">arr</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">"iuf"</span><span class="p">:</span>
+            <span class="n">arr</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">arr</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_fail</span><span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="s2">"null"</span><span class="p">,</span> <span class="n">_NULL_RULE</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">null</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">_fail</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="s2">"null"</span><span class="p">,</span> <span class="n">_NULL_RULE</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">null</span><span class="p">))</span>
+    <span class="n">arr</span> <span class="o">=</span> <span class="n">arr</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">arr</span><span class="p">)):</span>
+        <span class="n">_fail</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="s2">"null"</span><span class="p">,</span> <span class="n">_NULL_RULE</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">null</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">arr</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_broadcast_null</span><span class="p">(</span><span class="n">null</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">null_arr</span><span class="p">:</span> <span class="n">Float64Array</span><span class="p">,</span> <span class="n">num_params</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Broadcast the checked null to one value per parameter.</span>
+
+<span class="sd">    ``null`` is the value passed by the user, which is described in the error</span>
+<span class="sd">    message, and ``null_arr`` is the array returned by ``_check_null``.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">null_arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">num_params</span><span class="p">,</span> <span class="n">null_arr</span><span class="o">.</span><span class="n">item</span><span class="p">(),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">num_params</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">null_arr</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">null_arr</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="n">num_params</span><span class="p">,):</span>
         <span class="k">return</span> <span class="n">null_arr</span>
-    <span class="n">_fail</span><span class="p">(</span>
-        <span class="ne">ValueError</span><span class="p">,</span>
-        <span class="n">name</span><span class="p">,</span>
-        <span class="s2">"a scalar or a 1-dimensional array with one value per parameter"</span><span class="p">,</span>
-        <span class="n">_describe</span><span class="p">(</span><span class="n">null_arr</span><span class="p">),</span>
+    <span class="n">rule</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"a finite real number or a 1-d array with </span><span class="si">{</span><span class="n">num_params</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"value</span><span class="si">{</span><span class="s1">''</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">num_params</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'s'</span><span class="si">}</span><span class="s2">, one value per parameter"</span>
     <span class="p">)</span>
+    <span class="n">_fail</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="s2">"null"</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">null</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_extra_kwargs</span><span class="p">(</span>
@@ -1426,6 +1493,11 @@
 <span class="sd">            ``tail`` or ``sampling`` is not one of the options, or</span>
 <span class="sd">            ``extra_kwargs`` has a key that is the name of bootstrapped data.</span>
 
+<span class="sd">        See Also</span>
+<span class="sd">        --------</span>
+<span class="sd">        pvalues : The p-values of the tests that reject if the interval does not</span>
+<span class="sd">            contain the null.</span>
+
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
 <span class="sd">        When there are no extra keyword arguments, the function is called</span>
@@ -1492,105 +1564,110 @@
 <span class="sd">        &gt;&gt;&gt; bs = IIDBootstrap(y)</span>
 <span class="sd">        &gt;&gt;&gt; ci = bs.conf_int(func, 1000)</span>
 <span class="sd">        """</span>
-        <span class="n">studentized</span> <span class="o">=</span> <span class="s2">"studentized"</span>
+        <span class="n">options</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_interval_options</span><span class="p">(</span>
+            <span class="n">func</span><span class="p">,</span>
+            <span class="n">reps</span><span class="p">,</span>
+            <span class="n">method</span><span class="p">,</span>
+            <span class="n">extra_kwargs</span><span class="p">,</span>
+            <span class="n">reuse</span><span class="p">,</span>
+            <span class="n">std_err_func</span><span class="p">,</span>
+            <span class="n">studentize_reps</span><span class="p">,</span>
+            <span class="n">sampling</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="n">check_float</span><span class="p">(</span><span class="s2">"size"</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">upper</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="s2">"neither"</span><span class="p">)</span>
+        <span class="n">tail_name</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"_Tail"</span><span class="p">,</span> <span class="n">check_option</span><span class="p">(</span><span class="s2">"tail"</span><span class="p">,</span> <span class="n">tail</span><span class="p">,</span> <span class="p">(</span><span class="s2">"two"</span><span class="p">,</span> <span class="s2">"lower"</span><span class="p">,</span> <span class="s2">"upper"</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reuse_estimates</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">options</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_construct_bootstrap_estimates</span><span class="p">(</span>
+                <span class="n">func</span><span class="p">,</span>
+                <span class="n">options</span><span class="o">.</span><span class="n">reps</span><span class="p">,</span>
+                <span class="n">extra_kwargs</span><span class="p">,</span>
+                <span class="n">std_err_func</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">std_err_func</span><span class="p">,</span>
+                <span class="n">studentize_reps</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">studentize_reps</span><span class="p">,</span>
+                <span class="n">sampling</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">sampling</span><span class="p">,</span>
+                <span class="n">real_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conf_int_from_estimates</span><span class="p">(</span>
+            <span class="n">size</span><span class="p">,</span> <span class="n">tail_name</span><span class="p">,</span> <span class="n">options</span><span class="o">.</span><span class="n">method</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">extra_kwargs</span>
+        <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_interval_options</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">func</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">reps</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">method</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">extra_kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">reuse</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">std_err_func</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">studentize_reps</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">sampling</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_IntervalOptions</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Check the arguments that conf_int and pvalues share."""</span>
         <span class="n">check_callable</span><span class="p">(</span><span class="s2">"func"</span><span class="p">,</span> <span class="n">func</span><span class="p">)</span>
         <span class="n">reps</span> <span class="o">=</span> <span class="n">check_int</span><span class="p">(</span><span class="s2">"reps"</span><span class="p">,</span> <span class="n">reps</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-        <span class="n">method</span> <span class="o">=</span> <span class="n">check_option</span><span class="p">(</span><span class="s2">"method"</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">_CONF_INT_METHODS</span><span class="p">)</span>
-        <span class="n">size</span> <span class="o">=</span> <span class="n">check_float</span><span class="p">(</span><span class="s2">"size"</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">upper</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="s2">"neither"</span><span class="p">)</span>
-        <span class="n">tail_name</span> <span class="o">=</span> <span class="n">check_option</span><span class="p">(</span><span class="s2">"tail"</span><span class="p">,</span> <span class="n">tail</span><span class="p">,</span> <span class="p">(</span><span class="s2">"two"</span><span class="p">,</span> <span class="s2">"lower"</span><span class="p">,</span> <span class="s2">"upper"</span><span class="p">))</span>
+        <span class="n">method_name</span> <span class="o">=</span> <span class="n">check_option</span><span class="p">(</span><span class="s2">"method"</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">_CONF_INT_METHODS</span><span class="p">)</span>
         <span class="n">_check_extra_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
         <span class="n">reuse</span> <span class="o">=</span> <span class="n">check_bool</span><span class="p">(</span><span class="s2">"reuse"</span><span class="p">,</span> <span class="n">reuse</span><span class="p">)</span>
         <span class="n">std_err_func</span> <span class="o">=</span> <span class="n">check_callable</span><span class="p">(</span><span class="s2">"std_err_func"</span><span class="p">,</span> <span class="n">std_err_func</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">studentized</span> <span class="o">=</span> <span class="n">method_name</span> <span class="o">==</span> <span class="s2">"studentized"</span>
         <span class="c1"># The value is ignored, and so can be anything, unless it is used</span>
-        <span class="n">used</span> <span class="o">=</span> <span class="n">method</span> <span class="o">==</span> <span class="n">studentized</span> <span class="ow">and</span> <span class="n">std_err_func</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="n">used</span> <span class="o">=</span> <span class="n">studentized</span> <span class="ow">and</span> <span class="n">std_err_func</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="n">studentize_reps</span> <span class="o">=</span> <span class="n">check_int</span><span class="p">(</span>
             <span class="s2">"studentize_reps"</span><span class="p">,</span> <span class="n">studentize_reps</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">1</span> <span class="k">if</span> <span class="n">used</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="n">studentize_reps</span> <span class="o">=</span> <span class="n">studentize_reps</span> <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="n">studentized</span> <span class="k">else</span> <span class="mi">0</span>
-        <span class="n">sampling</span> <span class="o">=</span> <span class="n">check_option</span><span class="p">(</span>
-            <span class="s2">"sampling"</span><span class="p">,</span>
-            <span class="n">sampling</span><span class="p">,</span>
-            <span class="p">{</span>
-                <span class="s2">"nonparametric"</span><span class="p">:</span> <span class="s2">"nonparametric"</span><span class="p">,</span>
-                <span class="s2">"parametric"</span><span class="p">:</span> <span class="s2">"parametric"</span><span class="p">,</span>
-                <span class="s2">"semi"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
-                <span class="s2">"semi-parametric"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
-                <span class="s2">"semiparametric"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
-            <span class="p">},</span>
+        <span class="n">sampling_name</span> <span class="o">=</span> <span class="n">check_option</span><span class="p">(</span><span class="s2">"sampling"</span><span class="p">,</span> <span class="n">sampling</span><span class="p">,</span> <span class="n">_SAMPLING_METHODS</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_IntervalOptions</span><span class="p">(</span>
+            <span class="n">reps</span><span class="o">=</span><span class="n">reps</span><span class="p">,</span>
+            <span class="n">method</span><span class="o">=</span><span class="n">method_name</span><span class="p">,</span>
+            <span class="n">reuse</span><span class="o">=</span><span class="n">reuse</span><span class="p">,</span>
+            <span class="n">std_err_func</span><span class="o">=</span><span class="n">std_err_func</span><span class="p">,</span>
+            <span class="n">studentize_reps</span><span class="o">=</span><span class="n">studentize_reps</span> <span class="k">if</span> <span class="n">studentized</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="n">sampling</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="s2">"_Sampling"</span><span class="p">,</span> <span class="n">sampling_name</span><span class="p">),</span>
         <span class="p">)</span>
-        <span class="n">_reuse</span> <span class="o">=</span> <span class="kc">False</span>
-        <span class="k">if</span> <span class="n">reuse</span><span class="p">:</span>
-            <span class="c1"># check conditions for reuse</span>
-            <span class="n">_reuse</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_results</span><span class="p">)</span> <span class="o">==</span> <span class="n">reps</span>
-                <span class="ow">and</span> <span class="n">method</span> <span class="o">!=</span> <span class="n">studentized</span>
-                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_func</span> <span class="ow">is</span> <span class="n">func</span>
-            <span class="p">)</span>
 
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">_reuse</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">reuse</span><span class="p">:</span>
-                <span class="n">warn</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="s2">"The conditions to reuse the previous bootstrap has "</span>
-                    <span class="s2">"not been satisfied. A new bootstrap will be used."</span>
-                <span class="p">)</span>
-                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">warn</span><span class="p">,</span> <span class="ne">RuntimeWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_construct_bootstrap_estimates</span><span class="p">(</span>
-                <span class="n">func</span><span class="p">,</span>
-                <span class="n">reps</span><span class="p">,</span>
-                <span class="n">extra_kwargs</span><span class="p">,</span>
-                <span class="n">std_err_func</span><span class="o">=</span><span class="n">std_err_func</span><span class="p">,</span>
-                <span class="n">studentize_reps</span><span class="o">=</span><span class="n">studentize_reps</span><span class="p">,</span>
-                <span class="n">sampling</span><span class="o">=</span><span class="n">sampling</span><span class="p">,</span>
-                <span class="n">real_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_reuse_estimates</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">],</span> <span class="n">options</span><span class="p">:</span> <span class="n">_IntervalOptions</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Whether the replications of the previous bootstrap can be reused</span>
 
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conf_int_from_estimates</span><span class="p">(</span>
-            <span class="n">size</span><span class="p">,</span> <span class="n">tail_name</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">extra_kwargs</span>
-        <span class="p">)</span></div>
-
+<span class="sd">        They are reused if ``reuse`` is True, the previous bootstrap used the same</span>
+<span class="sd">        func and number of replications, and the method is not "studentized". A</span>
+<span class="sd">        RuntimeWarning is issued if ``reuse`` is True and they cannot be reused.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">options</span><span class="o">.</span><span class="n">reuse</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_results</span><span class="p">)</span> <span class="o">==</span> <span class="n">options</span><span class="o">.</span><span class="n">reps</span>
+            <span class="ow">and</span> <span class="n">options</span><span class="o">.</span><span class="n">method</span> <span class="o">!=</span> <span class="s2">"studentized"</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_func</span> <span class="ow">is</span> <span class="n">func</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="n">warn</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"The conditions to reuse the previous bootstrap has "</span>
+            <span class="s2">"not been satisfied. A new bootstrap will be used."</span>
+        <span class="p">)</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">warn</span><span class="p">,</span> <span class="ne">RuntimeWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_conf_int_from_estimates</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">size</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-        <span class="n">tail_name</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"two"</span><span class="p">,</span> <span class="s2">"upper"</span><span class="p">,</span> <span class="s2">"lower"</span><span class="p">],</span>
+        <span class="n">tail_name</span><span class="p">:</span> <span class="n">_Tail</span><span class="p">,</span>
         <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Float64Array</span><span class="p">],</span>
         <span class="n">extra_kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Build a confidence interval from already-computed bootstrap estimates.</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Compute the interval from the replications of the last bootstrap</span>
 
-<span class="sd">        This is the interval-building half of :meth:`conf_int`. It reads the</span>
-<span class="sd">        bootstrap replications cached on the instance and is kept separate so</span>
-<span class="sd">        that :meth:`p_value` can reuse the same replications while searching over</span>
-<span class="sd">        the confidence level.</span>
+<span class="sd">        Returns the interval as conf_int does, with the lower bounds in row 0 and</span>
+<span class="sd">        the upper bounds in row 1.</span>
 <span class="sd">        """</span>
-        <span class="n">base</span><span class="p">,</span> <span class="n">results</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_results</span>
-        <span class="k">assert</span> <span class="n">results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="k">assert</span> <span class="n">base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="n">_check_real_statistic</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
-        <span class="n">num_params</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">base</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">base</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-
-        <span class="n">bias</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="n">acceleration</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">method</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"bc"</span><span class="p">,</span> <span class="s2">"bca"</span><span class="p">):</span>
-            <span class="n">bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_bca_bias</span><span class="p">())</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"bca"</span><span class="p">:</span>
-                <span class="n">lens</span> <span class="o">=</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
-                    <span class="nb">len</span><span class="p">(</span><span class="n">kwarg</span><span class="p">)</span> <span class="k">for</span> <span class="n">kwarg</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
-                <span class="p">]</span>
-                <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">lens</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">max</span><span class="p">(</span><span class="n">lens</span><span class="p">):</span>
-                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                        <span class="s2">"BCa cannot be applied to statistics "</span>
-                        <span class="s2">"computed from datasets with "</span>
-                        <span class="s2">"different lengths"</span>
-                    <span class="p">)</span>
-                <span class="n">acceleration</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_bca_acceleration</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
-                <span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">acceleration</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">num_params</span><span class="p">)</span>
-
+        <span class="n">bias</span><span class="p">,</span> <span class="n">acceleration</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interval_constants</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">num_params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_results</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">lower</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">num_params</span><span class="p">)</span>
         <span class="n">upper</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">num_params</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_params</span><span class="p">):</span>
@@ -1599,28 +1676,69 @@
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">lower</span><span class="p">,</span> <span class="n">upper</span><span class="p">))</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_interval_constants</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Float64Array</span><span class="p">],</span>
+        <span class="n">extra_kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Check the replications of the last bootstrap and compute the BC constants</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bias : ndarray or None</span>
+<span class="sd">            The bias correction of each parameter if method is "bc" or "bca", and</span>
+<span class="sd">            None otherwise.</span>
+<span class="sd">        acceleration : ndarray or None</span>
+<span class="sd">            The acceleration of each parameter if method is "bca", 0 if method is</span>
+<span class="sd">            "bc", and None otherwise.</span>
+<span class="sd">        """</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span>
+        <span class="k">assert</span> <span class="n">base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="c1"># The replications that are reused can come from cov or var, which accept</span>
+        <span class="c1"># complex statistics</span>
+        <span class="n">_check_real_statistic</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"bc"</span><span class="p">,</span> <span class="s2">"bca"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+        <span class="n">bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_bca_bias</span><span class="p">())</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"bc"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">bias</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">bias</span><span class="p">)</span>
+        <span class="n">lens</span> <span class="o">=</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">kwarg</span><span class="p">)</span> <span class="k">for</span> <span class="n">kwarg</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">lens</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">max</span><span class="p">(</span><span class="n">lens</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"BCa cannot be applied to statistics "</span>
+                <span class="s2">"computed from datasets with "</span>
+                <span class="s2">"different lengths"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">bias</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_bca_acceleration</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">))</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_conf_int_parameter_from_estimates</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">size</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-        <span class="n">tail_name</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"two"</span><span class="p">,</span> <span class="s2">"upper"</span><span class="p">,</span> <span class="s2">"lower"</span><span class="p">],</span>
+        <span class="n">tail_name</span><span class="p">:</span> <span class="n">_Tail</span><span class="p">,</span>
         <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">param</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
         <span class="n">bias</span><span class="p">:</span> <span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">acceleration</span><span class="p">:</span> <span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Build the interval for a single parameter from cached estimates."""</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Compute the interval of one parameter from the replications</span>
+
+<span class="sd">        ``bias`` and ``acceleration`` are returned by ``_interval_constants``.</span>
+<span class="sd">        """</span>
         <span class="n">base_all</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span>
         <span class="n">results</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_results</span>
         <span class="k">assert</span> <span class="n">base_all</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">assert</span> <span class="n">results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">base</span> <span class="o">=</span> <span class="n">base_all</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="k">if</span> <span class="n">base_all</span><span class="o">.</span><span class="n">ndim</span> <span class="k">else</span> <span class="n">base_all</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">results</span><span class="p">[:,</span> <span class="n">param</span><span class="p">]</span>
         <span class="n">std_err</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="k">if</span> <span class="n">method</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"norm"</span><span class="p">,</span> <span class="s2">"studentized"</span><span class="p">):</span>
-            <span class="n">raw_values</span> <span class="o">=</span> <span class="n">results</span><span class="p">[:,</span> <span class="n">param</span><span class="p">]</span>
-            <span class="n">errors</span> <span class="o">=</span> <span class="n">raw_values</span> <span class="o">-</span> <span class="n">raw_values</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+            <span class="n">errors</span> <span class="o">=</span> <span class="n">values</span> <span class="o">-</span> <span class="n">values</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
             <span class="n">std_err</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">errors</span><span class="p">,</span> <span class="n">errors</span><span class="p">)</span> <span class="o">/</span> <span class="n">errors</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
-
-        <span class="n">values</span> <span class="o">=</span> <span class="n">results</span><span class="p">[:,</span> <span class="n">param</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"studentized"</span><span class="p">:</span>
             <span class="n">studentized_results</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_studentized_results</span>
             <span class="k">assert</span> <span class="n">studentized_results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -1640,13 +1758,18 @@
             <span class="k">if</span> <span class="n">method</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"bc"</span><span class="p">,</span> <span class="s2">"bca"</span><span class="p">):</span>
                 <span class="n">b</span> <span class="o">=</span> <span class="n">bias</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="k">if</span> <span class="n">bias</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span>
                 <span class="n">a</span> <span class="o">=</span> <span class="n">acceleration</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mf">0.0</span>
-                <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">norm_quantiles</span><span class="p">,</span> <span class="o">-</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">a</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
-                    <span class="n">adjusted</span> <span class="o">=</span> <span class="n">b</span> <span class="o">+</span> <span class="n">b</span> <span class="o">+</span> <span class="n">z</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">adjusted</span> <span class="o">=</span> <span class="n">b</span> <span class="o">+</span> <span class="p">(</span><span class="n">b</span> <span class="o">+</span> <span class="n">z</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">a</span> <span class="o">*</span> <span class="p">(</span><span class="n">b</span> <span class="o">+</span> <span class="n">z</span><span class="p">))</span>
+                <span class="c1"># The quantiles are infinite if size is 1, which pvalues can reach</span>
+                <span class="n">w</span> <span class="o">=</span> <span class="n">b</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">norm_quantiles</span><span class="p">,</span> <span class="o">-</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">)</span>
+                <span class="n">denom</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">a</span> <span class="o">*</span> <span class="n">w</span>
+                <span class="c1"># b + w / (1 - a w) jumps from inf to -inf where 1 - a w = 0 (from</span>
+                <span class="c1"># -inf to inf if a &lt; 0). The percentile is 100 (0) beyond this</span>
+                <span class="c1"># point, which a large size reaches if a is large, so that the</span>
+                <span class="c1"># interval widens as the size increases.</span>
+                <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+                    <span class="n">adjusted</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
+                        <span class="n">denom</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">b</span> <span class="o">+</span> <span class="n">w</span> <span class="o">/</span> <span class="n">denom</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">copysign</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">w</span><span class="p">)</span>
+                    <span class="p">)</span>
                 <span class="n">percentiles</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">cdf</span><span class="p">(</span><span class="n">adjusted</span><span class="p">)</span> <span class="o">*</span> <span class="mf">100.0</span>
-                <span class="n">percentiles</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">percentiles</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">percentiles</span> <span class="o">=</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="n">percentiles</span>
             <span class="n">lower_q</span><span class="p">,</span> <span class="n">upper_q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">percentiles</span><span class="p">))</span>
@@ -1669,9 +1792,38 @@
             <span class="n">lower</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span>
         <span class="k">return</span> <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span>
 
-<div class="viewcode-block" id="IIDBootstrap.p_value">
-<a class="viewcode-back" href="../../../bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.p_value.html#arch.bootstrap.IIDBootstrap.p_value">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">p_value</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_invert_interval</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">null</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+        <span class="n">tail_name</span><span class="p">:</span> <span class="n">_Tail</span><span class="p">,</span>
+        <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">param</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">bias</span><span class="p">:</span> <span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">acceleration</span><span class="p">:</span> <span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        The p-value of one parameter, 1 - the smallest size that contains null</span>
+
+<span class="sd">        The interval widens as its size increases, so a bisection finds the</span>
+<span class="sd">        smallest size. 60 steps find it to within 2**-60.</span>
+<span class="sd">        """</span>
+        <span class="n">low</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">high</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">60</span><span class="p">):</span>
+            <span class="n">size</span> <span class="o">=</span> <span class="p">(</span><span class="n">low</span> <span class="o">+</span> <span class="n">high</span><span class="p">)</span> <span class="o">/</span> <span class="mf">2.0</span>
+            <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conf_int_parameter_from_estimates</span><span class="p">(</span>
+                <span class="n">size</span><span class="p">,</span> <span class="n">tail_name</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="n">bias</span><span class="p">,</span> <span class="n">acceleration</span>
+            <span class="p">)</span>
+            <span class="c1"># The one-sided intervals have an infinite bound</span>
+            <span class="k">if</span> <span class="n">lower</span> <span class="o">&lt;=</span> <span class="n">null</span> <span class="o">&lt;=</span> <span class="n">upper</span><span class="p">:</span>
+                <span class="n">high</span> <span class="o">=</span> <span class="n">size</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">low</span> <span class="o">=</span> <span class="n">size</span>
+        <span class="k">return</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">high</span>
+
+<div class="viewcode-block" id="IIDBootstrap.pvalues">
+<a class="viewcode-back" href="../../../bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.pvalues.html#arch.bootstrap.IIDBootstrap.pvalues">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">pvalues</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Float64Array</span><span class="p">],</span>
         <span class="n">null</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">ArrayLike</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
@@ -1689,77 +1841,100 @@
         <span class="n">studentize_reps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1000</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Compute a bootstrap p-value by inverting a confidence interval.</span>
+<span class="sd">        Compute bootstrap p-values by inverting a confidence interval.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        func : callable</span>
-<span class="sd">            Function that computes parameter values. See :meth:`conf_int` for the</span>
-<span class="sd">            required signature.</span>
-<span class="sd">        null : float or array-like, optional</span>
-<span class="sd">            Value(s) of the parameter under the null hypothesis. Must be a scalar</span>
-<span class="sd">            or a 1-dimensional array with one value per parameter returned by</span>
-<span class="sd">            ``func``.</span>
+<span class="sd">            Function that computes parameter values.  See the Notes of</span>
+<span class="sd">            :meth:`conf_int` for its requirements.</span>
+<span class="sd">        null : {float, array_like}, optional</span>
+<span class="sd">            The values of the parameters under the null hypothesis. A real number</span>
+<span class="sd">            is used for every parameter. An array must be 1-d with one value for</span>
+<span class="sd">            each parameter returned by ``func``. The values must be finite.</span>
+<span class="sd">            Integers are accepted, but not Booleans, strings or complex numbers.</span>
 <span class="sd">        alternative : {"two-sided", "less", "greater"}, optional</span>
-<span class="sd">            The alternative hypothesis. ``"less"`` tests that the parameter is</span>
-<span class="sd">            less than ``null``, ``"greater"`` that it is greater than ``null``,</span>
-<span class="sd">            and ``"two-sided"`` that it is different from ``null``.</span>
+<span class="sd">            The alternative hypothesis. "less" is that the parameter is less than</span>
+<span class="sd">            ``null``, "greater" that it is greater than ``null``, and "two-sided"</span>
+<span class="sd">            that it is different from ``null``. Not case sensitive.</span>
 <span class="sd">        reps : int, optional</span>
 <span class="sd">            Number of bootstrap replications. Must be at least 1.</span>
 <span class="sd">        method : {"basic", "percentile", "studentized", "norm", "bc", "bca"}, optional</span>
-<span class="sd">            The confidence interval method to invert. Not case sensitive.</span>
+<span class="sd">            The method of the confidence interval that is inverted.  "norm" is</span>
+<span class="sd">            identical to "var" and "cov", and "bc" is identical to "debiased" and</span>
+<span class="sd">            "bias-corrected".  See the Notes of :meth:`conf_int` for a</span>
+<span class="sd">            description of each method. Not case sensitive.</span>
 <span class="sd">        reuse : bool, optional</span>
 <span class="sd">            Flag indicating whether to reuse previously computed bootstrap</span>
-<span class="sd">            results. The conditions are the same as in :meth:`conf_int`.</span>
+<span class="sd">            results, for example those of :meth:`conf_int`.  Reuse is ignored if</span>
+<span class="sd">            reps is not the same across multiple runs, func changes across calls,</span>
+<span class="sd">            or method is "studentized".  Otherwise the previous results are</span>
+<span class="sd">            reused even if extra_kwargs or sampling have changed.</span>
 <span class="sd">        extra_kwargs : dict, optional</span>
-<span class="sd">            Extra keyword arguments to use when calling ``func`` and</span>
-<span class="sd">            ``std_err_func``, when appropriate.</span>
+<span class="sd">            Extra keyword arguments to use when calling func and std_err_func,</span>
+<span class="sd">            when appropriate.</span>
 <span class="sd">        sampling : {"nonparametric", "semi-parametric", "parametric"}, optional</span>
-<span class="sd">            Type of sampling to use. Not case sensitive.</span>
+<span class="sd">            Type of sampling to use.  Not case sensitive.  "semi" and</span>
+<span class="sd">            "semiparametric" are identical to "semi-parametric".  See</span>
+<span class="sd">            :ref:`semiparametric-bootstraps` and :ref:`parametric-bootstraps`</span>
+<span class="sd">            for the changes to func required when using "semi-parametric" or</span>
+<span class="sd">            "parametric".</span>
 <span class="sd">        std_err_func : callable, optional</span>
 <span class="sd">            Function to use when standardizing estimated parameters when using</span>
-<span class="sd">            the studentized bootstrap.</span>
+<span class="sd">            the studentized bootstrap.  Providing an analytical function</span>
+<span class="sd">            eliminates the need for a nested bootstrap.</span>
 <span class="sd">        studentize_reps : int, optional</span>
 <span class="sd">            Number of bootstraps to use in the inner bootstrap when using the</span>
-<span class="sd">            studentized bootstrap without ``std_err_func``.</span>
+<span class="sd">            studentized bootstrap.  Its value is ignored, but it must be an int,</span>
+<span class="sd">            when ``std_err_func`` is provided or ``method`` is not</span>
+<span class="sd">            "studentized". Otherwise it must be at least 1.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        ndarray</span>
-<span class="sd">            A 1-dimensional array of p-values, one per parameter returned by</span>
-<span class="sd">            ``func``.</span>
+<span class="sd">            The p-values, a 1-d array with one value for each parameter returned</span>
+<span class="sd">            by ``func``.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If ``func`` or ``std_err_func`` is not callable, ``reps`` or</span>
-<span class="sd">            ``studentize_reps`` is not an int, ``method``, ``alternative`` or</span>
-<span class="sd">            ``sampling`` is not a str, or ``extra_kwargs`` is not a dict.</span>
+<span class="sd">            ``studentize_reps`` is not an int, ``null`` is not a real number or</span>
+<span class="sd">            an array of real numbers, ``reuse`` is not a bool, ``alternative``,</span>
+<span class="sd">            ``method`` or ``sampling`` is not a str, ``extra_kwargs`` is not a</span>
+<span class="sd">            dict, or ``func`` returns complex values.</span>
 <span class="sd">        ValueError</span>
-<span class="sd">            If ``reps`` is less than 1, ``studentize_reps`` is less than 1 when it</span>
-<span class="sd">            is used, ``null`` contains NaN or is not one value per parameter,</span>
-<span class="sd">            ``method``, ``alternative`` or ``sampling`` is not one of the options,</span>
-<span class="sd">            or ``extra_kwargs`` has a key that is the name of bootstrapped data.</span>
+<span class="sd">            If ``null`` contains NaN or inf, has more than 1 dimension or does</span>
+<span class="sd">            not have one value for each parameter, ``reps`` is less than 1,</span>
+<span class="sd">            ``studentize_reps`` is less than 1 when it is used, ``alternative``,</span>
+<span class="sd">            ``method`` or ``sampling`` is not one of the options, or</span>
+<span class="sd">            ``extra_kwargs`` has a key that is the name of bootstrapped data.</span>
+
+<span class="sd">        See Also</span>
+<span class="sd">        --------</span>
+<span class="sd">        conf_int : The confidence intervals that are inverted.</span>
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
-<span class="sd">        The p-value is the smallest significance level at which the</span>
-<span class="sd">        :meth:`conf_int` interval excludes ``null``, computed by inverting the</span>
-<span class="sd">        interval. When the same bootstrap replications are used, the p-value</span>
-<span class="sd">        matches the corresponding ``conf_int`` call by construction, for every</span>
-<span class="sd">        interval method, including bias-corrected and accelerated intervals.</span>
+<span class="sd">        The p-value is 1 minus the smallest ``size`` of the :meth:`conf_int`</span>
+<span class="sd">        interval that contains ``null``, which is the p-value of the test that</span>
+<span class="sd">        rejects the null if the interval does not contain it. "less" uses the</span>
+<span class="sd">        upper bound (``tail="upper"``), "greater" the lower bound</span>
+<span class="sd">        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  If</span>
+<span class="sd">        :meth:`conf_int` then uses the same replications, for example with</span>
+<span class="sd">        ``reuse=True``, the interval with a ``size`` of 1 minus the p-value has</span>
+<span class="sd">        ``null`` on its bound when the p-value is between 0 and 1. The</span>
+<span class="sd">        replications of the studentized bootstrap cannot be reused, but a new</span>
+<span class="sd">        bootstrap with the same seed has the same replications.</span>
 
-<span class="sd">        ``alternative="less"`` inverts the upper confidence bound,</span>
-<span class="sd">        ``alternative="greater"`` inverts the lower bound, and</span>
-<span class="sd">        ``alternative="two-sided"`` inverts the two-sided interval.</span>
-
-<span class="sd">        The p-value is resolved by 60 bisection steps, so its effective</span>
-<span class="sd">        resolution is about ``1 / reps``: a p-value is exactly 0 when every</span>
-<span class="sd">        replication lies on one side of ``null``.</span>
-
-<span class="sd">        The studentized method uses the same nested bootstrap as</span>
-<span class="sd">        :meth:`conf_int`. The bias-corrected accelerated method computes the</span>
-<span class="sd">        acceleration constant once, before the search.</span>
+<span class="sd">        The smallest size is found by 60 bisection steps, and the p-value is</span>
+<span class="sd">        accurate to about 1e-16, the precision of a float near 1. The bounds of</span>
+<span class="sd">        the intervals of the methods other than</span>
+<span class="sd">        "norm" are quantiles of the replications, so their p-values cannot be</span>
+<span class="sd">        resolved more finely than about ``1 / reps``, and they are 0 if no</span>
+<span class="sd">        interval with a size less than 1 contains ``null``, for example if</span>
+<span class="sd">        "percentile" is used with ``alternative="less"`` and ``null`` is larger</span>
+<span class="sd">        than every replication.</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -1769,127 +1944,67 @@
 <span class="sd">        ...     return x.mean(0)</span>
 <span class="sd">        &gt;&gt;&gt; y = np.random.default_rng(1234).standard_normal((1000, 2))</span>
 <span class="sd">        &gt;&gt;&gt; bs = IIDBootstrap(y, seed=1234)</span>
-<span class="sd">        &gt;&gt;&gt; p = bs.p_value(func, null=0.0, reps=1000, method="basic")</span>
-<span class="sd">        &gt;&gt;&gt; p.shape</span>
-<span class="sd">        (2,)</span>
+<span class="sd">        &gt;&gt;&gt; p = bs.pvalues(func, null=0.0, reps=1000, method="basic")</span>
+
+<span class="sd">        One-sided tests with a different null for each parameter, which reuse</span>
+<span class="sd">        the replications of the previous call</span>
+
+<span class="sd">        &gt;&gt;&gt; p = bs.pvalues(</span>
+<span class="sd">        ...     func, null=[0.1, -0.1], alternative="less", reps=1000, reuse=True</span>
+<span class="sd">        ... )</span>
 <span class="sd">        """</span>
-        <span class="n">check_callable</span><span class="p">(</span><span class="s2">"func"</span><span class="p">,</span> <span class="n">func</span><span class="p">)</span>
-        <span class="n">reps</span> <span class="o">=</span> <span class="n">check_int</span><span class="p">(</span><span class="s2">"reps"</span><span class="p">,</span> <span class="n">reps</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-        <span class="n">method</span> <span class="o">=</span> <span class="n">check_option</span><span class="p">(</span><span class="s2">"method"</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">_CONF_INT_METHODS</span><span class="p">)</span>
-        <span class="n">alternative</span> <span class="o">=</span> <span class="n">check_option</span><span class="p">(</span>
-            <span class="s2">"alternative"</span><span class="p">,</span> <span class="n">alternative</span><span class="p">,</span> <span class="p">(</span><span class="s2">"two-sided"</span><span class="p">,</span> <span class="s2">"less"</span><span class="p">,</span> <span class="s2">"greater"</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">reuse</span> <span class="o">=</span> <span class="n">check_bool</span><span class="p">(</span><span class="s2">"reuse"</span><span class="p">,</span> <span class="n">reuse</span><span class="p">)</span>
-        <span class="n">_check_extra_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
-        <span class="n">std_err_func</span> <span class="o">=</span> <span class="n">check_callable</span><span class="p">(</span><span class="s2">"std_err_func"</span><span class="p">,</span> <span class="n">std_err_func</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">used</span> <span class="o">=</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"studentized"</span> <span class="ow">and</span> <span class="n">std_err_func</span> <span class="ow">is</span> <span class="kc">None</span>
-        <span class="n">studentize_reps</span> <span class="o">=</span> <span class="n">check_int</span><span class="p">(</span>
-            <span class="s2">"studentize_reps"</span><span class="p">,</span> <span class="n">studentize_reps</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">1</span> <span class="k">if</span> <span class="n">used</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="p">)</span>
-        <span class="n">studentize_reps</span> <span class="o">=</span> <span class="n">studentize_reps</span> <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"studentized"</span> <span class="k">else</span> <span class="mi">0</span>
-        <span class="n">sampling</span> <span class="o">=</span> <span class="n">check_option</span><span class="p">(</span>
-            <span class="s2">"sampling"</span><span class="p">,</span>
+        <span class="n">options</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_interval_options</span><span class="p">(</span>
+            <span class="n">func</span><span class="p">,</span>
+            <span class="n">reps</span><span class="p">,</span>
+            <span class="n">method</span><span class="p">,</span>
+            <span class="n">extra_kwargs</span><span class="p">,</span>
+            <span class="n">reuse</span><span class="p">,</span>
+            <span class="n">std_err_func</span><span class="p">,</span>
+            <span class="n">studentize_reps</span><span class="p">,</span>
             <span class="n">sampling</span><span class="p">,</span>
-            <span class="p">{</span>
-                <span class="s2">"nonparametric"</span><span class="p">:</span> <span class="s2">"nonparametric"</span><span class="p">,</span>
-                <span class="s2">"parametric"</span><span class="p">:</span> <span class="s2">"parametric"</span><span class="p">,</span>
-                <span class="s2">"semi"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
-                <span class="s2">"semi-parametric"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
-                <span class="s2">"semiparametric"</span><span class="p">:</span> <span class="s2">"semiparametric"</span><span class="p">,</span>
-            <span class="p">},</span>
         <span class="p">)</span>
-
-        <span class="c1"># Validate null type and finiteness before any computation. The length</span>
-        <span class="c1"># check needs the number of parameters, which is obtained by evaluating</span>
-        <span class="c1"># func once on the original data, below.</span>
-        <span class="n">null_arr</span> <span class="o">=</span> <span class="n">_check_null_type</span><span class="p">(</span><span class="s2">"null"</span><span class="p">,</span> <span class="n">null</span><span class="p">)</span>
-
-        <span class="c1"># Evaluate func once on the original data so the null length can be</span>
-        <span class="c1"># validated before the bootstrap runs.</span>
-        <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_add_extra_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
-        <span class="n">base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+        <span class="n">tail_name</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+            <span class="s2">"_Tail"</span><span class="p">,</span> <span class="n">check_option</span><span class="p">(</span><span class="s2">"alternative"</span><span class="p">,</span> <span class="n">alternative</span><span class="p">,</span> <span class="n">_ALTERNATIVE_TAILS</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="c1"># The type and the values of null are checked before func is evaluated,</span>
+        <span class="c1"># and its length before the bootstrap, once the number of parameters is</span>
+        <span class="c1"># known</span>
+        <span class="n">null_arr</span> <span class="o">=</span> <span class="n">_check_null</span><span class="p">(</span><span class="n">null</span><span class="p">)</span>
+        <span class="n">reused</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reuse_estimates</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">reused</span><span class="p">:</span>
+            <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="n">base</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_add_extra_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
+            <span class="c1"># Snapshot lists, tuples, scalars and arrays before evaluating func again.</span>
+            <span class="n">base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
         <span class="n">num_params</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">base</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">base</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">null_values</span> <span class="o">=</span> <span class="n">_broadcast_null</span><span class="p">(</span><span class="s2">"null"</span><span class="p">,</span> <span class="n">null_arr</span><span class="p">,</span> <span class="n">num_params</span><span class="p">)</span>
-
-        <span class="n">_reuse</span> <span class="o">=</span> <span class="kc">False</span>
-        <span class="k">if</span> <span class="n">reuse</span><span class="p">:</span>
-            <span class="n">_reuse</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_results</span><span class="p">)</span> <span class="o">==</span> <span class="n">reps</span>
-                <span class="ow">and</span> <span class="n">method</span> <span class="o">!=</span> <span class="s2">"studentized"</span>
-                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_last_func</span> <span class="ow">is</span> <span class="n">func</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">_reuse</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">reuse</span><span class="p">:</span>
-                <span class="n">warn</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="s2">"The conditions to reuse the previous bootstrap has "</span>
-                    <span class="s2">"not been satisfied. A new bootstrap will be used."</span>
-                <span class="p">)</span>
-                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">warn</span><span class="p">,</span> <span class="ne">RuntimeWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">null_values</span> <span class="o">=</span> <span class="n">_broadcast_null</span><span class="p">(</span><span class="n">null</span><span class="p">,</span> <span class="n">null_arr</span><span class="p">,</span> <span class="n">num_params</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">reused</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_construct_bootstrap_estimates</span><span class="p">(</span>
                 <span class="n">func</span><span class="p">,</span>
-                <span class="n">reps</span><span class="p">,</span>
+                <span class="n">options</span><span class="o">.</span><span class="n">reps</span><span class="p">,</span>
                 <span class="n">extra_kwargs</span><span class="p">,</span>
-                <span class="n">std_err_func</span><span class="o">=</span><span class="n">std_err_func</span><span class="p">,</span>
-                <span class="n">studentize_reps</span><span class="o">=</span><span class="n">studentize_reps</span><span class="p">,</span>
-                <span class="n">sampling</span><span class="o">=</span><span class="n">sampling</span><span class="p">,</span>
+                <span class="n">std_err_func</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">std_err_func</span><span class="p">,</span>
+                <span class="n">studentize_reps</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">studentize_reps</span><span class="p">,</span>
+                <span class="n">sampling</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">sampling</span><span class="p">,</span>
                 <span class="n">real_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">,</span>
             <span class="p">)</span>
-
-        <span class="n">base</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span>
-        <span class="k">assert</span> <span class="n">base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="n">num_params</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">base</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">base</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">tail_map</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"two"</span><span class="p">,</span> <span class="s2">"upper"</span><span class="p">,</span> <span class="s2">"lower"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">"two-sided"</span><span class="p">:</span> <span class="s2">"two"</span><span class="p">,</span>
-            <span class="s2">"less"</span><span class="p">:</span> <span class="s2">"upper"</span><span class="p">,</span>
-            <span class="s2">"greater"</span><span class="p">:</span> <span class="s2">"lower"</span><span class="p">,</span>
-        <span class="p">}</span>
-        <span class="n">tail_name</span> <span class="o">=</span> <span class="n">tail_map</span><span class="p">[</span><span class="n">alternative</span><span class="p">]</span>
-
-        <span class="n">bias</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="n">acceleration</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">method</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"bc"</span><span class="p">,</span> <span class="s2">"bca"</span><span class="p">):</span>
-            <span class="n">bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_bca_bias</span><span class="p">())</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"bca"</span><span class="p">:</span>
-                <span class="n">lens</span> <span class="o">=</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
-                    <span class="nb">len</span><span class="p">(</span><span class="n">kwarg</span><span class="p">)</span> <span class="k">for</span> <span class="n">kwarg</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
-                <span class="p">]</span>
-                <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">lens</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">max</span><span class="p">(</span><span class="n">lens</span><span class="p">):</span>
-                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                        <span class="s2">"BCa cannot be applied to statistics "</span>
-                        <span class="s2">"computed from datasets with "</span>
-                        <span class="s2">"different lengths"</span>
-                    <span class="p">)</span>
-                <span class="n">acceleration</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_bca_acceleration</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
-                <span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">acceleration</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">num_params</span><span class="p">)</span>
-
+        <span class="n">bias</span><span class="p">,</span> <span class="n">acceleration</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interval_constants</span><span class="p">(</span>
+            <span class="n">options</span><span class="o">.</span><span class="n">method</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">extra_kwargs</span>
+        <span class="p">)</span>
         <span class="n">pvals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">num_params</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_params</span><span class="p">):</span>
-            <span class="n">low</span> <span class="o">=</span> <span class="mf">0.0</span>
-            <span class="n">high</span> <span class="o">=</span> <span class="mf">1.0</span>
-            <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">60</span><span class="p">):</span>
-                <span class="n">size</span> <span class="o">=</span> <span class="p">(</span><span class="n">low</span> <span class="o">+</span> <span class="n">high</span><span class="p">)</span> <span class="o">/</span> <span class="mf">2.0</span>
-                <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conf_int_parameter_from_estimates</span><span class="p">(</span>
-                    <span class="n">size</span><span class="p">,</span> <span class="n">tail_name</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="n">bias</span><span class="p">,</span> <span class="n">acceleration</span>
-                <span class="p">)</span>
-                <span class="k">if</span> <span class="n">tail_name</span> <span class="o">==</span> <span class="s2">"two"</span><span class="p">:</span>
-                    <span class="n">inside</span> <span class="o">=</span> <span class="n">lower</span> <span class="o">&lt;=</span> <span class="n">null_values</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">upper</span>
-                <span class="k">elif</span> <span class="n">tail_name</span> <span class="o">==</span> <span class="s2">"upper"</span><span class="p">:</span>
-                    <span class="n">inside</span> <span class="o">=</span> <span class="n">null_values</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">upper</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">inside</span> <span class="o">=</span> <span class="n">null_values</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">lower</span>
-                <span class="c1"># ``inside`` is monotone increasing in ``size``: wider</span>
-                <span class="c1"># intervals include the null more often. Track the smallest</span>
-                <span class="c1"># size that includes the null for this parameter.</span>
-                <span class="k">if</span> <span class="n">inside</span><span class="p">:</span>
-                    <span class="n">high</span> <span class="o">=</span> <span class="n">size</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">low</span> <span class="o">=</span> <span class="n">size</span>
-            <span class="n">pvals</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">high</span>
-        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"Float64Array"</span><span class="p">,</span> <span class="n">pvals</span><span class="p">)</span></div>
+            <span class="n">pvals</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_invert_interval</span><span class="p">(</span>
+                <span class="n">null_values</span><span class="p">[</span><span class="n">param</span><span class="p">],</span>
+                <span class="n">tail_name</span><span class="p">,</span>
+                <span class="n">options</span><span class="o">.</span><span class="n">method</span><span class="p">,</span>
+                <span class="n">param</span><span class="p">,</span>
+                <span class="n">bias</span><span class="p">,</span>
+                <span class="n">acceleration</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">pvals</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_data</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -2062,24 +2177,28 @@
             <span class="s2">"nonparametric"</span><span class="p">,</span> <span class="s2">"semi-parametric"</span><span class="p">,</span> <span class="s2">"semi"</span><span class="p">,</span> <span class="s2">"parametric"</span><span class="p">,</span> <span class="s2">"semiparametric"</span>
         <span class="p">]</span> <span class="o">=</span> <span class="s2">"nonparametric"</span><span class="p">,</span>
         <span class="n">real_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">base</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># base is the statistic of the original data, if it has been computed</span>
         <span class="n">eps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">double</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span>
         <span class="c1"># Private, more complicated version of apply</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_last_func</span> <span class="o">=</span> <span class="n">func</span>
         <span class="n">semi</span> <span class="o">=</span> <span class="n">parametric</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="k">if</span> <span class="n">sampling</span> <span class="o">==</span> <span class="s2">"parametric"</span><span class="p">:</span>
             <span class="n">parametric</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">elif</span> <span class="n">sampling</span> <span class="o">==</span> <span class="s2">"semiparametric"</span><span class="p">:</span>
             <span class="n">semi</span> <span class="o">=</span> <span class="kc">True</span>
 
-        <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_add_extra_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
-        <span class="c1"># Snapshot lists, tuples, scalars and arrays before evaluating func again.</span>
-        <span class="n">base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">base</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_add_extra_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
+            <span class="c1"># Snapshot lists, tuples, scalars and arrays before evaluating func again.</span>
+            <span class="n">base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">real_only</span><span class="p">:</span>
             <span class="n">_check_real_statistic</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
 
         <span class="n">num_params</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">base</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">base</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">results</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">reps</span><span class="p">,</span> <span class="n">num_params</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">_replication_dtype</span><span class="p">(</span><span class="n">base</span><span class="p">))</span>
+        <span class="n">results</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">reps</span><span class="p">,</span> <span class="n">num_params</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">_replication_dtype</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="n">studentized_results</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">reps</span><span class="p">,</span> <span class="n">num_params</span><span class="p">))</span>
 
         <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
@@ -2114,6 +2233,9 @@
                 <span class="n">studentized_results</span><span class="p">[</span><span class="n">count</span><span class="p">]</span> <span class="o">=</span> <span class="n">err</span> <span class="o">/</span> <span class="n">std_err</span>
             <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
 
+        <span class="c1"># func is recorded with its replications, so that the replications of</span>
+        <span class="c1"># another function are not reused if func raises</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_last_func</span> <span class="o">=</span> <span class="n">func</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_base</span> <span class="o">=</span> <span class="n">base</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_results</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_studentized_results</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">studentized_results</span><span class="p">)</span>

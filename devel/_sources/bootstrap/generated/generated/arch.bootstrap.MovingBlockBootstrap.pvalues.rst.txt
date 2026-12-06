@@ -1,8 +1,8 @@
 :orphan:
 
-arch.bootstrap.LocalBlockBootstrap.p\_value
+arch.bootstrap.MovingBlockBootstrap.pvalues
 ===========================================
 
 .. currentmodule:: arch.bootstrap
 
-.. automethod:: LocalBlockBootstrap.p_value
+.. automethod:: MovingBlockBootstrap.pvalues

@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+53)</title>
+        <title>Change Logs - arch v9.0.1 (+65)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+53)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+53)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+65)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+65)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+53)
+            arch v9.0.1 (+65)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+53)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+53)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+65)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+65)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+53)
+    arch v9.0.1 (+65)
   </label>
   
     <div class="md-nav__source">
@@ -1403,7 +1403,7 @@ the points where a loss crosses the scaled VaR, and is a lower bound on what a
 non-proportional series could hide. The result is a
 <a class="reference internal" href="univariate/utility.html#arch.univariate.MaxUndetectableUnderstatementResult" title="arch.univariate.MaxUndetectableUnderstatementResult (Python class) — Result of the maximum undetectable understatement backtest of VaR."><code class="xref py py-class docutils literal notranslate"><span class="pre">MaxUndetectableUnderstatementResult</span></code></a> with the limit, the
 binding test, and the exceptions it would add (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/904">GH904</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1015">GH1015</a>).</p></li>
-<li><p>Added <a class="reference internal" href="bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.p_value.html#arch.bootstrap.IIDBootstrap.p_value" title="arch.bootstrap.IIDBootstrap.p_value (Python method) — Compute a bootstrap p-value by inverting a confidence interval."><code class="xref py py-meth docutils literal notranslate"><span class="pre">p_value()</span></code></a> to the bootstraps, which computes
+<li><p>Added <a class="reference internal" href="bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.pvalues.html#arch.bootstrap.IIDBootstrap.pvalues" title="arch.bootstrap.IIDBootstrap.pvalues (Python method) — Compute bootstrap p-values by inverting a confidence interval."><code class="xref py py-meth docutils literal notranslate"><span class="pre">pvalues()</span></code></a> to the bootstraps, which computes
 bootstrap p-values by inverting the confidence intervals of
 <a class="reference internal" href="bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.conf_int.html#arch.bootstrap.IIDBootstrap.conf_int" title="arch.bootstrap.IIDBootstrap.conf_int (Python method) — Compute confidence intervals using the bootstrap."><code class="xref py py-meth docutils literal notranslate"><span class="pre">conf_int()</span></code></a>. The p-value is the smallest
 significance level at which the interval excludes the null, for the basic,
@@ -1444,6 +1444,14 @@ Each fit now chooses its scale in the original units, so a refit gives the same
 scale, estimates and forecasts as a new model. The first fit and the results of
 earlier fits do not change, and there is no option to restore the previous behavior.
 Contributed by WeiLiuu (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1044">GH1044</a>).</p></li>
+<li><p>Fixed BCa confidence intervals with a size beyond the point where <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">-</span> <span class="pre">a</span> <span class="pre">(b</span> <span class="pre">+</span> <span class="pre">z)</span></code>
+is 0, where <code class="docutils literal notranslate"><span class="pre">a</span></code> is the acceleration, <code class="docutils literal notranslate"><span class="pre">b</span></code> the bias correction and <code class="docutils literal notranslate"><span class="pre">z</span></code> the normal
+quantile of the bound. Beyond this point the upper bound fell to the smallest
+replications, below the lower bound (the lower bound rose to the largest replications
+if <code class="docutils literal notranslate"><span class="pre">a</span></code> is negative). The bound is now the largest (smallest) replication, so that
+the interval widens as its size increases. The acceleration is at most 1/6 in absolute
+value, and with 1000 replications the bias correction is at most 3.1, so intervals
+with a size of 0.99 or less are not affected (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1048">GH1048</a>).</p></li>
 </ul>
 <h4 id="bug-fixes">Bug fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h4>
 <ul class="simple">
@@ -1491,6 +1499,10 @@ every bound at or above the end of the support when <code class="docutils litera
 <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1025">GH1025</a>, contributed by Cyber-Marty), and issued divide-by-zero warnings when
 <code class="docutils literal notranslate"><span class="pre">lambda</span></code> is -1, although its values were correct (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1031">GH1031</a>, contributed by
 jackiectl2).</p></li>
+<li><p>Fixed <code class="docutils literal notranslate"><span class="pre">reuse=True</span></code> in <a class="reference internal" href="bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.conf_int.html#arch.bootstrap.IIDBootstrap.conf_int" title="arch.bootstrap.IIDBootstrap.conf_int (Python method) — Compute confidence intervals using the bootstrap."><code class="xref py py-meth docutils literal notranslate"><span class="pre">conf_int()</span></code></a> after a call
+whose <code class="docutils literal notranslate"><span class="pre">func</span></code> raised an exception during the bootstrap. The replications of the
+previous function were reused for the function that raised, without a warning. A new
+bootstrap is now used (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1048">GH1048</a>).</p></li>
 </ul>
 <h4 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h4>
 <ul class="simple">
