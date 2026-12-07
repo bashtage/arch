@@ -169,6 +169,20 @@ def test_garch_starting_values_respect_stationarity_eps(setup):
     assert sv_default.shape[0] == vol_default.num_params
 
 
+def test_garch_starting_values_fallback_for_large_stationarity_eps(setup):
+    # When stationarity_eps is so large that no grid persistence value is
+    # feasible, starting_values falls back to half the allowed persistence.
+    # eps=0.6 leaves max persistence 0.4, below the smallest grid value
+    # 0.5, so the fallback runs. o=0 keeps beta non-negative: every
+    # candidate has persistence exactly 0.2, split between alpha and beta.
+    vol = GARCH(p=1, o=0, q=1, stationarity_eps=0.6)
+    sv = vol.starting_values(setup.resids)
+    persistence = sv[1] + sv[2]
+    assert persistence < 1.0 - 0.6
+    a, b = vol.constraints()
+    assert (a.dot(sv) - b >= 0).all()
+
+
 def test_garch_power(setup):
     garch = GARCH(power=1.0)
     assert_equal(garch.num_params, 3)
