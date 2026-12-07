@@ -131,10 +131,45 @@ def test_descale_fixed_variance(small_garch_data):
     _check_descale_via_fix(cls, small_garch_data)
 
 
+def test_descale_fixed_variance_unit_scale(small_garch_data):
+    # unit_scale has no variance parameter, so descaling it is the identity:
+    # only the mean constant divides by the scale. (The fix-based check does
+    # not apply here: the fixed variance is 1.0 on both scales, so the two
+    # fits are not the same model on rescaled data.)
+    nobs = small_garch_data.shape[0]
+    mod = ConstantMean(
+        small_garch_data,
+        volatility=FixedVariance(np.full(nobs, 1.0), unit_scale=True),
+        rescale=True,
+    )
+    res = mod.fit(disp="off")
+    assert res.scale > 1.0
+    # The only parameter is the mean, so the descaled vector is just the
+    # fitted vector divided by the scale.
+    assert_allclose(res.params_original_scale.values, res.params.values / res.scale)
+
+
+@pytest.mark.parametrize("bad_scale", [0.0, -1.0, np.nan, np.inf])
+def test_descale_invalid_scale_raises(small_garch_data, bad_scale):
+    mod = ConstantMean(small_garch_data, volatility=GARCH(), rescale=False)
+    with pytest.raises(ValueError, match="positive, finite"):
+        mod.descale_parameters([0.0, 0.01, 0.05, 0.9], scale=bad_scale)
+
+
 @pytest.mark.parametrize("form", ["vol", "var", 1.5, "log"])
 def test_descale_arch_in_mean(small_garch_data, form):
     cls = lambda y, rescale: ARCHInMean(  # noqa: E731
         y, lags=1, form=form, volatility=GARCH(), rescale=rescale
+    )
+    _check_descale_via_fix(cls, small_garch_data)
+
+
+@pytest.mark.parametrize("form", ["vol", "var", 1.5])
+def test_descale_arch_in_mean_no_constant(small_garch_data, form):
+    # Without a constant there is no shift for kappa to absorb in the
+    # non-log forms; only kappa itself rescales.
+    cls = lambda y, rescale: ARCHInMean(  # noqa: E731
+        y, lags=1, form=form, constant=False, volatility=GARCH(), rescale=rescale
     )
     _check_descale_via_fix(cls, small_garch_data)
 
@@ -218,5 +253,9 @@ def test_descale_unsupported_volatility_raises(small_garch_data):
             return np.empty(0)
 
     mod = ConstantMean(small_garch_data, volatility=NoDescale())
+    # Exercise the stub's trivial methods so they are covered too.
+    assert mod.volatility.parameter_names() == []
+    assert mod.volatility.bounds() == []
+    assert mod.volatility.starting_values().shape == (0,)
     with pytest.raises(NotImplementedError):
         mod.descale_parameters([0.0], scale=1000.0)
