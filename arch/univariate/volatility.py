@@ -1755,6 +1755,15 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         alphas = grid if p > 0 else grid[:1]
         gammas = grid if o > 0 else grid[:1]
         abg = [0.5, 0.7, 0.9, 0.98]
+        # Starting values must satisfy the stationarity constraint,
+        # sum(alpha) + 0.5 * sum(gamma) + sum(beta) < 1 - stationarity_eps,
+        # so only grid values below that bound are feasible.
+        max_persistence = 1.0 - self._stationarity_eps
+        abg = [value for value in abg if value < max_persistence]
+        if not abg:
+            # stationarity_eps is so large that no grid value is feasible;
+            # use a persistence well inside the constraint.
+            abg = [0.5 * max_persistence]
         abgs = list(itertools.product(*[alphas, gammas, abg]))
 
         target = np.mean(np.absolute(resids) ** power)
