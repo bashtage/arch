@@ -372,6 +372,25 @@ def test_harch(setup, initial_value):
     assert str(hex(id(harch))) in txt
 
 
+def test_harch_simulate_vector_initial_value():
+    harch = HARCH(lags=[1, 3])
+    params = np.array([0.1, 0.2, 0.3])
+    iv = np.array([1.0, 4.0, 9.0])
+    _, sigma2 = harch.simulate(
+        params,
+        5,
+        rng=np.zeros,
+        burn=0,
+        initial_value=iv,
+    )
+    assert_allclose(sigma2[:3], iv)
+    expected_lag1 = iv[2]
+    expected_lag3 = np.mean(iv)
+    assert_allclose(
+        sigma2[3], params[0] + params[1] * expected_lag1 + params[2] * expected_lag3
+    )
+
+
 def test_constant_variance(setup):
     cv = ConstantVariance()
 
@@ -1242,6 +1261,22 @@ def test_midas_symmetric(setup, initial_value):
         midas.simulate(parameters, setup.t, rng.simulate([]))
 
 
+def test_midas_simulate_vector_initial_value():
+    midas = MIDASHyperbolic(m=3)
+    params = np.array([0.1, 0.4, 0.5])
+    iv = np.array([1.0, 4.0, 9.0])
+    _, sigma2 = midas.simulate(
+        params,
+        5,
+        rng=np.zeros,
+        burn=0,
+        initial_value=iv,
+    )
+    weights = midas._weights(params)
+    expected_first = params[0] + params[1] * np.dot(weights, iv[::-1])
+    assert_allclose(sigma2[0], expected_first)
+
+
 def test_midas_asymmetric(setup):
     midas = MIDASHyperbolic(33, asym=True)
 
@@ -1803,6 +1838,19 @@ def test_aparch_configs(p, o, q, delta, common_asym):
     res = mod.fit(disp="off")
     assert res.params.shape[0] == aparch.num_params
     assert aparch.common_asym == (common_asym and o > 0)
+
+
+def test_aparch_constraints_multiple_q():
+    aparch = APARCH(p=1, o=1, q=2)
+    a, b = aparch.constraints()
+    # alpha (2 rows: omega, alpha[1]), gamma (2*o rows), beta (q rows),
+    # delta (2 rows), stationarity (1 row) -> 9 x 6
+    assert_equal(a.shape, (9, 6))
+    # Each beta[i] >= 0 constraint must occupy its own row
+    assert_array_equal(a[4], np.array([0.0, 0.0, 0.0, 1.0, 0.0, 0.0]))
+    assert_array_equal(a[5], np.array([0.0, 0.0, 0.0, 0.0, 1.0, 0.0]))
+    assert_array_equal(a[8], np.array([0.0, -1.0, 0.0, -1.0, -1.0, 0.0]))
+    assert_array_equal(b[4:6], np.array([0.0, 0.0]))
 
 
 def test_figarch_weights():

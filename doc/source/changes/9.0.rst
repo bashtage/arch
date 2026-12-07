@@ -24,6 +24,52 @@ Changes that alter results
   simulations, with 2000 experiments of 250,000 replications instead of 500, and
   quantiles every 0.1% up to 5% (up to 1% in 9.0) and every 0.5% above. The critical
   values and p-values of every test differ slightly from 9.0.
+- Added :meth:`~arch.bootstrap.IIDBootstrap.pvalues` to the bootstraps, which computes
+  bootstrap p-values by inverting the confidence intervals of
+  :meth:`~arch.bootstrap.IIDBootstrap.conf_int`. The p-value is the smallest
+  significance level at which the interval excludes the null, for the basic,
+  percentile, studentized, normal, bias-corrected and BCa intervals and for two-sided
+  and one-sided alternatives. ``reuse=True`` reuses the replications of a previous call
+  to ``conf_int``. Contributed by LuYuan-Zjyy (:issue:`800`, :issue:`1023`).
+- Fixed the ``simulate`` method of :class:`~arch.univariate.HARCH` and
+  :class:`~arch.univariate.MIDASHyperbolic`, which used the square of the first element
+  of a vector ``initial_value`` (``initial_value_vol`` in the ``simulate`` method of a
+  model) for every lag, a regression in 9.0. Simulations with a scalar initial value,
+  the default, do not change, and the results now match those of 8.0. The effect is
+  largest when ``burn`` is small: in examples with ``burn=0`` the simulated variances
+  changed by up to 73%, while with the default ``burn=500`` they did not change.
+  Contributed by Cyber-Marty (:issue:`1040`, :issue:`1041`).
+- :class:`~arch.unitroot.VarianceRatio` with ``trend="n"`` and ``debiased=True``, the
+  default, now divides the sums of squares by ``nq`` and ``q(nq - q + 1)``, where ``q``
+  is ``lags`` and ``nq`` is the number of differences of ``y``. These divisors are
+  unbiased when the drift is known to be 0. Previously Lo and MacKinlay's corrections
+  for an estimated drift were used, which made ``vr`` larger by the factor
+  ``(nq - 1) / (nq - q)``, and so the test rejected a random walk too often. In 20,000
+  simulated Gaussian random walks with ``nq=60`` and ``lags=12``, a test at 5% rejected
+  13.3% of them, and now rejects 6.0%. ``vr``, ``stat`` and ``pvalue`` change with
+  ``trend="n"``, and there is no option to restore the previous values. Results with
+  ``trend="c"``, the default, ``debiased=False`` or ``overlap=False`` do not change.
+  Contributed by QuantIntellect (:issue:`1043`).
+- Refitting a model that was created with ``rescale=True`` chose the scale from
+  residuals in the units of the previous fit and applied it to the original data. This
+  affects models that are estimated more than once on different samples, for example
+  on a rolling window with ``first_obs`` and ``last_obs``. A later fit could run on data
+  whose variance is far outside the range that rescaling aims for, and stop at the
+  starting values. In a rolling GARCH(1,1) model of decimal returns with a daily
+  volatility near 0.3%, 14 of 21 windows used a scale of 10 or 100 instead of 1000, and
+  the one-step variance forecasts differed from those of a new model by up to 11.7%.
+  Each fit now chooses its scale in the original units, so a refit gives the same
+  scale, estimates and forecasts as a new model. The first fit and the results of
+  earlier fits do not change, and there is no option to restore the previous behavior.
+  Contributed by WeiLiuu (:issue:`1044`).
+- Fixed BCa confidence intervals with a size beyond the point where ``1 - a (b + z)``
+  is 0, where ``a`` is the acceleration, ``b`` the bias correction and ``z`` the normal
+  quantile of the bound. Beyond this point the upper bound fell to the smallest
+  replications, below the lower bound (the lower bound rose to the largest replications
+  if ``a`` is negative). The bound is now the largest (smallest) replication, so that
+  the interval widens as its size increases. The acceleration is at most 1/6 in absolute
+  value, and with 1000 replications the bias correction is at most 3.1, so intervals
+  with a size of 0.99 or less are not affected (:issue:`1048`).
 
 Bug fixes
 ~~~~~~~~~
@@ -44,7 +90,49 @@ Bug fixes
   series whose variation is small compared with its level, for example 5.3 plus
   noise with a standard deviation of 1e-12, and the ``regression`` of
   :class:`~arch.unitroot.PhillipsPerron` returned minimum-norm estimates instead of
-  the estimates of its regression (:issue:`1032`).
+  the estimates of its regression (:issue:`1032`, :issue:`1033`).
+- A pandas Series without a name is given the name of the argument, for example ``y``,
+  as a NumPy array is. Previously its name was ``"None"``, which was shown as the
+  dependent variable in summaries, in the names of the lags of an AR model
+  (``None[1]``) and in the cointegrating vector of
+  :func:`~arch.unitroot.cointegration.engle_granger`. Contributed by wavebyrd
+  (:issue:`1037`).
+- Fixed the constraints of :class:`~arch.univariate.APARCH` with ``q`` of 2 or more,
+  which had one row for the sum of the betas and ``q - 1`` empty rows instead of a
+  non-negativity constraint for each beta. The bounds already kept each beta
+  non-negative, so the parameters that are allowed do not change, and the estimates
+  only change slightly, through the path of the optimizer. In fits to S&P 500 returns
+  the log-likelihood was the same to 4 decimals, and in a fit to white noise, where the
+  likelihood is flat, it changed by at most 0.003. Contributed by Cyber-Marty
+  (:issue:`1038`, :issue:`1039`).
+- :func:`~arch.bootstrap.optimal_block_length` returned incorrect block lengths, or NaN,
+  for data with magnitudes above about 1e75 or below about 1e-78, where fourth powers of
+  the data overflow or underflow. The data are now scaled by a power of 2, which is
+  exact, so the results for other data do not change. Contributed by yqia03
+  (:issue:`1045`).
+- Fixed :class:`~arch.univariate.SkewStudent` with ``lambda`` of 1 or -1, where one half
+  of the distribution has no mass. ``cdf`` returned NaN at the end of the support
+  (:issue:`1026`, contributed by Swapnil-byte-798). ``partial_moment`` returned NaN for
+  every bound at or above the end of the support when ``lambda`` is 1 (:issue:`1024`,
+  :issue:`1025`, contributed by Cyber-Marty), and issued divide-by-zero warnings when
+  ``lambda`` is -1, although its values were correct (:issue:`1031`, contributed by
+  jackiectl2).
+- Fixed ``reuse=True`` in :meth:`~arch.bootstrap.IIDBootstrap.conf_int` after a call
+  whose ``func`` raised an exception during the bootstrap. The replications of the
+  previous function were reused for the function that raised, without a warning. A new
+  bootstrap is now used (:issue:`1048`).
+
+Performance
+~~~~~~~~~~~
+- Estimating the volatility models is faster. SLSQP is given the exact gradients of the
+  linear constraints on the parameters instead of approximating them by finite
+  differences in every iteration (:issue:`1030`), and the starting values of
+  :class:`~arch.univariate.GARCH` models score each distinct candidate once instead of
+  repeating candidates that only differ in a coefficient that is not used, for example
+  when ``o`` or ``p`` is 0 (:issue:`1029`, :issue:`1036`). Estimating a GARCH(1,1)
+  model, a GJR-GARCH(1,1,1) model with Student's t errors and a GJR-GARCH(0,1,1) model
+  of 2,000 daily S&P 500 returns, with standard errors, took 30% to 45% less time than
+  in 9.0, and the estimates were identical. Contributed by Eoin-Houstoun.
 
 Release 9.0 (November 11, 2026)
 ===============================
