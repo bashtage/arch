@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot._engle_granger - arch v9.0.1 (+65)</title>
+        <title>arch.unitroot._engle_granger - arch v9.0.1 (+78)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+65)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+65)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+78)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+78)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+65)
+            arch v9.0.1 (+78)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+65)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+65)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+78)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+78)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+65)
+    arch v9.0.1 (+78)
   </label>
   
     <div class="md-nav__source">
@@ -546,17 +546,20 @@
     <span class="n">TAU_MAX</span><span class="p">,</span>
     <span class="n">TAU_MIN</span><span class="p">,</span>
     <span class="n">TAU_STAR</span><span class="p">,</span>
+    <span class="n">eg_num_variables</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">arch.unitroot.unitroot</span><span class="w"> </span><span class="kn">import</span> <span class="n">ADF</span><span class="p">,</span> <span class="n">TREND_DESCRIPTION</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">arch.utility._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_bool</span><span class="p">,</span> <span class="n">check_int</span><span class="p">,</span> <span class="n">check_option</span>
 
+<span class="c1"># The largest number of regressors in the simulations</span>
+<span class="n">_MAX_NUM_X</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">eg_num_variables</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_num_x</span><span class="p">(</span><span class="n">num_x</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="c1"># The simulations have up to 11 regressors</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">num_x</span> <span class="o">&lt;=</span> <span class="mi">11</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">num_x</span> <span class="o">&lt;=</span> <span class="n">_MAX_NUM_X</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"The number of cross-sectional variables must be between 1 and "</span>
-            <span class="s2">"11 (inclusive)"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_MAX_NUM_X</span><span class="si">}</span><span class="s2"> (inclusive)"</span>
         <span class="p">)</span>
 
 
@@ -582,7 +585,7 @@
 <span class="sd">        1-d and contain only finite values.</span>
 <span class="sd">    x : array_like</span>
 <span class="sd">        The right-hand-side variables in the cointegrating regression. It must</span>
-<span class="sd">        be 1-d or 2-d with the same number of rows as y, between 1 and 11 columns,</span>
+<span class="sd">        be 1-d or 2-d with the same number of rows as y, between 1 and 12 columns,</span>
 <span class="sd">        the same index as y if both are pandas objects, and contain only finite</span>
 <span class="sd">        values. The number of rows must be at least two more than the number of</span>
 <span class="sd">        parameters in the cointegrating regression (the number of columns of x</span>
@@ -636,7 +639,7 @@
 <span class="sd">    ValueError</span>
 <span class="sd">        If y or x contains NaN or inf, does not have the required dimensions, the</span>
 <span class="sd">        same number of rows or the same index, or has too few rows. Also if x has</span>
-<span class="sd">        more than 11 columns, lags is negative, max_lags is not between 0 and</span>
+<span class="sd">        more than 12 columns, lags is negative, max_lags is not between 0 and</span>
 <span class="sd">        nobs - 2, or trend or method is not one of the options.</span>
 <span class="sd">    InfeasibleTestException</span>
 <span class="sd">        If `y` is constant, or the Augmented Dickey-Fuller regression of the</span>
@@ -857,7 +860,7 @@
 <span class="sd">        The trend included in the model. Not case sensitive.</span>
 <span class="sd">    num_x : int</span>
 <span class="sd">        The number of cross-sectional regressors in the model.</span>
-<span class="sd">        Must be between 1 and 11.</span>
+<span class="sd">        Must be between 1 and 12.</span>
 <span class="sd">    nobs : int</span>
 <span class="sd">        The number of observations in the ADF regression of the residuals, which</span>
 <span class="sd">        is the number of observations in the time series less the number of lags</span>
@@ -892,7 +895,7 @@
 <span class="sd">        The trend included in the model. Not case sensitive.</span>
 <span class="sd">    num_x : int</span>
 <span class="sd">        The number of cross-sectional regressors in the model.</span>
-<span class="sd">        Must be between 1 and 11.</span>
+<span class="sd">        Must be between 1 and 12.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
