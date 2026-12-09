@@ -17,7 +17,6 @@ from numpy import (
     empty,
     exp,
     float64,
-    int64,
     isscalar,
     log,
     nan,
@@ -1597,18 +1596,15 @@ class GeneralizedError(Distribution, metaclass=AbstractDocStringInheritor):
 
     def _simulator(self, size: int | tuple[int, ...]) -> Float64Array:
         assert self._parameters is not None
-        parameters = self._parameters
-        nu = parameters[0]
+        shape = 1.0 / float(self._parameters[0])
         size = _check_size(size)
-        randoms = self._generator.standard_gamma(1 / nu, size) ** (1.0 / nu)
-        if isinstance(self._generator, Generator):
-            random_ints = self._generator.integers(0, 2, size, dtype=int64)
-        else:
-            random_ints = self._generator.randint(0, 2, size, dtype=int64)
-        randoms *= 2.0 * random_ints - 1.0
-        scale = sqrt(gamma(3.0 / nu) / gamma(1.0 / nu))
-
-        return randoms / scale
+        # Gamma(shape)**shape has the law of Gamma(1 + shape)**shape times
+        # an independent U(0, 1). A signed uniform also supplies the sign.
+        randoms = self._generator.standard_gamma(1.0 + shape, size) ** shape
+        randoms *= self._generator.uniform(-1.0, 1.0, size)
+        # Use Gamma(1 + x) = x * Gamma(x) to keep both terms finite.
+        scale = sqrt(3.0 * gamma(1.0 + shape) / gamma(1.0 + 3.0 * shape))
+        return scale * randoms
 
     def simulate(
         self, parameters: float | Sequence[float | int] | ArrayLike1D

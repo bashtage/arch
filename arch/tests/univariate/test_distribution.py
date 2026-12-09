@@ -187,6 +187,28 @@ class TestDistributions:
         assert dist.parameter_names() == ["nu"]
 
 
+@pytest.mark.parametrize("rng", [default_rng, RandomState])
+def test_ged_simulation_large_shape(rng):
+    dist = GeneralizedError(seed=rng(233))
+    sample = dist.simulate(500.0)((300, 100))
+    assert sample.shape == (300, 100)
+    cutoffs = np.array([-1.0, -0.31, 0.0, 0.31, 1.0])
+    # Quadrature of the standardized density, which is flat to float64
+    # precision over these cutoffs. The DKW bound at 0.018 is below 8e-9.
+    expected = 0.5 + 0.2886779726625274 * cutoffs
+    empirical = (sample.ravel()[:, None] <= cutoffs).mean(axis=0)
+    assert_allclose(empirical, expected, rtol=0, atol=0.018)
+    assert not np.any(sample == 0)
+
+
+def test_ged_simulation_maximum_shape():
+    dist = GeneralizedError(seed=233)
+    with np.errstate(divide="raise", invalid="raise", over="raise"):
+        draw = dist.simulate(np.finfo(float).max)(())
+    assert isinstance(draw, np.float64)
+    assert -np.sqrt(3.0) <= draw <= np.sqrt(3.0)
+
+
 def test_bad_input():
     with pytest.raises(TypeError, match=r"Normal.__init__\(\) got an unexpected"):
         Normal(random_state="random_state")
