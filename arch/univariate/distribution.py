@@ -29,7 +29,7 @@ from numpy import (
 )
 from numpy.random import Generator, RandomState, default_rng
 from scipy import stats
-from scipy.special import comb, gamma, gammainc, gammaincc, gammaln
+from scipy.special import betaln, comb, gamma, gammainc, gammaincc, gammaln
 
 from arch._typing import ArrayLike, ArrayLike1D, Float64Array, Float64Array1D
 from arch.utility._validation import (
@@ -950,6 +950,15 @@ class StudentsT(Distribution, metaclass=AbstractDocStringInheritor):
         if n < 0:
             return nan
         nu = parameters[0]
+        if n < nu:
+            # SciPy integrates numerically above order 4 and loses accuracy
+            if n % 2 == 1:
+                return 0.0
+            return exp(
+                0.5 * n * log(nu - 2)
+                + betaln(0.5 * (n + 1), 0.5 * (nu - n))
+                - betaln(0.5, 0.5 * nu)
+            )
         var = nu / (nu - 2)
         return stats.t.moment(n, nu, scale=1.0 / sqrt(var))
 
