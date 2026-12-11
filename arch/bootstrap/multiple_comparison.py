@@ -1075,8 +1075,7 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
         simulated_vals = self._simulated_vals
         # Use subset if needed
         assert simulated_vals is not None
-        simulated_vals = simulated_vals[self._selector, :, :]
-        max_simulated_vals = np.max(simulated_vals, 0)
+        max_simulated_vals = self._max_simulated(simulated_vals)
         loss_diff_mean = self._studentized_mean()[self._selector]
 
         max_loss_diff = np.max(loss_diff_mean)
@@ -1086,6 +1085,19 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
             "consistent": pvalues[1],
             "upper": pvalues[2],
         }
+
+    def _max_simulated(self, simulated_vals: Float64Array) -> Float64Array:
+        """Maximum over the active models of the simulated statistics
+
+        Masked in the reduction, so the array of simulated statistics, which has
+        ``k * reps * 3`` elements, is not copied to select the active models.
+        """
+        return np.max(
+            simulated_vals,
+            axis=0,
+            where=self._selector[:, None, None],
+            initial=-np.inf,
+        )
 
     def _simulate_values(self) -> None:
         self._compute_variance()
@@ -1248,8 +1260,7 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
         self._check_compute()
         # Subset if needed
         assert self._simulated_vals is not None
-        simulated_values = self._simulated_vals[self._selector, :, :]
-        max_simulated_values = np.max(simulated_values, axis=0)
+        max_simulated_values = self._max_simulated(self._simulated_vals)
         crit_vals = np.percentile(max_simulated_values, 100.0 * (1 - pvalue), axis=0)
         return pd.Series(crit_vals, index=list(self._pvalues.keys()))
 
