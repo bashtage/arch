@@ -489,7 +489,9 @@ class Distribution(metaclass=ABCMeta):
         Parameters
         ----------
         n : int
-            Order of moment. NaN is returned if n is negative.
+            Order of moment. NaN is returned if n is negative or if the moment does
+            not exist (for example, when n is at least the degrees of freedom of a
+            Student's t).
         parameters : array_like, optional
             Distribution parameters. Use None for parameterless distributions.
 
@@ -947,9 +949,9 @@ class StudentsT(Distribution, metaclass=AbstractDocStringInheritor):
     ) -> float:
         n = check_int("n", n)
         parameters = self._check_constraints(parameters)
-        if n < 0:
-            return nan
         nu = parameters[0]
+        if n < 0 or n >= nu:
+            return nan
         var = nu / (nu - 2)
         return stats.t.moment(n, nu, scale=1.0 / sqrt(var))
 
