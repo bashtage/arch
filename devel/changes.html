@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+78)</title>
+        <title>Change Logs - arch v9.0.1 (+80)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+78)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+78)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+80)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+80)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+78)
+            arch v9.0.1 (+80)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+78)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+78)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+80)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+80)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+78)
+    arch v9.0.1 (+80)
   </label>
   
     <div class="md-nav__source">
@@ -1403,15 +1403,6 @@ the points where a loss crosses the scaled VaR, and is a lower bound on what a
 non-proportional series could hide. The result is a
 <a class="reference internal" href="univariate/utility.html#arch.univariate.MaxUndetectableUnderstatementResult" title="arch.univariate.MaxUndetectableUnderstatementResult (Python class) — Result of the maximum undetectable understatement backtest of VaR."><code class="xref py py-class docutils literal notranslate"><span class="pre">MaxUndetectableUnderstatementResult</span></code></a> with the limit, the
 binding test, and the exceptions it would add (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/904">GH904</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1015">GH1015</a>).</p></li>
-<li><p><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code> accepts up to 12 regressors in <code class="docutils literal notranslate"><span class="pre">x</span></code>, as
-<code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code> does. It accepted up to 11.</p></li>
-</ul>
-<h4 id="changes-that-alter-results">Changes that alter results<a class="headerlink" href="#changes-that-alter-results" title="Link to this heading">¶</a></h4>
-<ul class="simple">
-<li><p>The critical values and p-values of <code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code> come from new
-simulations, with 2000 experiments of 250,000 replications instead of 500, and
-quantiles every 0.1% up to 5% (up to 1% in 9.0) and every 0.5% above. The critical
-values and p-values of every test differ slightly from 9.0.</p></li>
 <li><p>Added <a class="reference internal" href="bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.pvalues.html#arch.bootstrap.IIDBootstrap.pvalues" title="arch.bootstrap.IIDBootstrap.pvalues (Python method) — Compute bootstrap p-values by inverting a confidence interval."><code class="xref py py-meth docutils literal notranslate"><span class="pre">pvalues()</span></code></a> to the bootstraps, which computes
 bootstrap p-values by inverting the confidence intervals of
 <a class="reference internal" href="bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.conf_int.html#arch.bootstrap.IIDBootstrap.conf_int" title="arch.bootstrap.IIDBootstrap.conf_int (Python method) — Compute confidence intervals using the bootstrap."><code class="xref py py-meth docutils literal notranslate"><span class="pre">conf_int()</span></code></a>. The p-value is the smallest
@@ -1419,6 +1410,17 @@ significance level at which the interval excludes the null, for the basic,
 percentile, studentized, normal, bias-corrected and BCa intervals and for two-sided
 and one-sided alternatives. <code class="docutils literal notranslate"><span class="pre">reuse=True</span></code> reuses the replications of a previous call
 to <code class="docutils literal notranslate"><span class="pre">conf_int</span></code>. Contributed by LuYuan-Zjyy (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/800">GH800</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1023">GH1023</a>).</p></li>
+<li><p><a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a> accepts up to 12 regressors in
+<code class="docutils literal notranslate"><span class="pre">x</span></code>, as <a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html#arch.unitroot.cointegration.phillips_ouliaris" title="arch.unitroot.cointegration.phillips_ouliaris (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code></a> does. It accepted up
+to 11.</p></li>
+</ul>
+<h4 id="changes-that-alter-results">Changes that alter results<a class="headerlink" href="#changes-that-alter-results" title="Link to this heading">¶</a></h4>
+<ul class="simple">
+<li><p>The critical values and p-values of
+<a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a> come from new simulations, with
+2000 experiments of 250,000 replications instead of 500, and quantiles every 0.1% up
+to 5% (up to 1% in 9.0) and every 0.5% above. The critical values and p-values of
+every test differ slightly from 9.0.</p></li>
 <li><p>Fixed the <code class="docutils literal notranslate"><span class="pre">simulate</span></code> method of <a class="reference internal" href="univariate/generated/arch.univariate.HARCH.html#arch.univariate.HARCH" title="arch.univariate.HARCH (Python class) — Heterogeneous ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARCH</span></code></a> and
 <a class="reference internal" href="univariate/generated/arch.univariate.MIDASHyperbolic.html#arch.univariate.MIDASHyperbolic" title="arch.univariate.MIDASHyperbolic (Python class) — MIDAS Hyperbolic ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">MIDASHyperbolic</span></code></a>, which used the square of the first element
 of a vector <code class="docutils literal notranslate"><span class="pre">initial_value</span></code> (<code class="docutils literal notranslate"><span class="pre">initial_value_vol</span></code> in the <code class="docutils literal notranslate"><span class="pre">simulate</span></code> method of a
