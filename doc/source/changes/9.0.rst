@@ -75,6 +75,10 @@ Changes that alter results
 
 Bug fixes
 ~~~~~~~~~
+- :meth:`StudentsT.moment <arch.univariate.StudentsT.moment>` uses the closed form for
+  the moments that exist. It relied on numerical integration in SciPy above order 4,
+  which lost accuracy as the order increased. With 30 degrees of freedom the 20th moment
+  was 20% too small, and odd moments of high order were not 0 (:issue:`1060`).
 - The regressions of :class:`~arch.unitroot.ADF`,
   :class:`~arch.unitroot.PhillipsPerron` and :class:`~arch.unitroot.KPSS`, the
   cointegrating regressions of :func:`~arch.unitroot.cointegration.engle_granger`,
