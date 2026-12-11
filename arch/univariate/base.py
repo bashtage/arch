@@ -827,6 +827,80 @@ class ARCHModel(metaclass=ABCMeta):
             to_array_1d(_x[km + kv :]),
         )
 
+    def _descale_mean_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        """
+        Convert mean-model parameters estimated on rescaled data back to the
+        scale of the original data.
+
+        The intercept (``Const`` or ``mu``) divides by ``scale``; lag,
+        exogenous and moving-average coefficients are scale-free. Mean
+        models with a parameter that multiplies a function of the
+        conditional variance, such as ``ARCHInMean``, override this method.
+        """
+        params = np.array(parameters, dtype=float)
+        jac = np.eye(params.shape[0])
+        names = self.parameter_names()
+        for name in ("Const", "mu"):
+            if name in names:
+                idx = names.index(name)
+                params[idx] /= scale
+                jac[idx, idx] = 1.0 / scale
+        return params, jac
+
+    def descale_parameters(
+        self,
+        parameters: ArrayLike1D | Sequence[float],
+        scale: float | None = None,
+    ) -> tuple[Float64Array1D, Float64Array]:
+        """
+        Convert parameters estimated on rescaled data back to the scale of
+        the original data.
+
+        Parameters
+        ----------
+        parameters : array_like
+            Parameters estimated on ``scale * y``.
+        scale : float, optional
+            The factor applied to the original data before estimation. If
+            not provided, ``model.scale`` is used.
+
+        Returns
+        -------
+        params : ndarray
+            Parameters on the scale of the original data.
+        jacobian : ndarray
+            Jacobian of the transform, so that the covariance of the
+            descaled parameters is ``jacobian @ cov @ jacobian.T``.
+
+        Notes
+        -----
+        The transform is affine. Descaled parameters describe the original
+        data, but must not be passed to ``forecast``, ``fix`` or
+        ``simulate``, which expect parameters on the scale the model was
+        estimated on.
+        """
+        if scale is None:
+            scale = float(self.scale)
+        scale = float(scale)
+        if not np.isfinite(scale) or scale <= 0.0:
+            raise ValueError("scale must be a positive, finite number")
+        params = to_array_1d(np.asarray(parameters, dtype=float))
+        if scale == 1.0:
+            return params, np.eye(params.shape[0])
+        mean_params, vol_params, dist_params = self._parse_parameters(params)
+        mean_orig, mean_jac = self._descale_mean_parameters(mean_params, scale)
+        vol_orig, vol_jac = self.volatility.descale_parameters(vol_params, scale)
+        params_orig = np.r_[mean_orig, vol_orig, dist_params]
+        km, kv = mean_params.shape[0], vol_params.shape[0]
+        n = params_orig.shape[0]
+        jac = np.zeros((n, n))
+        jac[:km, :km] = mean_jac
+        jac[km : km + kv, km : km + kv] = vol_jac
+        jac[km + kv :, km + kv :] = np.eye(dist_params.shape[0])
+        return params_orig, jac
+
     def _analytic_asym_weight(
         self, method: str, distribution_params: ArrayLike1D | Sequence[float]
     ) -> float:
@@ -1496,9 +1570,7 @@ class ARCHModel(metaclass=ABCMeta):
         inv_hess = np.linalg.inv(hess)
         if robust:
             kwargs["individual"] = True
-            scores = approx_fprime(
-                params, self._loglikelihood, kwargs=kwargs
-            )  # type: np.ndarray
+            scores = approx_fprime(params, self._loglikelihood, kwargs=kwargs)  # type: np.ndarray
             score_cov = np.cov(scores.T)
             return inv_hess.dot(score_cov).dot(inv_hess) / nobs
         else:
@@ -1858,6 +1930,22 @@ class ARCHModelFixedResult(_SummaryRepr):
     def params(self) -> pd.Series:
         """Model parameters."""
         return pd.Series(self._params, index=self._names, name="params")
+
+    @cached_property
+    def params_original_scale(self) -> pd.Series:
+        """
+        Model parameters on the scale of the original data.
+
+        When the model was estimated on rescaled data (``model.scale != 1``),
+        the fitted parameters describe ``scale * y``. This property converts
+        them back so they describe the original ``y``. If the data were not
+        rescaled, this is identical to ``params``.
+
+        Descaled parameters must not be passed to ``forecast``, ``fix`` or
+        ``simulate``.
+        """
+        params, _ = self.model.descale_parameters(self._params)
+        return pd.Series(params, index=self._names, name="params")
 
     @cached_property
     def conditional_volatility(self) -> Float64Array1D | pd.Series:
@@ -2545,7 +2633,9 @@ class ARCHModelResult(ARCHModelFixedResult):
         """
         return self.model.scale
 
-    def conf_int(self, alpha: float = 0.05) -> pd.DataFrame:
+    def conf_int(
+        self, alpha: float = 0.05, original_scale: bool = False
+    ) -> pd.DataFrame:
         """
         Compute parameter confidence intervals.
 
@@ -2554,6 +2644,10 @@ class ARCHModelResult(ARCHModelFixedResult):
         alpha : float, optional
             Size (prob.) to use when constructing the confidence interval. Must be
             finite and in (0, 1).
+        original_scale : bool, optional
+            If True, compute the intervals for the parameters on the scale of
+            the original data (see ``params_original_scale``). If False
+            (default), use the parameters as estimated.
 
         Returns
         -------
@@ -2570,8 +2664,12 @@ class ARCHModelResult(ARCHModelFixedResult):
         """
         alpha = check_float("alpha", alpha, lower=0, upper=1, inclusive="neither")
         cv = stats.norm.ppf(1.0 - alpha / 2.0)
-        se = self.std_err
-        params = self.params
+        if original_scale:
+            se = self.std_err_original_scale
+            params = self.params_original_scale
+        else:
+            se = self.std_err
+            params = self.params
 
         return pd.DataFrame(
             np.vstack((params - cv * se, params + cv * se)).T,
@@ -2750,6 +2848,61 @@ class ARCHModelResult(ARCHModelFixedResult):
         df_total = self.nobs - int(self.model._r2_centered)
         df_resid = self.nobs - self.model.num_params
         return 1 - (1 - self.rsquared) * df_total / df_resid
+
+    def _descaled_params_and_cov(
+        self,
+    ) -> tuple[pd.Series, Float64Array]:
+        """
+        Parameters and covariance on the scale of the original data.
+
+        The covariance transforms as ``jacobian @ cov @ jacobian.T`` where
+        the Jacobian comes from ``model.descale_parameters``.
+        """
+        params, jac = self.model.descale_parameters(self._params)
+        cov = np.asarray(self.param_cov, dtype=float)
+        cov_orig = jac @ cov @ jac.T
+        return (
+            pd.Series(params, index=self._names, name="params"),
+            cov_orig,
+        )
+
+    @cached_property
+    def std_err_original_scale(self) -> pd.Series:
+        """
+        Standard errors of the parameters on the scale of the original data.
+
+        See ``params_original_scale``. If the data were not rescaled, this
+        is identical to ``std_err``.
+        """
+        _, cov_orig = self._descaled_params_and_cov()
+        se = np.asarray(np.sqrt(np.diag(cov_orig)), dtype=float)
+        return pd.Series(se, index=self._names, name="std_err")
+
+    @cached_property
+    def tvalues_original_scale(self) -> pd.Series:
+        """
+        t-statistics of the parameters on the scale of the original data.
+
+        See ``params_original_scale``. If the data were not rescaled, this
+        is identical to ``tvalues``.
+        """
+        params_orig, _ = self._descaled_params_and_cov()
+        tvalues = params_orig / self.std_err_original_scale
+        tvalues.name = "tvalues"
+        return tvalues
+
+    @cached_property
+    def pvalues_original_scale(self) -> pd.Series:
+        """
+        p-values of the parameters on the scale of the original data.
+
+        See ``params_original_scale``. If the data were not rescaled, this
+        is identical to ``pvalues``.
+        """
+        pvals = np.asarray(
+            stats.norm.sf(np.abs(self.tvalues_original_scale)) * 2, dtype=float
+        )
+        return pd.Series(pvals, index=self._names, name="pvalues")
 
     @cached_property
     def pvalues(self) -> pd.Series:
