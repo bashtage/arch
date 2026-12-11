@@ -29,7 +29,7 @@ from numpy import (
 )
 from numpy.random import Generator, RandomState, default_rng
 from scipy import stats
-from scipy.special import comb, gamma, gammainc, gammaincc, gammaln
+from scipy.special import betaln, comb, gamma, gammainc, gammaincc, gammaln
 
 from arch._typing import ArrayLike, ArrayLike1D, Float64Array, Float64Array1D
 from arch.utility._validation import (
@@ -1378,13 +1378,13 @@ class SkewStudent(Distribution, metaclass=AbstractDocStringInheritor):
         lscale = sqrt(1 - 2 / eta) * (1 - lam) / b
         rscale = sqrt(1 - 2 / eta) * (1 + lam) / b
 
+        log_eta = log(eta)
+        log_beta = betaln(0.5, 0.5 * eta)
         moment = 0.0
         for k in range(n + 1):  # binomial expansion around loc
-            # 0->inf right partial moment for ordinary t(eta)
-            r_pmom = (
-                0.5
-                * (gamma(0.5 * (k + 1)) * gamma(0.5 * (eta - k)) * eta ** (0.5 * k))
-                / (sqrt(pi) * gamma(0.5 * eta))
+            # Use the log beta ratio to avoid overflow in the half-t moment.
+            r_pmom = 0.5 * exp(
+                0.5 * k * log_eta + betaln(0.5 * (k + 1), 0.5 * (eta - k)) - log_beta
             )
             l_pmom = ((-1) ** k) * r_pmom
 
