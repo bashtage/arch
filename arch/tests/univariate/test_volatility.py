@@ -146,6 +146,43 @@ def test_garch(setup, initial_value):
     assert_equal(garch.q, 1)
 
 
+def test_garch_starting_values_respect_stationarity_eps(setup):
+    # Starting values must satisfy the stationarity constraint even when
+    # stationarity_eps rules out the high-persistence grid values. On
+    # persistent data the likelihood search prefers the 0.98 grid value,
+    # so this fails without the grid filter.
+    rng = Normal(seed=RandomState(1234))
+    sim = GARCH(p=1, o=0, q=1).simulate(
+        np.array([0.1, 0.05, 0.93]), 2000, rng.simulate([])
+    )
+    resids = np.asarray(sim[0])
+    vol = GARCH(p=1, o=1, q=1, stationarity_eps=0.15)
+    sv = vol.starting_values(resids)
+    persistence = sv[1] + 0.5 * sv[2] + sv[3]
+    assert persistence < 1.0 - 0.15
+    a, b = vol.constraints()
+    assert (a.dot(sv) - b >= 0).all()
+    # Default eps=0.0 keeps the old grid: the highest persistence value
+    # (0.98) is still available.
+    vol_default = GARCH(p=1, o=1, q=1)
+    sv_default = vol_default.starting_values(setup.resids)
+    assert sv_default.shape[0] == vol_default.num_params
+
+
+def test_garch_starting_values_fallback_for_large_stationarity_eps(setup):
+    # When stationarity_eps is so large that no grid persistence value is
+    # feasible, starting_values falls back to half the allowed persistence.
+    # eps=0.6 leaves max persistence 0.4, below the smallest grid value
+    # 0.5, so the fallback runs. o=0 keeps beta non-negative: every
+    # candidate has persistence exactly 0.2, split between alpha and beta.
+    vol = GARCH(p=1, o=0, q=1, stationarity_eps=0.6)
+    sv = vol.starting_values(setup.resids)
+    persistence = sv[1] + sv[2]
+    assert persistence < 1.0 - 0.6
+    a, b = vol.constraints()
+    assert (a.dot(sv) - b >= 0).all()
+
+
 def test_garch_power(setup):
     garch = GARCH(power=1.0)
     assert_equal(garch.num_params, 3)
