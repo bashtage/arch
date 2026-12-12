@@ -7,6 +7,8 @@ methods with the same inputs.
 
 from abc import ABCMeta, abstractmethod
 from collections.abc import Callable, Sequence
+import math
+from sys import float_info
 from typing import Any, cast
 
 import numpy as np
@@ -29,6 +31,7 @@ from numpy import (
 )
 from numpy.random import Generator, RandomState, default_rng
 from scipy import stats
+from scipy.integrate import quad
 from scipy.special import comb, gamma, gammainc, gammaincc, gammaln
 
 from arch._typing import ArrayLike, ArrayLike1D, Float64Array, Float64Array1D
@@ -1658,8 +1661,9 @@ class GeneralizedError(Distribution, metaclass=AbstractDocStringInheritor):
             return nan
 
         nu = parameters[0]
-        var = stats.gennorm(nu).var()
-        return stats.gennorm.moment(n, nu, scale=1.0 / sqrt(var))
+        if n % 2:
+            return 0.0
+        return self._partial_moment(n, math.inf, nu)
 
     def partial_moment(
         self,
@@ -1670,57 +1674,71 @@ class GeneralizedError(Distribution, metaclass=AbstractDocStringInheritor):
         n = check_int("n", n)
         z = check_float("z", z, allow_inf=True)
         parameters = self._check_constraints(parameters)
-        nu = parameters[0]
-        scale = 1.0 / sqrt(stats.gennorm(nu).var())
-        moment = (scale**n) * self._ord_gennorm_partial_moment(n, z / scale, nu)
-        return moment
-
-    @staticmethod
-    def _ord_gennorm_partial_moment(n: int, z: int, beta: float) -> float:
-        r"""
-        Partial moment for ordinary generalized normal parameterization.
-
-        Parameters
-        ----------
-        n : int
-            Order of partial moment
-        z : float
-            Upper bound for partial moment integral
-        beta : float
-            Parameter of generalized normal
-
-        Returns
-        -------
-        float
-            Partial moment
-
-        Notes
-        -----
-        The standard parameterization follows:
-
-        .. math::
-
-        f(x)=\frac{\beta}{2\Gamma(\beta^{-1})}\text{exp}\left(-|x|^{\beta}\right)
-        """
         if n < 0:
             return nan
+        return self._partial_moment(n, z, parameters[0])
 
-        w = 0.5 * beta / gamma(1 / beta)
+    @staticmethod
+    def _partial_moment(n: int, z: float, nu: float) -> float:
+        a = 1.0 / nu
+        b = (n + 1) * a
+        log_gamma_a = gammaln(a)
+        log_scale = (log_gamma_a - gammaln(3 * a)) / 2
+        log_two = math.log(2)
+        log_half: float = n * log_scale + gammaln(b) - log_gamma_a - log_two
+        if n in (0, 2):
+            log_half = -log_two
+        r = abs(z) * math.exp(-log_scale)
+        try:
+            t = math.pow(r, nu)
+        except OverflowError:
+            t = math.inf
 
-        # integral over (-inf, min(z,0))
-        lz = abs(min(z, 0)) ** beta
-        lterm = (
-            w
-            * ((-1) ** n)
-            * (1 / beta)
-            * gamma((n + 1) / beta)
-            * gammaincc((n + 1) / beta, lz)
-        )
+        log_result: float
+        # For subnormal t, gamma(b, t) = t**b / b to working precision.
+        # Compute t**b as r**(n+1) so the argument's underflow is harmless.
+        if t <= float_info.min:
+            p = 0.0
+            if r > 0.0:
+                p = math.exp((n + 1) * math.log(r) - gammaln(1 + b))
+            log_fraction = math.log1p(p if z >= 0 and n % 2 == 0 else -p)
+            log_result = log_half + log_fraction
+        elif z >= 0 and n % 2 == 0:
+            log_result = log_half + math.log1p(gammainc(b, t))
+        elif math.isinf(t):
+            return -0.0 if n % 2 and math.isfinite(z) else 0.0
+        else:
+            # For odd orders the two half-moments cancel, leaving the
+            # negative tail integral at either sign of the cutoff.
+            q = gammaincc(b, t)
+            if q >= float_info.min / float_info.epsilon:
+                log_result = log_half + math.log(q)
+            else:
+                log_norm = log_scale + log_gamma_a + log_two
+                log_result = GeneralizedError._log_tail_moment(n, z, t, b, log_norm)
 
-        # remaining integral
-        rz = max(0, z) ** beta
-        rterm = w * (1 / beta) * gamma((n + 1) / beta) * gammainc((n + 1) / beta, rz)
+        try:
+            magnitude = math.exp(log_result)
+        except OverflowError:
+            magnitude = math.inf
+        return -magnitude if n % 2 else magnitude
 
-        moment = lterm + rterm
+    @staticmethod
+    def _log_tail_moment(
+        n: int, z: float, t: float, b: float, log_norm: float
+    ) -> float:
+        # Rescale the upper gamma integral using x = t * (1 + u / rate).
+        # The integrand is bounded by exp(-u) since log1p(v) <= v.
+        power = b - 1
+        slope = max(power, 0.0)
+        rate = t - slope
+        log_prefactor = (n + 1) * math.log(abs(z)) - log_norm - t - math.log(rate)
+        if log_prefactor < math.log(math.ulp(0.0)) - math.log(2):
+            return -math.inf
 
-        return moment
+        def integrand(u: float) -> float:
+            v = u / rate
+            return math.exp(-u + (power * math.log1p(v) - slope * v))
+
+        integral, _ = quad(integrand, 0, math.inf, epsabs=1e-13, epsrel=1e-13)
+        return log_prefactor + math.log(integral)
