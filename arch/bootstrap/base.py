@@ -155,9 +155,11 @@ def _single_optimal_block(x: Float64Array) -> tuple[float, float]:
     abs_acorr = np.zeros(m_max + 1)
     opt_m: int | None = None
     for i in range(m_max + 1):
-        v1 = eps[i + 1 :] @ eps[i + 1 :]
-        v2 = eps[: -(i + 1)] @ eps[: -(i + 1)]
-        cross_prod = eps[i:] @ eps[: nobs - i]
+        current = eps[i:]
+        lagged = eps[: nobs - i]
+        v1 = current @ current
+        v2 = lagged @ lagged
+        cross_prod = current @ lagged
         acv[i] = cross_prod / nobs
         abs_acorr[i] = np.abs(cross_prod) / np.sqrt(v1 * v2)
         if i >= kn:
