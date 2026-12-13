@@ -41,6 +41,15 @@ Changes that alter results
   largest when ``burn`` is small: in examples with ``burn=0`` the simulated variances
   changed by up to 73%, while with the default ``burn=500`` they did not change.
   Contributed by Cyber-Marty (:issue:`1040`, :issue:`1041`).
+- Fixed the ``simulate`` method of :class:`~arch.univariate.EWMAVariance` and
+  :class:`~arch.univariate.RiskMetrics2006`, which did not multiply the first value by
+  the first shock, so every path started with a return of one standard deviation. Since
+  neither model has a constant, this first value sets the scale of the whole path, and
+  results change even with the default ``burn=500``. With ``EWMAVariance`` every
+  simulated variance after the first is now ``lam + (1 - lam) * e[0] ** 2`` times its
+  previous value, where ``e[0]`` is the first shock, and a simulation matches one from
+  :class:`~arch.univariate.GARCH` with parameters ``[0, 1 - lam, lam]`` and the same
+  shocks (:issue:`1065`).
 - :class:`~arch.unitroot.VarianceRatio` with ``trend="n"`` and ``debiased=True``, the
   default, now divides the sums of squares by ``nq`` and ``q(nq - q + 1)``, where ``q``
   is ``lags`` and ``nq`` is the number of differences of ``y``. These divisors are
