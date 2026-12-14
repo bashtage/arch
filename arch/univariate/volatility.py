@@ -1487,6 +1487,13 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         produces ARCH and related models. Using 1.0 produces AVARCH and related
         models.  Other powers can be specified, although these should be strictly
         positive, and usually larger than 0.25.
+    stationarity_eps : float, optional
+        Minimum amount of mean reversion imposed by the stationarity
+        constraint. The constraint becomes
+        ``sum(alpha) + 0.5 * sum(gamma) + sum(beta) < 1 - stationarity_eps``,
+        so the optimiser cannot return a persistence at (or arbitrarily close
+        to) 1 with an exploding long-run variance. Default is 0.0, which
+        reproduces the current constraint.
 
     Raises
     ------
@@ -1527,12 +1534,22 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     >>> tarch = GARCH(p=1, o=1, q=1, power=1.0)
     """
 
-    def __init__(self, p: int = 1, o: int = 0, q: int = 1, power: float = 2.0) -> None:
+    def __init__(
+        self,
+        p: int = 1,
+        o: int = 0,
+        q: int = 1,
+        power: float = 2.0,
+        stationarity_eps: float = 0.0,
+    ) -> None:
         super().__init__()
         self.p: int = _check_count("p", p, 0)
         self.o: int = _check_count("o", o, 0)
         self.q: int = _check_count("q", q, 0)
         self.power: float = check_float("power", power, lower=0.0, inclusive="neither")
+        self._stationarity_eps: float = check_float(
+            "stationarity_eps", stationarity_eps, lower=0.0, upper=1.0, inclusive="left"
+        )
         self._num_params = 1 + self.p + self.o + self.q
         if self.p == 0 and self.o == 0:
             _fail(ValueError, "p", "an integer >= 1 when o is 0", _describe(p))
@@ -1608,7 +1625,7 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         # alpha[i] >0
         # alpha[i] + gamma[i] > 0 for i<=p, otherwise gamma[i]>0
         # beta[i] >0
-        # sum(alpha) + 0.5 sum(gamma) + sum(beta) < 1
+        # sum(alpha) + 0.5 sum(gamma) + sum(beta) < 1 - stationarity_eps
         a = np.zeros((k_arch + 2, k_arch + 1))
         for i in range(k_arch + 1):
             a[i, i] = 1.0
@@ -1619,7 +1636,7 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         a[k_arch + 1, 1:] = -1.0
         a[k_arch + 1, p + 1 : p + o + 1] = -0.5
         b = np.zeros(k_arch + 2)
-        b[k_arch + 1] = -1.0
+        b[k_arch + 1] = -(1.0 - self._stationarity_eps)
         return a, b
 
     def compute_variance(
@@ -1738,6 +1755,15 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         alphas = grid if p > 0 else grid[:1]
         gammas = grid if o > 0 else grid[:1]
         abg = [0.5, 0.7, 0.9, 0.98]
+        # Starting values must satisfy the stationarity constraint,
+        # sum(alpha) + 0.5 * sum(gamma) + sum(beta) < 1 - stationarity_eps,
+        # so only grid values below that bound are feasible.
+        max_persistence = 1.0 - self._stationarity_eps
+        abg = [value for value in abg if value < max_persistence]
+        if not abg:
+            # stationarity_eps is so large that no grid value is feasible;
+            # use a persistence well inside the constraint.
+            abg = [0.5 * max_persistence]
         abgs = list(itertools.product(*[alphas, gammas, abg]))
 
         target = np.mean(np.absolute(resids) ** power)
