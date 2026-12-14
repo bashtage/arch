@@ -89,6 +89,23 @@ def test_students_t_odd_partial_moment_large_nu(nu):
             assert_almost_equal(dist.partial_moment(n, z, [nu]), m_quad)
 
 
+@pytest.mark.parametrize(
+    ("eta", "lam", "order", "expected"),
+    [
+        (300.0, 0.0, 80, 2.5589180169922228e61),
+        (300.0, 0.0, 250, 2.9258236728737854e280),
+        (300.0, 0.1, 100, 5.588299540354567e85),
+        (300.0, -0.1, 99, -4.1889225677254405e84),
+    ],
+)
+def test_skew_student_high_order_moment(eta, lam, order, expected):
+    # References from Hansen's density using 90-digit arithmetic and the
+    # standardized half-t recurrence H[k] = (k-1)*(eta-2)*H[k-2]/(eta-k).
+    with errstate(over="raise", invalid="raise"):
+        actual = SkewStudent().moment(order, [eta, lam])
+    assert_allclose(actual, expected, rtol=5e-12, atol=0)
+
+
 @pytest.mark.parametrize("eta", [5.0, 8.0])
 def test_skew_student_partial_moment_lambda_one(eta):
     # GH 1024: lambda = 1 leaves the left half with no mass and a zero lscale, so
