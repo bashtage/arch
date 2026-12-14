@@ -120,6 +120,51 @@ def _common_names(p: int, o: int, q: int) -> list[str]:
     return names
 
 
+def _descale_intercept(
+    parameters: Float64Array1D, scale: float, power: float
+) -> tuple[Float64Array1D, Float64Array]:
+    """
+    Descale the intercept of a recursion that is linear in ``|resid|**power``.
+
+    The intercept on rescaled data is ``scale**power`` times the intercept
+    on the original data, so the original-scale intercept is
+    ``parameters[0] / scale**power`` and every other parameter is unchanged.
+    """
+    params = np.array(parameters, dtype=float)
+    jac = np.eye(params.shape[0])
+    params[0] /= scale**power
+    jac[0, 0] = scale ** (-power)
+    return params, jac
+
+
+def _descale_power_intercept(
+    parameters: Float64Array1D,
+    scale: float,
+    power: float,
+    power_index: int | None = None,
+) -> tuple[Float64Array1D, Float64Array]:
+    """
+    Descale the intercept of a recursion linear in ``|resid|**power`` where
+    the power itself may be an estimated parameter.
+
+    In addition to rescaling the intercept, the Jacobian carries the
+    cross-term from the intercept depending on the estimated power:
+    ``d omega / d power = -omega * scale**(-power) * log(scale)``.
+    """
+    params, jac = _descale_intercept(parameters, scale, power)
+    if power_index is not None:
+        jac[0, power_index] = -parameters[0] * scale ** (-power) * np.log(scale)
+    return params, jac
+
+
+def _identity_descale(
+    parameters: Float64Array1D,
+) -> tuple[Float64Array1D, Float64Array]:
+    """Descale for processes whose parameters do not depend on the scale."""
+    params = np.array(parameters, dtype=float)
+    return params, np.eye(params.shape[0])
+
+
 class BootstrapRng:
     """
     Simple fake RNG for bootstrap-based forecasting.
@@ -1340,6 +1385,40 @@ class VolatilityProcess(metaclass=ABCMeta):
             Variables names.
         """
 
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        """
+        Convert parameters estimated on rescaled data back to the scale of
+        the original data.
+
+        Parameters
+        ----------
+        parameters : ndarray
+            Parameters estimated on ``scale * y``.
+        scale : float
+            The factor applied to the original data before estimation
+            (``model.scale``). Must be positive.
+
+        Returns
+        -------
+        params : ndarray
+            Parameters on the scale of the original data.
+        jacobian : ndarray
+            Jacobian of the transform, so that the covariance of the
+            descaled parameters is ``jacobian @ cov @ jacobian.T``.
+
+        Notes
+        -----
+        The transform is affine, ``params = jacobian @ parameters + shift``,
+        where the shift is zero except for EGARCH. Descaled parameters must
+        not be passed to ``forecast``, ``fix`` or ``simulate``, which expect
+        parameters on the scale the model was estimated on.
+        """
+        raise NotImplementedError(
+            f"descale_parameters is not implemented for {type(self).__name__}"
+        )
+
 
 class ConstantVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     r"""
@@ -1414,6 +1493,12 @@ class ConstantVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
     def parameter_names(self) -> list[str]:
         return ["sigma2"]
+
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The variance recursion is linear in squared residuals
+        return _descale_intercept(parameters, scale, 2.0)
 
     def _check_forecasting_method(
         self, method: ForecastingMethod, horizon: int
@@ -1769,6 +1854,13 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
     def parameter_names(self) -> list[str]:
         return _common_names(self.p, self.o, self.q)
+
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The recursion is linear in |resid|**power, so the intercept scales
+        # with scale**power (power is 2.0 for the usual variance recursion)
+        return _descale_intercept(parameters, scale, self.power)
 
     def _check_forecasting_method(
         self, method: ForecastingMethod, horizon: int
@@ -2178,6 +2270,12 @@ class HARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         names.extend(["alpha[" + str(lags[i]) + "]" for i in range(self._num_lags)])
         return names
 
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The recursion is linear in squared residuals
+        return _descale_intercept(parameters, scale, 2.0)
+
     def _harch_to_arch(self, params: Float64Array) -> Float64Array:
         arch_params = np.zeros(1 + int(self.lags.max()))
         arch_params[0] = params[0]
@@ -2518,6 +2616,12 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
         return names
 
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The recursion is linear in squared residuals
+        return _descale_intercept(parameters, scale, 2.0)
+
     def _weights(self, params: Float64Array) -> Float64Array:
         m = self.m
         # Prevent 0
@@ -2763,6 +2867,12 @@ class EWMAVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         if self._estimate_lam:
             return ["lam"]
         return []
+
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # lam is a scale-free decay weight
+        return _identity_descale(parameters)
 
     def bounds(self, resids: ArrayLike1D) -> list[tuple[float, float]]:
         if self._estimate_lam:
@@ -3050,6 +3160,12 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
     def parameter_names(self) -> list[str]:
         return []
+
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # No estimated parameters
+        return _identity_descale(parameters)
 
     def variance_bounds(
         self, resids: ArrayLike1D, power: float = 2.0
@@ -3470,6 +3586,24 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     def parameter_names(self) -> list[str]:
         return _common_names(self.p, self.o, self.q)
 
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The log-variance recursion is
+        #   ln sigma2_t = omega + ... + sum_j beta_j ln sigma2_{t-j}
+        # and ln sigma2_tilde = ln sigma2 + 2 ln scale, so
+        #   omega = omega_tilde - 2 * (1 - sum(beta)) * log(scale).
+        # The shift depends on the betas, hence the Jacobian cross-terms.
+        params = np.array(parameters, dtype=float)
+        jac = np.eye(params.shape[0])
+        log_scale = np.log(scale)
+        n_beta = self.q
+        beta_idx = np.arange(1 + self.p + self.o, 1 + self.p + self.o + n_beta)
+        sum_beta = float(np.sum(params[beta_idx])) if n_beta else 0.0
+        params[0] = params[0] - 2.0 * (1.0 - sum_beta) * log_scale
+        jac[0, beta_idx] = 2.0 * log_scale
+        return params, jac
+
     def _check_forecasting_method(
         self, method: ForecastingMethod, horizon: int
     ) -> None:
@@ -3668,6 +3802,15 @@ class FixedVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         if not self._unit_scale:
             return ["scale"]
         return []
+
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The fixed variance is a variance, so it scales with scale**2.
+        # With unit_scale there is no parameter to descale.
+        if parameters.shape[0] == 0:
+            return _identity_descale(parameters)
+        return _descale_intercept(parameters, scale, 2.0)
 
     def _check_forecasting_method(
         self, method: ForecastingMethod, horizon: int
@@ -4069,6 +4212,13 @@ class FIGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         if self.q:
             names += ["beta"]
         return names
+
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The recursion is linear in squared residuals (fractional
+        # differencing acts on the squared residuals)
+        return _descale_intercept(parameters, scale, 2.0)
 
     def _check_forecasting_method(
         self, method: ForecastingMethod, horizon: int
@@ -4577,6 +4727,15 @@ class FIAPARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
             names += ["delta"]
         return names
 
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The recursion is linear in |resid|**delta, so the intercept scales
+        # with scale**delta. delta is the last parameter when estimated.
+        delta = parameters[-1] if self._est_delta else self._delta
+        delta_index = parameters.shape[0] - 1 if self._est_delta else None
+        return _descale_power_intercept(parameters, scale, float(delta), delta_index)
+
     def variance_bounds(
         self, resids: ArrayLike1D, power: float = 2.0
     ) -> Float64Array2D:
@@ -4929,6 +5088,15 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         if self._est_delta:
             names += ["delta"]
         return names
+
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The recursion is linear in |resid|**delta, so the intercept scales
+        # with scale**delta. delta is the last parameter when estimated.
+        delta = parameters[-1] if self._est_delta else self._delta
+        delta_index = parameters.shape[0] - 1 if self._est_delta else None
+        return _descale_power_intercept(parameters, scale, float(delta), delta_index)
 
     def simulate(
         self,
@@ -5398,6 +5566,13 @@ class NGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         names.extend([f"theta[{i + 1}]" for i in range(o)])
         names.extend([f"beta[{j + 1}]" for j in range(q)])
         return names
+
+    def descale_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # The recursion is quadratic in the residuals, (eps - theta*sigma)**2,
+        # so the intercept scales with scale**2
+        return _descale_intercept(parameters, scale, 2.0)
 
     def _check_forecasting_method(
         self, method: ForecastingMethod, horizon: int
