@@ -89,6 +89,29 @@ def test_students_t_odd_partial_moment_large_nu(nu):
             assert_almost_equal(dist.partial_moment(n, z, [nu]), m_quad)
 
 
+@pytest.mark.parametrize(
+    ("n", "z", "nu", "expected"),
+    [
+        (1, -1e200, 2.05, -2.2428155240319203e-212),
+        (2, 1e200, 2.05, 0.9999999999529009),
+        (2, -1.7e308, 2.05, 1.825956395218095e-16),
+        (2, -1.7e308, 3.0, 3.744822190397537e-309),
+        (240, -22.0, 300.0, 3.216873510995988e264),
+        (200, -1100.0, 500.0, 2.0802593325662605e-240),
+        (400, 0.0, 500.0, inf),
+    ],
+)
+def test_students_t_partial_moment_float_range(n, z, nu, expected):
+    # References from multiprecision integration of the standardized density.
+    actual = StudentsT().partial_moment(n, z, [nu])
+    assert_allclose(actual, expected, rtol=3e-12, atol=0)
+
+
+@pytest.mark.parametrize("n", [-1, 8, 9])
+def test_ord_t_partial_moment_invalid_order(n):
+    assert_equal(StudentsT._ord_t_partial_moment(n, z=1.5, nu=8.0), nan)
+
+
 @pytest.mark.parametrize("eta", [5.0, 8.0])
 def test_skew_student_partial_moment_lambda_one(eta):
     # GH 1024: lambda = 1 leaves the left half with no mass and a zero lscale, so
