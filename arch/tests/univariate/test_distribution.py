@@ -1,3 +1,5 @@
+from math import prod, ulp
+
 import numpy as np
 from numpy.random import RandomState, default_rng
 from numpy.testing import (
@@ -335,3 +337,66 @@ def test_starting_values_non_finite_std_resid(dist, expected):
     assert_array_equal(dist.starting_values(std_resid), expected)
     std_resid[:50] = np.inf
     assert_array_equal(dist.starting_values(std_resid), expected)
+
+
+@pytest.mark.parametrize(
+    ("n", "z", "nu", "expected", "rtol", "atol"),
+    [
+        (0, -0.31, 500, 0.41050982847461616, 2e-14, 0),
+        (0, 0.31, 500, 0.5894901715253838, 2e-14, 0),
+        (2, 0.31, 500, 0.5028666684945298, 2e-14, 0),
+        (3, 0.31, 500, -0.6488589133488237, 2e-14, 0),
+        (1, 12.0, 2, -2.1463837356630603e-32, 1e-13, 0),
+        (2, -38.5, 2, 2.09e-321, 0, 5e-324),
+        (2, -38.3, 2, 4.5007856e-318, 0, 5e-324),
+        (174, 0.0, 1.01, 4.8106929748245785e286, 2e-12, 0),
+        (1600, -1.758, 500, 1.1909224466789309e-30, 4e-9, 0),
+        (2, 1e300, 500, 1.0, 2e-14, 0),
+    ],
+)
+def test_ged_partial_moment_numeric_stability(n, z, nu, expected, rtol, atol):
+    # Reference values integrate the standardized density in high precision or
+    # evaluate its incomplete gamma integral before rounding to float64.
+    with np.errstate(over="raise", invalid="raise"):
+        actual = GeneralizedError().partial_moment(n, z, [nu])
+    assert_allclose(actual, expected, rtol=rtol, atol=atol)
+
+
+def test_ged_complete_moment_numeric_stability():
+    with np.errstate(over="raise", invalid="raise"):
+        actual = GeneralizedError().moment(174, [1.01])
+    assert_allclose(actual, 9.621385949649157e286, rtol=2e-12, atol=0)
+
+
+def test_ged_complete_moment_float64_overflow():
+    # At nu=2 the GED is standard normal, with even moments (n - 1)!!.
+    # Order 300 is the last even order with a finite float64 moment.
+    dist = GeneralizedError()
+    assert_allclose(
+        dist.moment(300, [2.0]), float(prod(range(1, 300, 2))), rtol=1e-12, atol=0
+    )
+    assert_equal(dist.moment(302, [2.0]), np.inf)
+
+
+@pytest.mark.parametrize(("cutoff", "expected"), [(38.5, -11 * ulp(0.0)), (38.6, -0.0)])
+def test_ged_first_partial_moment_float64_underflow(cutoff, expected):
+    # At nu=2 the first partial moment is -phi(z), where phi is the
+    # standard normal density. Both signs approach zero from below.
+    dist = GeneralizedError()
+    for z in (-cutoff, cutoff):
+        actual = dist.partial_moment(1, z, [2.0])
+        assert_equal(actual, expected)
+        assert np.signbit(actual)
+
+
+@pytest.mark.parametrize("nu", [1.01, 2.0, 8.0, 500.0])
+@pytest.mark.parametrize("n", [0, 1, 2, 3, 16])
+def test_ged_partial_moment_symmetry_and_limits(n, nu):
+    dist = GeneralizedError()
+    params = [nu]
+    full = dist.moment(n, params)
+    assert_allclose(dist.partial_moment(n, np.inf, params), full, rtol=2e-14)
+    assert_equal(dist.partial_moment(n, -np.inf, params), 0)
+    left = dist.partial_moment(n, -0.31, params)
+    right = dist.partial_moment(n, 0.31, params)
+    assert_allclose(right, full - (-1) ** n * left, rtol=2e-14, atol=0)
