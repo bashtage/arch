@@ -123,6 +123,11 @@ Bug fixes
   whose ``func`` raised an exception during the bootstrap. The replications of the
   previous function were reused for the function that raised, without a warning. A new
   bootstrap is now used (:issue:`1048`).
+- Fixed ``forecast`` of :class:`~arch.univariate.base.ARCHModelResult` and the
+  ``forecast`` method of mean models, which ignored the ``backcast`` passed to ``fit``
+  and used a default backcast. Forecasts made at the first observations of the sample
+  now continue the fitted variance process. Forecasts do not change when ``fit`` is
+  called without ``backcast`` (:issue:`1042`).
 
 Performance
 ~~~~~~~~~~~
