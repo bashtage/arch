@@ -33,6 +33,14 @@ def test_block_length():
     assert tuple(bl.index) == (0, 1)
 
 
+def test_block_length_uses_matched_lag_pairs():
+    x = np.array([0, 2, 0, 2, 0, 0, -2, -1, -2, 0, -2, 1, -2, 2, 0, 1, -1, -1, 1, 0])
+    # Using all 13 pairs at lag 7 gives |rho| = 0.5021 < 0.5101. Lags 3 to 7
+    # are the first five below the cutoff, so m = 6.
+    expected = [1.793448873608, 2.052986468910]
+    assert_allclose(optimal_block_length(x).iloc[0], expected, rtol=1e-12)
+
+
 @pytest.mark.parametrize("exponent", [-400, 400])
 def test_block_length_is_invariant_to_scale(exponent):
     x = np.array([2.0, 5.0, 4.0, 0.0, 5.0, 5.0, 5.0, -5.0, -1.0, 1.0, -2.0, -1.0])
