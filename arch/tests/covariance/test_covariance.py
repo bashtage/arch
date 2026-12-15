@@ -5,6 +5,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pandas as pd
 import pytest
+from scipy.special import spherical_jn
 
 from arch._typing import ArrayLike
 from arch.covariance import kernel as kernel_module
@@ -207,6 +208,16 @@ def test_parzen_auto(data: ArrayLike):
     assert int(pz.bandwidth) in expected_bw
     if data.ndim > 1 or (pz.bandwidth + 1) == len(expected_weights):
         assert_allclose(pz.kernel_weights, np.array(expected_weights), rtol=1e-4)
+
+
+@pytest.mark.parametrize("bandwidth", [300.0, 1e9])
+def test_qs_large_bandwidth(bandwidth: float):
+    x = np.arange(12.0)
+    weights = QuadraticSpectral(x, bandwidth=bandwidth).kernel_weights
+    z = 6 * np.pi * x[1:] / (5 * bandwidth)
+    # The kernel is 3 * j_1(z) / z, with limit 1 at the origin.
+    assert weights[0] == 1.0
+    assert_allclose(weights[1:], 3 * spherical_jn(1, z) / z, rtol=3e-13)
 
 
 def test_qs_auto(data: ArrayLike):
