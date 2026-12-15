@@ -3,28 +3,20 @@ Forecasting
 
 Multi-period forecasts can be easily produced for ARCH-type models using
 forward recursion, with some caveats.  In particular, models that are
-non-linear in the sense that they do not evolve using squares or residuals
+non-linear in the sense that they do not evolve using squared residuals
 do not normally have analytically tractable multi-period forecasts available.
 
-All models support three methods of forecasting:
+The available forecasting methods are:
 
-* Analytical: analytical forecasts are always available for the 1-step ahead
-  forecast due to the structure of ARCH-type models.  Multi-step analytical
-  forecasts are only available for model which are linear in the square of
-  the residual, such as GARCH or HARCH.
-* Simulation: simulation-based forecasts are always available for any
-  horizon, although they are only useful for horizons larger than 1 since
-  the first out-of-sample forecast from an ARCH-type model is always fixed.
-  Simulation-based forecasts make use of the structure of an ARCH-type model
-  to forward simulate using the assumed distribution of residuals, e.g., a
-  Normal or Student's t.
-* Bootstrap: bootstrap-based forecasts are similar to simulation based
-  forecasts except that they make use of the standardized residuals
-  from the actual data used in the estimation rather than assuming a
-  specific distribution. Like simulation-base forecasts, bootstrap-based
-  forecasts are only useful for horizons larger than 1. Additionally,
-  the bootstrap forecasting method requires a minimal amount of in-sample
-  data to use prior to producing the forecasts.
+* Analytical: models that support forecasting provide one-step analytical
+  forecasts. Many models that evolve in squared residuals, such as standard
+  GARCH or HARCH, also support multi-step analytical forecasts.
+* Simulation: simulation-based forecasts draw shocks from the model's assumed
+  distribution, such as Normal or Student's t. Simulated paths are available at
+  horizon 1, where the variance forecast is already known at the origin.
+* Bootstrap: bootstrap-based forecasts draw shocks from historical standardized
+  residuals available at the forecast origin. This method requires enough
+  observations before the first forecast.
 
 This document will use a standard GARCH(1,1) with a constant mean to explain
 the choices available for forecasting.  The model can be described as
@@ -51,37 +43,38 @@ In code this model can be constructed using data from the S&P 500 using
     returns = 100 * sp500['Adj Close'].pct_change().dropna()
     am = arch_model(returns, vol='garch', p=1, o=0, q=1, dist='normal')
 
-The model will be estimated using the first 10 years to estimate parameters
-and then forecasts will be produced for the final 5.
+The model is fitted to returns before the split date, and forecasts are
+produced over the remaining sample.
 
 .. code-block:: python
 
-    split_date = dt.datetime(2010,1,1)
-    res = am.fit(last_obs=split_date)
+    split_date = dt.datetime(2010, 1, 1)
+    res = am.fit(last_obs=split_date, disp='off')
 
 
 Analytical Forecasts
 ~~~~~~~~~~~~~~~~~~~~
-Analytical forecasts are available for most models that evolve in terms of
-the squares of the model residuals, e.g., GARCH, HARCH, etc. These forecasts
-exploit the relationship :math:`E_t[\epsilon_{t+1}^2] = \sigma_{t+1}^2` to
-recursively compute forecasts.
-
-Variance forecasts are constructed for the conditional variances as
+Let :math:`E_t[\cdot]` denote expectation conditional on the information
+available at forecast origin :math:`t`. The standardized shocks in this model
+are independent of past information and have unit variance, so
+:math:`E_t[\epsilon_{t+h}^2] = E_t[\sigma_{t+h}^2]` for :math:`h \geq 1`.
+The one-step variance :math:`\sigma_{t+1}^2` is determined at the origin.
+Beyond one step, future variances depend on shocks that have yet to be
+observed. Taking conditional expectations gives the forecast recursion
 
 .. math::
    :nowrap:
 
    \begin{eqnarray}
-      \sigma^2_{t+1} & = & \omega + \alpha \epsilon_t^2 + \beta \sigma^2_t \\
-      \sigma^2_{t+h} & = & \omega + \alpha  E_{t}[\epsilon_{t+h-1}^2] + \beta E_{t}[\sigma^2_{t+h-1}] \, h \geq 2 \\
-                     & = & \omega + \left(\alpha  + \beta\right) E_{t}[\sigma^2_{t+h-1}] \, h \geq 2
+      \sigma_{t+1}^2 & = & \omega + \alpha \epsilon_t^2 + \beta \sigma_t^2 \\
+      E_t[\sigma_{t+h}^2] & = & \omega + (\alpha + \beta) E_t[\sigma_{t+h-1}^2],
+                                 \qquad h \geq 2.
    \end{eqnarray}
 
 .. code-block:: python
 
    forecasts = res.forecast(horizon=5, start=split_date)
-   forecasts.variance[split_date:].plot()
+   forecasts.variance.plot()
 
 
 Simulation Forecasts
@@ -111,26 +104,28 @@ where the simulated shocks are
 to indicate that the simulations are independent across paths. Note that the
 first residual, :math:`\epsilon_{t}`, is in-sample and so is not simulated.
 
-The final variance forecasts are then computed using the :math:`B` simulations
+The mean across :math:`B` paths is a Monte Carlo estimate of
+:math:`E_t[\sigma_{t+h}^2]`.
 
 .. math::
    :nowrap:
 
    \begin{equation}
-        E_t[\epsilon^2_{t+h}] = \sigma^2_{t+h} = B^{-1}\sum_{b=1}^B \sigma^2_{t+h,b}.
+        \widehat{\sigma}_{t+h\mid t}^2 = \frac{1}{B}\sum_{b=1}^B \sigma_{t+h,b}^2.
    \end{equation}
+
+At horizon one, every path starts at the same variance
+:math:`\sigma_{t+1}^2`, so the estimate equals the analytical forecast.
 
 .. code-block:: python
 
-   forecasts = res.forecast(horizon=5, start=split_date, method='simulation')
+   simulation_forecasts = res.forecast(horizon=5, start=split_date, method='simulation')
 
 
 Bootstrap Forecasts
 ~~~~~~~~~~~~~~~~~~~
-Bootstrap-based forecasts are virtually identical to simulation-based forecasts
-except that the standardized residuals are generated by the model.  These
-standardized residuals are generated using the observed data and the
-estimated parameters as
+Bootstrap-based forecasts draw shocks from historical standardized residuals.
+These residuals are computed using the observed data and estimated parameters as
 
 .. math::
    :nowrap:
@@ -141,41 +136,49 @@ estimated parameters as
 
 The generation scheme is identical to the simulation-based method except that
 the simulated shocks are drawn (i.i.d., with replacement) from
-:math:`\hat{e}_{1}, \hat{e}_{2},\ldots, \hat{e}_{t}`.  so that only
+:math:`\hat{e}_{1}, \hat{e}_{2},\ldots, \hat{e}_{t}`, so that only
 data available at time :math:`t` are used to simulate the paths.
 
 Forecasting Options
 ~~~~~~~~~~~~~~~~~~~
-The :meth:`~arch.univariate.base.ARCHModelResult.forecast`  method
-is attached to a model fit result.`
+The :meth:`~arch.univariate.base.ARCHModelResult.forecast` method is available
+on a model fit result.
 
 * ``params`` - The model parameters used to forecast the mean and variance.
-  If not specified, the parameters estimated during the call to ``fit``
-  the produced the result are used.
+  By default, the parameters from the fit are used.
 * ``horizon`` - A positive integer value indicating the maximum horizon to
   produce forecasts.
-* ``start`` - A positive integer or, if the input to the mode is a DataFrame,
-  a date (string, datetime, datetime64 or Timestamp). Forecasts are produced
-  from ``start`` until the end of the sample.  If not provided, ``start`` is
-  set to the length of the input data minus 1 so that only 1 forecast is
-  produced.
-* ``align`` - One of 'origin' (default) or 'target' that describes how the
-  forecasts aligned in the output. Origin aligns forecasts to the last
-  observation used in producing the forecast, while target aligns forecasts
-  to the observation index that is being forecast.
+* ``start`` - The first forecast origin. An integer gives a zero-based
+  position, with negative values counting from the end of the input data.
+  For an increasing, unique ``DatetimeIndex`` or ``PeriodIndex``, a date within
+  the range of the index selects the first observation at or after that date.
+  A model can require a later starting position because of lags or limited
+  data for initializing the variance.
+  By default, forecasting starts at the last observation used in estimation
+  and continues through the end of the input data.
+* ``align`` - With ``'origin'`` (the default), row :math:`t` contains forecasts
+  made using data through observation :math:`t`. With ``'target'``, a forecast
+  is placed in the row of the observation it predicts, if that row is in the
+  output index. For example, a three-step forecast from row :math:`t` appears
+  in row :math:`t+3`. Options are case insensitive, and ``'horizon'`` is an
+  alias for ``'target'``.
 * ``method`` - One of 'analytic' (default), 'simulation' or 'bootstrap' that
   describes the method used to produce the forecasts.  Not all methods are
   available for all horizons.
-* ``simulations`` - A non-negative integer indicating the number of
-  simulation to use when ``method`` is 'simulation' or 'bootstrap'
+* ``simulations`` - A positive integer giving the number of paths for
+  ``'simulation'`` or ``'bootstrap'`` forecasts. This argument is also
+  validated for ``'analytic'`` forecasts.
+* ``reindex`` - With the default ``False``, the output index starts at
+  ``start``. Set ``reindex=True`` to use the full input index and fill the
+  added rows with ``NaN``.
 
 
 Understanding Forecast Output
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Any call to :meth:`~arch.univariate.base.ARCHModelResult.forecast` returns a
-:class:`~arch.univariate.base.ARCHModelForecast` object with has 3 core
-attributes and 1 which may be useful when using simulation- or bootstrap-based
-forecasts.
+:class:`~arch.univariate.base.ARCHModelForecast` object with three core
+attributes. The ``simulations`` attribute holds the simulated paths for
+simulation- and bootstrap-based forecasts.
 
 The three core attributes are
 
@@ -209,13 +212,15 @@ is aligned so that the Date column is the final data used to generate the
 forecast, so that ``h.1`` in row ``2013-12-31`` is the one-step ahead forecast
 made using data **up to and including** December 31, 2013.
 
-By default forecasts are only produced for observations after the final
-observation used to estimate the model.
+In this example, ``start=split_date`` selects January 4, 2010, the first
+observation on or after the split date. With ``reindex=True``, the earlier
+rows are included and filled with ``NaN``.
 
 .. code-block:: python
 
    day = dt.timedelta(1)
-   print(forecasts.variance[split_date - 5 * day:split_date + 5 * day])
+   padded = res.forecast(horizon=5, start=split_date, reindex=True)
+   print(padded.variance.loc[split_date - 5 * day:split_date + 5 * day])
 
 which produces
 
@@ -231,8 +236,10 @@ which produces
    2010-01-05  0.695349  0.701424  0.707457  0.713450  0.719402
    2010-01-06  0.649343  0.655728  0.662070  0.668369  0.674625
 
-The output will always have as many rows as the data input.  Values
-that are not forecast are ``nan`` filled.
+Each table has one column per forecast step. The row count depends on
+``start`` and ``reindex``. With target alignment, each column is shifted by
+its forecast horizon within the output index, leaving ``NaN`` wherever there
+is no forecast for that target and horizon.
 
 .. _forecasting-append:
 
