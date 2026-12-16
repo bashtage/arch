@@ -857,7 +857,7 @@ class TestMCS:
         assert mcs._store_index
         assert mcs._bootstrap_indices == []
         mcs.compute()
-        m = 5  # Number of direct
+        m = losses.shape[1] - 1  # Check every elimination against the active pairs
         pvals = np.zeros(m) * np.nan
         indices = np.zeros(m) * np.nan
         for i in range(m):

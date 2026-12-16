@@ -126,6 +126,9 @@ Bug fixes
 
 Performance
 ~~~~~~~~~~~
+- :class:`~arch.bootstrap.MCS` with ``method="r"`` standardizes the bootstrap loss
+  differences in place and excludes each eliminated model from subsequent maxima
+  without copying the remaining pairs at every step.
 - Estimating the volatility models is faster. SLSQP is given the exact gradients of the
   linear constraints on the parameters instead of approximating them by finite
   differences in every iteration (:issue:`1030`), and the starting values of

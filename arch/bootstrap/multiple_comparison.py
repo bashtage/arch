@@ -469,8 +469,9 @@ class MCS(MultipleComparison):
         variances += np.eye(self.k)  # Prevent division by 0
         self._variances = variances
         # Standardize everything
-        std_loss_diffs = loss_diffs / np.sqrt(variances)
-        std_bs_mean_losses = bootstrapped_mean_losses / np.sqrt(variances)
+        std_devs = np.sqrt(variances)
+        std_loss_diffs = loss_diffs / std_devs
+        bootstrapped_mean_losses /= std_devs
         # 3. Using the models still in the set, compute the max (b,1)
         # Initialize the set
         included = np.ones(self.k, dtype=np.bool_)
@@ -480,8 +481,7 @@ class MCS(MultipleComparison):
             indices = np.argwhere(included)
             included_loss_diffs = std_loss_diffs[indices, indices.T]
             test_stat = np.max(included_loss_diffs)
-            included_bs_losses = std_bs_mean_losses[:, indices, indices.T]
-            simulated_test_stat = np.max(np.max(included_bs_losses, 2), 1)
+            simulated_test_stat = np.max(bootstrapped_mean_losses, axis=(1, 2))
             pval = float((test_stat < simulated_test_stat).mean())
             loc = np.argwhere(included_loss_diffs == test_stat)
             if loc.shape[0] == 0:
@@ -492,9 +492,13 @@ class MCS(MultipleComparison):
             # i is worse than j
             # Elimination is for
             # The first is used if several models are tied
-            i = loc[0, 0]
-            eliminated.append((int(indices.flat[i]), pval))
-            included[indices.flat[i]] = False
+            dropped = int(indices.flat[loc[0, 0]])
+            eliminated.append((dropped, pval))
+            included[dropped] = False
+            # Neither direction of a pair involving this model can contribute
+            # again. Mask it once instead of copying the active pairs each step.
+            bootstrapped_mean_losses[:, dropped, :] = -np.inf
+            bootstrapped_mean_losses[:, :, dropped] = -np.inf
         # Add pval of 1 for model remaining
         remaining_indices = np.argwhere(included).flatten()
         eliminated.extend([(int(ind), 1.0) for ind in remaining_indices])
