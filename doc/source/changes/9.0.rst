@@ -123,6 +123,10 @@ Bug fixes
   whose ``func`` raised an exception during the bootstrap. The replications of the
   previous function were reused for the function that raised, without a warning. A new
   bootstrap is now used (:issue:`1048`).
+- Fixed ``simulate`` with a vector ``initial_value`` in ARCH, GARCH, EGARCH, HARCH,
+  APARCH and NGARCH. When ``nobs + burn`` was smaller than the largest lag, assigning
+  the full vector to the shorter path raised a broadcasting error. The simulation now
+  uses the first ``nobs + burn`` initial values.
 
 Performance
 ~~~~~~~~~~~
