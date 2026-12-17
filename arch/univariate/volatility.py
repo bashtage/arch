@@ -308,6 +308,15 @@ def _check_initial_value(
     return values
 
 
+def _initial_value_for_path(
+    initial_value: float | Float64Array1D, length: int
+) -> float | Float64Array1D:
+    """Use only the initial values that fit in the simulated path, including burn-in."""
+    if isinstance(initial_value, np.ndarray):
+        return initial_value[:length]
+    return initial_value
+
+
 class VarianceForecast:
     """
     Container for variance forecasts.
@@ -1702,6 +1711,7 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         fdata = np.zeros(nobs + burn)
 
         max_lag = np.max([p, o, q])
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         fsigma[:max_lag] = initial_value
         sigma2[:max_lag] = initial_value ** (2.0 / power)
         data[:max_lag] = np.sqrt(sigma2[:max_lag]) * errors[:max_lag]
@@ -2141,6 +2151,7 @@ class HARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         sigma2 = np.empty(nobs + burn)
         data = np.empty(nobs + burn)
         max_lag = int(np.max(lags))
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         sigma2[:max_lag] = initial_value
         data[:max_lag] = np.sqrt(initial_value)
         # The squared data, to avoid squaring it once for each term of each sum
@@ -3415,6 +3426,7 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
         norm_const = np.sqrt(2 / np.pi)
         max_lag = np.max([p, o, q])
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         lnsigma2[:max_lag] = initial_value
         sigma2[:max_lag] = np.exp(initial_value)
         data[:max_lag] = errors[:max_lag] * np.sqrt(sigma2[:max_lag])
@@ -4960,6 +4972,7 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
             else:
                 warn(initial_value_warning, InitialValueWarning, stacklevel=2)
                 initial_value = params[0]
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         sigma_delta[:max_lag] = initial_value
         sigma2[:max_lag] = initial_value ** (2.0 / delta)
 
@@ -5343,6 +5356,7 @@ class NGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         sigma2 = np.zeros(nobs + burn)
         data = np.zeros(nobs + burn)
         max_lag = max(p, q)
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         sigma2[:max_lag] = initial_value
         data[:max_lag] = np.sqrt(sigma2[:max_lag]) * errors[:max_lag]
 
