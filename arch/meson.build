@@ -80,6 +80,7 @@ subdirs_list = [
     'compat',
     'covariance',
     'data',
+    'multivariate',
     'tests',
     'unitroot',
     'univariate',

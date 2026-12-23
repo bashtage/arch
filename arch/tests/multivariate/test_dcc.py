@@ -1,38 +1,39 @@
 """
 Tests for arch.multivariate: CCCModel, DCCModel, and associated result classes.
 """
+
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
+from scipy.optimize import OptimizeResult
 
-from arch.multivariate import CCCModel, DCCModel, CCCResult, DCCResult, simulate_dcc
+from arch.multivariate import CCCModel, CCCResult, DCCModel, DCCResult, simulate_dcc
 from arch.multivariate.dcc import (
-    MultivariateForecasts,
-    _check_returns,
-    _dcc_recursion,
-    _dcc_loglikelihood,
     _ccc_loglikelihood,
+    _check_returns,
+    _dcc_loglikelihood,
+    _dcc_recursion,
     _nearest_pd,
     _nearest_pd_correlation,
 )
+from arch.utility.exceptions import ConvergenceWarning
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
 # ---------------------------------------------------------------------------
 
 RNG = np.random.default_rng(42)
-T_SMALL = 300   # fast tests
-T_LARGE = 800   # statistical tests
+T_SMALL = 300  # fast tests
+T_LARGE = 800  # statistical tests
 
 
 def _make_returns(T: int, n: int, rho: float = 0.5, seed: int = 42) -> pd.DataFrame:
     """Simulate GARCH(1,1) returns with constant correlation rho."""
     rng = np.random.default_rng(seed)
-    L = np.linalg.cholesky(
-        (1 - rho) * np.eye(n) + rho * np.ones((n, n))
-    )
+    L = np.linalg.cholesky((1 - rho) * np.eye(n) + rho * np.ones((n, n)))
     z = rng.standard_normal((T, n)) @ L.T
     h = np.ones((T, n)) * 0.0004
     for t in range(1, T):
@@ -75,6 +76,7 @@ def dcc_result_3d(returns_3d: pd.DataFrame) -> DCCResult:
 # ---------------------------------------------------------------------------
 # Helper function tests
 # ---------------------------------------------------------------------------
+
 
 class TestHelpers:
     def test_check_returns_dataframe_passthrough(self) -> None:
@@ -201,6 +203,7 @@ class TestHelpers:
 # CCCModel instantiation and validation
 # ---------------------------------------------------------------------------
 
+
 class TestCCCModelInstantiation:
     def test_accepts_dataframe(self, returns_2d: pd.DataFrame) -> None:
         model = CCCModel(returns_2d)
@@ -237,6 +240,7 @@ class TestCCCModelInstantiation:
 # ---------------------------------------------------------------------------
 # CCCResult properties
 # ---------------------------------------------------------------------------
+
 
 class TestCCCResult:
     def test_r_bar_shape(self, ccc_result_2d: CCCResult) -> None:
@@ -307,9 +311,8 @@ class TestCCCResult:
         assert abs(ccc_result_2d.aic - expected) < 1e-8
 
     def test_bic_formula(self, ccc_result_2d: CCCResult) -> None:
-        expected = (
-            -2 * ccc_result_2d.loglikelihood
-            + ccc_result_2d.num_params * np.log(T_SMALL)
+        expected = -2 * ccc_result_2d.loglikelihood + ccc_result_2d.num_params * np.log(
+            T_SMALL
         )
         assert abs(ccc_result_2d.bic - expected) < 1e-8
 
@@ -343,6 +346,7 @@ class TestCCCResult:
 # ---------------------------------------------------------------------------
 # CCCResult.forecast
 # ---------------------------------------------------------------------------
+
 
 class TestCCCForecast:
     def test_forecast_shape(self, ccc_result_2d: CCCResult) -> None:
@@ -396,6 +400,7 @@ class TestCCCForecast:
 # DCCModel instantiation
 # ---------------------------------------------------------------------------
 
+
 class TestDCCModelInstantiation:
     def test_accepts_dataframe(self, returns_2d: pd.DataFrame) -> None:
         model = DCCModel(returns_2d)
@@ -419,6 +424,7 @@ class TestDCCModelInstantiation:
 # ---------------------------------------------------------------------------
 # DCCResult properties
 # ---------------------------------------------------------------------------
+
 
 class TestDCCResult:
     def test_alpha_positive(self, dcc_result_2d: DCCResult) -> None:
@@ -444,16 +450,12 @@ class TestDCCResult:
         for t in range(0, T_SMALL, 30):
             np.testing.assert_allclose(np.diag(R_t[t]), 1.0, atol=1e-10)
 
-    def test_conditional_correlations_symmetric(
-        self, dcc_result_2d: DCCResult
-    ) -> None:
+    def test_conditional_correlations_symmetric(self, dcc_result_2d: DCCResult) -> None:
         R_t = dcc_result_2d.conditional_correlations
         for t in range(0, T_SMALL, 30):
             np.testing.assert_allclose(R_t[t], R_t[t].T, atol=1e-12)
 
-    def test_conditional_correlations_bounded(
-        self, dcc_result_2d: DCCResult
-    ) -> None:
+    def test_conditional_correlations_bounded(self, dcc_result_2d: DCCResult) -> None:
         off_diag = dcc_result_2d.conditional_correlations[:, 0, 1]
         assert np.all(np.abs(off_diag) <= 1.0 + 1e-10)
 
@@ -461,9 +463,7 @@ class TestDCCResult:
         H_t = dcc_result_2d.conditional_covariances
         assert H_t.shape == (T_SMALL, 2, 2)
 
-    def test_conditional_covariances_pd_sampled(
-        self, dcc_result_2d: DCCResult
-    ) -> None:
+    def test_conditional_covariances_pd_sampled(self, dcc_result_2d: DCCResult) -> None:
         H_t = dcc_result_2d.conditional_covariances
         for t in range(0, T_SMALL, 50):
             eigvals = np.linalg.eigvalsh(H_t[t])
@@ -518,6 +518,7 @@ class TestDCCResult:
 # DCCResult.forecast
 # ---------------------------------------------------------------------------
 
+
 class TestDCCForecast:
     def test_forecast_shape(self, dcc_result_2d: DCCResult) -> None:
         fc = dcc_result_2d.forecast(horizon=5)
@@ -548,14 +549,10 @@ class TestDCCForecast:
         eigvals = np.linalg.eigvalsh(fc.covariance[0])
         assert np.all(eigvals > 0)
 
-    def test_forecast_correlation_unit_diagonal(
-        self, dcc_result_2d: DCCResult
-    ) -> None:
+    def test_forecast_correlation_unit_diagonal(self, dcc_result_2d: DCCResult) -> None:
         fc = dcc_result_2d.forecast(horizon=3)
         for h in range(3):
-            np.testing.assert_allclose(
-                np.diag(fc.correlation[h]), 1.0, atol=1e-10
-            )
+            np.testing.assert_allclose(np.diag(fc.correlation[h]), 1.0, atol=1e-10)
 
     def test_forecast_covariance_dataframe_shape(
         self, dcc_result_2d: DCCResult
@@ -575,6 +572,7 @@ class TestDCCForecast:
 # ---------------------------------------------------------------------------
 # Statistical / economic correctness
 # ---------------------------------------------------------------------------
+
 
 class TestStatisticalProperties:
     def test_ccc_recovers_positive_correlation(self) -> None:
@@ -641,25 +639,31 @@ class TestStatisticalProperties:
 # Imports and exports
 # ---------------------------------------------------------------------------
 
+
 class TestImportsAndExports:
     def test_import_ccc(self) -> None:
         from arch.multivariate import CCCModel as _CCCModel
+
         assert _CCCModel is CCCModel
 
     def test_import_dcc(self) -> None:
         from arch.multivariate import DCCModel as _DCCModel
+
         assert _DCCModel is DCCModel
 
     def test_import_ccc_result(self) -> None:
         from arch.multivariate import CCCResult as _CCCResult
+
         assert _CCCResult is CCCResult
 
     def test_import_dcc_result(self) -> None:
         from arch.multivariate import DCCResult as _DCCResult
+
         assert _DCCResult is DCCResult
 
     def test_all_exports(self) -> None:
         import arch.multivariate as mv
+
         for name in ["CCCModel", "DCCModel", "CCCResult", "DCCResult", "simulate_dcc"]:
             assert hasattr(mv, name)
             assert name in mv.__all__
@@ -669,11 +673,13 @@ class TestImportsAndExports:
 # simulate_dcc tests
 # ---------------------------------------------------------------------------
 
+
 class TestSimulateDCC:
     def test_output_shape(self) -> None:
         Q_bar = np.array([[1.0, 0.5], [0.5, 1.0]])
-        sim = simulate_dcc(200, 2, alpha=0.05, beta=0.90, Q_bar=Q_bar,
-                           rng=np.random.default_rng(0))
+        sim = simulate_dcc(
+            200, 2, alpha=0.05, beta=0.90, Q_bar=Q_bar, rng=np.random.default_rng(0)
+        )
         assert sim.shape == (200, 2)
 
     def test_returns_dataframe(self) -> None:
@@ -688,14 +694,16 @@ class TestSimulateDCC:
 
     def test_no_nan(self) -> None:
         Q_bar = np.array([[1.0, 0.6], [0.6, 1.0]])
-        sim = simulate_dcc(300, 2, alpha=0.05, beta=0.90, Q_bar=Q_bar,
-                           rng=np.random.default_rng(1))
+        sim = simulate_dcc(
+            300, 2, alpha=0.05, beta=0.90, Q_bar=Q_bar, rng=np.random.default_rng(1)
+        )
         assert not sim.isnull().any().any()
 
     def test_finite_values(self) -> None:
         Q_bar = np.array([[1.0, 0.4], [0.4, 1.0]])
-        sim = simulate_dcc(300, 2, alpha=0.05, beta=0.90, Q_bar=Q_bar,
-                           rng=np.random.default_rng(2))
+        sim = simulate_dcc(
+            300, 2, alpha=0.05, beta=0.90, Q_bar=Q_bar, rng=np.random.default_rng(2)
+        )
         assert np.all(np.isfinite(sim.values))
 
     def test_invalid_alpha_beta_raises(self) -> None:
@@ -722,8 +730,9 @@ class TestSimulateDCC:
     def test_custom_garch_params(self) -> None:
         Q_bar = np.array([[1.0, 0.3], [0.3, 1.0]])
         gp = {"omega": 0.02, "alpha_garch": 0.05, "beta_garch": 0.90}
-        sim = simulate_dcc(200, 2, 0.05, 0.90, Q_bar, garch_params=gp,
-                           rng=np.random.default_rng(3))
+        sim = simulate_dcc(
+            200, 2, 0.05, 0.90, Q_bar, garch_params=gp, rng=np.random.default_rng(3)
+        )
         assert sim.shape == (200, 2)
 
     def test_simulated_correlation_positive(self) -> None:
@@ -731,3 +740,91 @@ class TestSimulateDCC:
         Q_bar = np.array([[1.0, 0.8], [0.8, 1.0]])
         sim = simulate_dcc(1000, 2, 0.05, 0.90, Q_bar, rng=np.random.default_rng(4))
         assert np.corrcoef(sim.T)[0, 1] > 0
+
+
+class TestNumericalCorrectness:
+    @pytest.mark.parametrize("model", [CCCModel, DCCModel])
+    def test_units_of_the_data(self, model: type) -> None:
+        # Returns in percent and in decimals describe the same model
+        q_bar = np.array([[1.0, 0.5], [0.5, 1.0]])
+        rng = np.random.default_rng(5)
+        y = simulate_dcc(800, 2, 0.08, 0.88, q_bar, rng=rng)
+        pct, dec = model(y).fit(disp=False), model(y / 100).fit(disp=False)
+        assert dec.marginal_results[0].scale != pct.marginal_results[0].scale
+        sample_var = y.var().to_numpy() / 100**2
+        fitted_var = dec.conditional_covariances.mean(0).diagonal()
+        np.testing.assert_allclose(fitted_var, sample_var, rtol=0.1)
+
+        np.testing.assert_allclose(
+            dec.conditional_covariances, pct.conditional_covariances / 1e4, rtol=1e-3
+        )
+        np.testing.assert_allclose(
+            dec.conditional_volatilities, pct.conditional_volatilities / 100, rtol=1e-3
+        )
+        dec_fc, pct_fc = dec.forecast(3), pct.forecast(3)
+        np.testing.assert_allclose(
+            dec_fc.covariance, pct_fc.covariance / 1e4, rtol=1e-3
+        )
+        np.testing.assert_allclose(
+            dec_fc.volatility, pct_fc.volatility / 100, rtol=1e-3
+        )
+        nobs = y.size
+        assert dec.loglikelihood == pytest.approx(
+            pct.loglikelihood + nobs * np.log(100), abs=1e-2
+        )
+        omega = "asset_0[omega]"
+        assert dec.summary()[omega] == pytest.approx(
+            pct.summary()[omega] / 1e4, rel=1e-2
+        )
+
+    def test_one_step_forecast_uses_last_shock(self) -> None:
+        # R_{T+1} depends only on data up to T, so that the forecast must equal the
+        # recursion run one period past the end of the sample
+        q_bar = np.array([[1.0, 0.5], [0.5, 1.0]])
+        rng = np.random.default_rng(3)
+        res = DCCModel(simulate_dcc(800, 2, 0.08, 0.88, q_bar, rng=rng)).fit(disp=False)
+        extended = np.vstack([res.std_resids.to_numpy(), np.full(2, 9.0)])
+        q, r = _dcc_recursion(extended, res.Q_bar, res.alpha, res.beta)
+        fc = res.forecast(3)
+        np.testing.assert_allclose(fc.correlation[0], r[-1])
+        assert abs(r[-1][0, 1] - r[-2][0, 1]) > 1e-3
+
+        q_3 = res.Q_bar + res.persistence**2 * (q[-1] - res.Q_bar)
+        rho = q_3[0, 1] / np.sqrt(q_3[0, 0] * q_3[1, 1])
+        assert fc.correlation[2][0, 1] == pytest.approx(rho)
+
+    def test_likelihood_is_multivariate_normal(self) -> None:
+        y = _make_returns(300, 3, seed=8) / 100
+        for res in (CCCModel(y).fit(disp=False), DCCModel(y).fit(disp=False)):
+            mu = [res.summary()[f"{c}[mu]"] for c in y.columns]
+            expected = sum(
+                stats.multivariate_normal.logpdf(row, mu, cov)
+                for row, cov in zip(
+                    y.to_numpy(), res.conditional_covariances, strict=True
+                )
+            )
+            assert res.loglikelihood == pytest.approx(expected)
+
+    def test_dcc_nests_ccc_in_parameter_count(self) -> None:
+        y = _make_returns(300, 3, seed=8)
+        ccc, dcc = CCCModel(y).fit(disp=False), DCCModel(y).fit(disp=False)
+        assert dcc.num_params == ccc.num_params + 2
+
+    def test_parameter_recovery(self) -> None:
+        q_bar = np.array([[1.0, 0.4], [0.4, 1.0]])
+        rng = np.random.default_rng(1)
+        y = simulate_dcc(4000, 2, 0.06, 0.90, q_bar, rng=rng)
+        res = DCCModel(y / 100).fit(disp=False)
+        assert res.alpha == pytest.approx(0.06, abs=0.025)
+        assert res.beta == pytest.approx(0.90, abs=0.05)
+
+    @pytest.mark.parametrize("disp", [True, False])
+    def test_warns_if_dcc_step_fails(
+        self, monkeypatch: pytest.MonkeyPatch, disp: bool
+    ) -> None:
+        def failed(fun, x0, **kwargs):
+            return OptimizeResult(x=x0, success=False, message="no progress")
+
+        monkeypatch.setattr("arch.multivariate.dcc.minimize", failed)
+        with pytest.warns(ConvergenceWarning, match="no progress"):
+            DCCModel(_make_returns(300, 2)).fit(disp=disp)

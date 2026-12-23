@@ -19,17 +19,20 @@ Engle, R. F., & Sheppard, K. (2001). Theoretical and empirical properties
 from __future__ import annotations
 
 from abc import ABCMeta, abstractmethod
-from typing import Optional, Sequence, Union
+from typing import Optional, Union
 import warnings
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize, OptimizeResult
+from scipy.optimize import OptimizeResult, minimize
+
+from arch.univariate import arch_model
+from arch.utility.exceptions import ConvergenceWarning
 
 __all__ = [
     "CCCModel",
-    "DCCModel",
     "CCCResult",
+    "DCCModel",
     "DCCResult",
 ]
 
@@ -37,12 +40,11 @@ __all__ = [
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+
 def _check_returns(y: pd.DataFrame) -> pd.DataFrame:
     """Validate and coerce returns input."""
     if not isinstance(y, (pd.DataFrame, np.ndarray)):
-        raise TypeError(
-            "y must be a pandas DataFrame or a 2-D NumPy array."
-        )
+        raise TypeError("y must be a pandas DataFrame or a 2-D NumPy array.")
     if isinstance(y, np.ndarray):
         if y.ndim != 2:
             raise ValueError("y must be 2-D when passed as a NumPy array.")
@@ -73,13 +75,8 @@ def _fit_marginals(
     -------
     marginal_results : list of ARCHModelResult
     std_resids : (T, n) array of standardised residuals
-    cond_vols : (T, n) array of conditional standard deviations
+    cond_vols : (T, n) array of conditional standard deviations, in the units of y
     """
-    try:
-        from arch import arch_model
-    except ImportError as e:  # pragma: no cover
-        raise ImportError("arch package required for marginal GARCH fits.") from e
-
     disp_str = "off" if not disp else "final"
     marginal_results = []
     std_resid_list = []
@@ -87,16 +84,44 @@ def _fit_marginals(
 
     for col in y.columns:
         am = arch_model(y[col], vol="GARCH", p=p, q=q, dist=dist, rescale=True)
+        # fit changes the global warning filters
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            res = am.fit(disp=disp_str, show_warning=False)
+            res = am.fit(disp=disp_str)
         marginal_results.append(res)
         std_resid_list.append(res.std_resid.values)
-        cond_vol_list.append(res.conditional_volatility.values)
+        # The model is fitted to scale * y
+        cond_vol_list.append(res.conditional_volatility.values / res.scale)
 
     std_resids = np.column_stack(std_resid_list)
     cond_vols = np.column_stack(cond_vol_list)
     return marginal_results, std_resids, cond_vols
+
+
+def _marginal_loglikelihood(marginal_results: list) -> float:
+    """Sum of the marginal log-likelihoods, in the units of the original data."""
+    return float(
+        sum(r.loglikelihood + r.nobs * np.log(r.scale) for r in marginal_results)
+    )
+
+
+def _marginal_params(marginal_results: list, names: list) -> dict[str, float]:
+    """Marginal parameters by name, in the units of the original data."""
+    rows: dict[str, float] = {}
+    for asset, res in zip(names, marginal_results, strict=True):
+        units = {"mu": res.scale, "omega": res.scale**2}
+        for name, val in res.params.items():
+            rows[f"{asset}[{name}]"] = float(val / units.get(name, 1.0))
+    return rows
+
+
+def _forecast_volatility(marginal_results: list, horizon: int) -> np.ndarray:
+    """Marginal volatility forecasts, (horizon, n), in the units of the original data."""
+    return np.column_stack(
+        [
+            np.sqrt(res.forecast(horizon=horizon).variance.values[-1]) / res.scale
+            for res in marginal_results
+        ]
+    )
 
 
 def _dcc_recursion(
@@ -155,17 +180,11 @@ def _dcc_loglikelihood(
 
     The -ε_t'ε_t term removes the contribution already counted in step 1.
     """
-    T = std_resids.shape[0]
-    llf = 0.0
-    for t in range(T):
-        R = R_t[t]
-        eps = std_resids[t]
-        sign, log_det = np.linalg.slogdet(R)
-        if sign <= 0:
-            return -1e12
-        Rinv_eps = np.linalg.solve(R, eps)
-        llf += log_det + float(eps @ Rinv_eps) - float(eps @ eps)
-    return -0.5 * llf
+    sign, log_det = np.linalg.slogdet(R_t)
+    if np.any(sign <= 0):
+        return -1e12
+    Rinv_eps = np.linalg.solve(R_t, std_resids[:, :, None])[:, :, 0]
+    return -0.5 * float(log_det.sum() + (std_resids * (Rinv_eps - std_resids)).sum())
 
 
 def _ccc_loglikelihood(
@@ -173,21 +192,14 @@ def _ccc_loglikelihood(
     R_bar: np.ndarray,
 ) -> float:
     """Step-2 log-likelihood for constant correlation."""
-    sign, log_det = np.linalg.slogdet(R_bar)
-    if sign <= 0:
-        return -1e12
-    Rinv = np.linalg.inv(R_bar)
-    T = std_resids.shape[0]
-    llf = 0.0
-    for t in range(T):
-        eps = std_resids[t]
-        llf += log_det + float(eps @ Rinv @ eps) - float(eps @ eps)
-    return -0.5 * llf
+    T, n = std_resids.shape
+    return _dcc_loglikelihood(std_resids, np.broadcast_to(R_bar, (T, n, n)))
 
 
 # ---------------------------------------------------------------------------
 # Result classes
 # ---------------------------------------------------------------------------
+
 
 class _MultivariateResult(metaclass=ABCMeta):
     """Shared base for CCC and DCC result objects."""
@@ -224,7 +236,12 @@ class _MultivariateResult(metaclass=ABCMeta):
 
     @property
     def loglikelihood(self) -> float:
-        """Total quasi-log-likelihood (step 1 + step 2)."""
+        """
+        Total quasi-log-likelihood (step 1 + step 2).
+
+        Step 2 is Gaussian whatever the marginal ``dist``, so that this is a
+        likelihood, and AIC and BIC are meaningful, only if ``dist`` is "normal".
+        """
         return self._loglikelihood
 
     @property
@@ -234,7 +251,7 @@ class _MultivariateResult(metaclass=ABCMeta):
 
     @abstractmethod
     def _count_params(self) -> int:
-        ...
+        """Total number of estimated parameters."""
 
     @property
     def aic(self) -> float:
@@ -303,7 +320,7 @@ class _MultivariateResult(metaclass=ABCMeta):
 
     @abstractmethod
     def forecast(self, horizon: int = 1) -> "MultivariateForecasts":
-        ...
+        """Forecast covariances, correlations and volatilities."""
 
 
 class CCCResult(_MultivariateResult):
@@ -339,8 +356,14 @@ class CCCResult(_MultivariateResult):
     ) -> None:
         R_t = np.broadcast_to(R_bar[None, :, :], (nobs, n_assets, n_assets)).copy()
         super().__init__(
-            model, marginal_results, std_resids, cond_vols,
-            R_t, loglikelihood, nobs, n_assets,
+            model,
+            marginal_results,
+            std_resids,
+            cond_vols,
+            R_t,
+            loglikelihood,
+            nobs,
+            n_assets,
         )
         self.R_bar = R_bar
 
@@ -354,11 +377,7 @@ class CCCResult(_MultivariateResult):
 
     def summary(self) -> pd.Series:
         """Parameter summary as a pandas Series."""
-        rows: dict[str, float] = {}
-        for i, res in enumerate(self.marginal_results):
-            asset = self._model.y.columns[i]
-            for name, val in res.params.items():
-                rows[f"{asset}[{name}]"] = float(val)
+        rows = _marginal_params(self.marginal_results, list(self._model.y.columns))
         n = self._n_assets
         cols = list(self._model.y.columns)
         for i in range(n):
@@ -390,15 +409,10 @@ class CCCResult(_MultivariateResult):
 
         n = self._n_assets
         cov_fc = np.empty((horizon, n, n))
-        corr_fc = np.broadcast_to(
-            self.R_bar[None, :, :], (horizon, n, n)
-        ).copy()
+        corr_fc = np.broadcast_to(self.R_bar[None, :, :], (horizon, n, n)).copy()
 
         # Marginal variance forecasts
-        vol_fc = np.empty((horizon, n))
-        for i, res in enumerate(self.marginal_results):
-            fc = res.forecast(horizon=horizon, reindex=False)
-            vol_fc[:, i] = np.sqrt(fc.variance.values[-1])
+        vol_fc = _forecast_volatility(self.marginal_results, horizon)
 
         for h in range(horizon):
             D = vol_fc[h]
@@ -453,8 +467,14 @@ class DCCResult(_MultivariateResult):
         optimize_result: OptimizeResult,
     ) -> None:
         super().__init__(
-            model, marginal_results, std_resids, cond_vols,
-            R_t, loglikelihood, nobs, n_assets,
+            model,
+            marginal_results,
+            std_resids,
+            cond_vols,
+            R_t,
+            loglikelihood,
+            nobs,
+            n_assets,
         )
         self.alpha = alpha
         self.beta = beta
@@ -463,9 +483,11 @@ class DCCResult(_MultivariateResult):
         self._optimize_result = optimize_result
 
     def _count_params(self) -> int:
-        # Marginal GARCH params + 2 DCC params (alpha, beta)
+        # Marginal GARCH params, 2 DCC params (alpha, beta) and, as in CCC, the
+        # n*(n-1)/2 correlations in Q_bar, which are estimated by targeting
+        n = self._n_assets
         marginal_params = sum(len(r.params) for r in self.marginal_results)
-        return marginal_params + 2
+        return marginal_params + 2 + n * (n - 1) // 2
 
     @property
     def persistence(self) -> float:
@@ -486,11 +508,7 @@ class DCCResult(_MultivariateResult):
 
     def summary(self) -> pd.Series:
         """Parameter summary as a pandas Series."""
-        rows: dict[str, float] = {}
-        for i, res in enumerate(self.marginal_results):
-            asset = self._model.y.columns[i]
-            for name, val in res.params.items():
-                rows[f"{asset}[{name}]"] = float(val)
+        rows = _marginal_params(self.marginal_results, list(self._model.y.columns))
         rows["alpha[DCC]"] = self.alpha
         rows["beta[DCC]"] = self.beta
         rows["persistence"] = self.persistence
@@ -524,9 +542,7 @@ class DCCResult(_MultivariateResult):
         try:
             import matplotlib.pyplot as plt
         except ImportError as e:
-            raise ImportError(
-                "matplotlib is required for plot_correlations()."
-            ) from e
+            raise ImportError("matplotlib is required for plot_correlations().") from e
 
         n = self._n_assets
         cols = list(self._model.y.columns)
@@ -537,11 +553,14 @@ class DCCResult(_MultivariateResult):
         fig, axes = plt.subplots(n_pairs, 1, figsize=(10, 3 * n_pairs), squeeze=False)
 
         index = self._model.y.index
-        for ax, (i, j) in zip(axes[:, 0], pairs):
+        for ax, (i, j) in zip(axes[:, 0], pairs, strict=True):
             corr_ij = self._R_t[:, i, j]
             ax.plot(index, corr_ij, lw=0.8)
             ax.axhline(
-                corr_ij.mean(), color="r", ls="--", lw=0.8,
+                corr_ij.mean(),
+                color="r",
+                ls="--",
+                lw=0.8,
                 label=f"mean={corr_ij.mean():.3f}",
             )
             ax.set_ylabel(f"ρ({cols[i]}, {cols[j]})")
@@ -556,12 +575,13 @@ class DCCResult(_MultivariateResult):
         """
         Produce h-step-ahead covariance and correlation forecasts.
 
-        Correlation forecasts use the mean-reversion formula:
+        :math:`Q_{T+1}` is known at time T from the DCC recursion. Later steps use
+        the mean-reversion approximation of Engle and Sheppard (2001):
 
         .. math::
 
-            E[Q_{T+h} \\mid \\mathcal{F}_T] =
-                \\bar{Q} + (\\alpha+\\beta)^{h-1}(Q_T - \\bar{Q})
+            E[Q_{T+h} \\mid \\mathcal{F}_T] \\approx
+                \\bar{Q} + (\\alpha+\\beta)^{h-1}(Q_{T+1} - \\bar{Q})
 
         normalised to yield R-forecasts.
 
@@ -581,20 +601,22 @@ class DCCResult(_MultivariateResult):
         cov_fc = np.empty((horizon, n, n))
         corr_fc = np.empty((horizon, n, n))
 
-        Q_T = self._Q_t[-1]
         ab = self.alpha + self.beta
+        eps_T = self._std_resids[-1]
+        Q_next = (
+            (1.0 - ab) * self.Q_bar
+            + self.alpha * np.outer(eps_T, eps_T)
+            + self.beta * self._Q_t[-1]
+        )
 
         for h in range(1, horizon + 1):
-            Q_fc = self.Q_bar + (ab ** (h - 1)) * (Q_T - self.Q_bar)
+            Q_fc = self.Q_bar + (ab ** (h - 1)) * (Q_next - self.Q_bar)
             q_diag_inv_sqrt = 1.0 / np.sqrt(np.diag(Q_fc))
             R_fc = Q_fc * np.outer(q_diag_inv_sqrt, q_diag_inv_sqrt)
             corr_fc[h - 1] = R_fc
 
         # Marginal variance forecasts
-        vol_fc = np.empty((horizon, n))
-        for i, res in enumerate(self.marginal_results):
-            fc = res.forecast(horizon=horizon, reindex=False)
-            vol_fc[:, i] = np.sqrt(fc.variance.values[-1])
+        vol_fc = _forecast_volatility(self.marginal_results, horizon)
 
         for h in range(horizon):
             D = vol_fc[h]
@@ -716,7 +738,8 @@ def simulate_dcc(
     >>> import numpy as np
     >>> from arch.multivariate.dcc import simulate_dcc
     >>> Q_bar = np.array([[1.0, 0.6], [0.6, 1.0]])
-    >>> sim = simulate_dcc(500, 2, alpha=0.05, beta=0.90, Q_bar=Q_bar, rng=np.random.default_rng(0))
+    >>> rng = np.random.default_rng(0)
+    >>> sim = simulate_dcc(500, 2, alpha=0.05, beta=0.90, Q_bar=Q_bar, rng=rng)
     >>> print(sim.shape)
     (500, 2)
     """
@@ -741,11 +764,7 @@ def simulate_dcc(
 
     for t in range(nobs):
         # Update Q and compute R
-        Q_t = (
-            one_minus_ab * Q_bar
-            + alpha * np.outer(eps_prev, eps_prev)
-            + beta * Q_t
-        )
+        Q_t = one_minus_ab * Q_bar + alpha * np.outer(eps_prev, eps_prev) + beta * Q_t
         q_diag_inv_sqrt = 1.0 / np.sqrt(np.diag(Q_t))
         R_t = Q_t * np.outer(q_diag_inv_sqrt, q_diag_inv_sqrt)
 
@@ -777,6 +796,7 @@ def simulate_dcc(
 # Model classes
 # ---------------------------------------------------------------------------
 
+
 class _MultivariateModel(metaclass=ABCMeta):
     """Abstract base for multivariate GARCH models."""
 
@@ -796,9 +816,7 @@ class _MultivariateModel(metaclass=ABCMeta):
         if q < 1:
             raise ValueError("q must be >= 1.")
         if dist not in ("normal", "t", "skewt", "ged"):
-            raise ValueError(
-                "dist must be one of 'normal', 't', 'skewt', 'ged'."
-            )
+            raise ValueError("dist must be one of 'normal', 't', 'skewt', 'ged'.")
 
     @property
     def y(self) -> pd.DataFrame:
@@ -817,7 +835,7 @@ class _MultivariateModel(metaclass=ABCMeta):
 
     @abstractmethod
     def fit(self, disp: bool = True) -> "_MultivariateResult":
-        ...
+        """Fit the model."""
 
 
 class CCCModel(_MultivariateModel):
@@ -894,7 +912,7 @@ class CCCModel(_MultivariateModel):
         R_bar = _nearest_pd_correlation(R_bar)
 
         # Compute total log-likelihood
-        step1_llf = float(sum(r.loglikelihood for r in marginal_results))
+        step1_llf = _marginal_loglikelihood(marginal_results)
         step2_llf = _ccc_loglikelihood(std_resids, R_bar)
         total_llf = step1_llf + step2_llf
 
@@ -1014,7 +1032,7 @@ class DCCModel(_MultivariateModel):
         )
 
         # ---- Step 2: DCC estimation ----
-        T, n = std_resids.shape
+        T = std_resids.shape[0]
         # Q_bar: unconditional covariance of standardised residuals.
         # Under correct specification this ≈ the correlation matrix since
         # each ε_{i,t} has unit variance, but we keep it as a covariance
@@ -1022,8 +1040,9 @@ class DCCModel(_MultivariateModel):
         Q_bar = std_resids.T @ std_resids / T
         Q_bar = _nearest_pd(Q_bar)  # ensure positive definite
 
-        sv = np.array([0.05, 0.90] if starting_values is None else starting_values,
-                      dtype=float)
+        sv = np.array(
+            [0.05, 0.90] if starting_values is None else starting_values, dtype=float
+        )
         if sv.shape != (2,):
             raise ValueError("starting_values must have shape (2,): [alpha, beta].")
 
@@ -1049,17 +1068,17 @@ class DCCModel(_MultivariateModel):
         alpha_hat = float(np.clip(opt.x[0], 1e-8, 1.0))
         beta_hat = float(np.clip(opt.x[1], 1e-8, 1.0))
 
-        if not opt.success and disp:
+        if not opt.success:
             warnings.warn(
                 f"DCC optimiser did not converge: {opt.message}. "
                 "Results may be unreliable. Try different starting_values.",
-                UserWarning,
+                ConvergenceWarning,
                 stacklevel=2,
             )
 
         Q_t, R_t = _dcc_recursion(std_resids, Q_bar, alpha_hat, beta_hat)
 
-        step1_llf = float(sum(r.loglikelihood for r in marginal_results))
+        step1_llf = _marginal_loglikelihood(marginal_results)
         step2_llf = _dcc_loglikelihood(std_resids, R_t)
         total_llf = step1_llf + step2_llf
 
