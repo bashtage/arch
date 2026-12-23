@@ -123,6 +123,13 @@ Bug fixes
   whose ``func`` raised an exception during the bootstrap. The replications of the
   previous function were reused for the function that raised, without a warning. A new
   bootstrap is now used (:issue:`1048`).
+- :meth:`~arch.univariate.StudentsT.moment` returns NaN for moments that do not exist,
+  where the order ``n`` is at least the degrees of freedom ``nu``, as
+  :meth:`~arch.univariate.SkewStudent.moment` with ``lambda`` of 0 and
+  :meth:`~arch.univariate.StudentsT.partial_moment` already did. Previously the
+  numerical integration in SciPy returned a value for these orders, for example 9.64
+  for ``n=6`` and ``nu=3.2``. The fourth moment for 3 < ``nu`` <= 4 changes from inf
+  to NaN. Contributed by leninworld (:issue:`1050`, :issue:`1051`).
 
 Performance
 ~~~~~~~~~~~
