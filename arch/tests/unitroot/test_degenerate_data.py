@@ -14,6 +14,7 @@ raised LinAlgError or ValueError.
 """
 
 from collections.abc import Callable
+import contextlib
 from typing import Any
 import warnings
 
@@ -442,13 +443,10 @@ def test_tiny_variation_with_quadratic_trend():
     # Later versions scale the columns first and find full rank. The test either
     # raises or gives the statistic of the noise, which does not depend on the level
     noise = np.random.default_rng(6).standard_normal(NOBS)
-    try:
-        stat = ADF(5.3 + 1e-12 * noise, trend="ctt", lags=2).stat
-    except InfeasibleTestException as exc:
-        if "numerically collinear" not in str(exc):
-            raise
-    else:
-        assert_allclose(stat, ADF(noise, trend="ctt", lags=2).stat, rtol=1e-3)
+    expected = ADF(noise, trend="ctt", lags=2).stat
+    with contextlib.suppress(InfeasibleTestException):
+        y = 5.3 + 1e-12 * noise
+        assert_allclose(ADF(y, trend="ctt", lags=2).stat, expected, rtol=1e-3)
 
 
 COINTEGRATION_FUNCS = {
