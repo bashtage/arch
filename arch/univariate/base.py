@@ -1748,95 +1748,6 @@ class ARCHModelFixedResult(_SummaryRepr):
             stat, df=lags, null=null, alternative=alt, name="ARCH-LM Test"
         )
 
-    def li_mak_test(
-        self, lags: int | None = None, fitdf: int | None = None
-    ) -> WaldTestStatistic:
-        r"""
-        Li-Mak portmanteau test for remaining ARCH effects in standardized residuals
-
-        Applies the Ljung-Box statistic to the *squared* standardized residuals
-        :math:`\hat{e}_t^2 = (r_t / \hat{\sigma}_t)^2` and corrects the degrees
-        of freedom for the number of estimated GARCH variance parameters, as
-        derived in Li and Mak (1994).  Under a correctly specified GARCH model,
-        the statistic is asymptotically :math:`\chi^2(m - \text{fitdf})`, where
-        :math:`m` is the number of lags and *fitdf* is the number of estimated
-        volatility lag parameters.
-
-        Unlike the ARCH-LM test, which only tests raw residuals for heteroskedasticity,
-        the Li-Mak test directly checks whether the fitted volatility model has
-        removed *all* serial dependence in the conditional variance.
-
-        Parameters
-        ----------
-        lags : int, optional
-            Number of autocorrelation lags to include.  Defaults to
-            :math:`\lceil 1.2\,T^{1/4} \rceil`.
-        fitdf : int, optional
-            Number of estimated volatility lag parameters to subtract from the
-            degrees of freedom.  Defaults to ``volatility.num_params - 1``
-            (all variance parameters excluding the constant :math:`\omega`).
-            Pass ``fitdf=0`` to obtain the uncorrected Ljung-Box statistic.
-
-        Returns
-        -------
-        result : WaldTestStatistic
-            Test result with statistic, p-value, and null/alternative descriptions.
-
-        References
-        ----------
-        .. [1] Li, W. K. and Mak, T. K. (1994). On the Squared Residual
-               Autocorrelations in Non-Linear Time Series with Conditional
-               Heteroskedasticity. *Journal of Time Series Analysis*,
-               15(6), 627--636.
-
-        Examples
-        --------
-        >>> from arch import arch_model
-        >>> import numpy as np
-        >>> rng = np.random.default_rng(0)
-        >>> returns = rng.standard_normal(500)
-        >>> res = arch_model(returns, vol="Garch", p=1, q=1).fit(disp="off")
-        >>> li_mak = res.li_mak_test(lags=10)
-        >>> li_mak.stat  # doctest: +SKIP
-        """
-        resids = self.resid / np.asarray(self.conditional_volatility)
-        resids = resids[~np.isnan(resids)]
-        nobs = resids.shape[0]
-        if nobs < 3:
-            raise ValueError("Test requires at least 3 non-nan observations")
-
-        a = resids**2
-        lags = (
-            int(np.ceil(12.0 * np.power(nobs / 100.0, 1 / 4.0)))
-            if lags is None
-            else lags
-        )
-        lags = max(min(nobs // 2 - 1, lags), 1)
-        assert isinstance(lags, int)
-
-        if fitdf is None:
-            fitdf = max(self.model.volatility.num_params - 1, 0)
-
-        # Ljung-Box Q statistic on squared standardized residuals
-        a_mean = a.mean()
-        a_dm = a - a_mean
-        a_var = (a_dm**2).sum()
-
-        stat = 0.0
-        for k in range(1, lags + 1):
-            rk = (a_dm[k:] * a_dm[:-k]).sum() / a_var
-            stat += rk**2 / (nobs - k)
-        stat *= nobs * (nobs + 2)
-
-        df = max(lags - fitdf, 1)
-        return WaldTestStatistic(
-            stat,
-            df=df,
-            null="Squared standardized residuals are uncorrelated.",
-            alternative="Squared standardized residuals are autocorrelated (ARCH effects remain).",
-            name="Li-Mak Test",
-        )
-
 
 class ARCHModelResult(ARCHModelFixedResult):
     """
@@ -1914,6 +1825,111 @@ class ARCHModelResult(ARCHModelFixedResult):
         model parameters have been estimated on scale * y.
         """
         return self.model.scale
+
+    def li_mak_test(self, lags: int | None = None) -> WaldTestStatistic:
+        r"""
+        Li-Mak test for remaining ARCH effects in the standardized residuals
+
+        Tests the joint significance of the first autocorrelations of the
+        squared standardized residuals. Estimating the parameters makes these
+        less variable than those of the true errors, so that the usual
+        Ljung-Box test is undersized. This test uses their actual covariance.
+
+        Parameters
+        ----------
+        lags : int, optional
+            Number of autocorrelations to include. Defaults to
+            :math:`\lceil 12 (T/100)^{1/4} \rceil`.
+
+        Returns
+        -------
+        result : WaldTestStatistic
+            Result of the test, which has a :math:`\chi^2` distribution with
+            ``lags`` degrees of freedom under the null.
+
+        Notes
+        -----
+        The statistic is :math:`T \hat{r}^\prime \hat{V}^{-1} \hat{r}`, where
+        :math:`\hat{r}` contains the autocorrelations. Li and Mak derive
+        :math:`V` for normal errors and conditional variance parameters. Here
+        it is the sample covariance of the influence functions of
+        :math:`\hat{r}`, with numerical derivatives, which also covers the
+        parameters of the mean and of the distribution, and models estimated
+        by quasi-maximum likelihood. With fat-tailed errors, the test rejects
+        somewhat too often in samples of a few thousand observations.
+
+        References
+        ----------
+        .. [1] Li, W. K. and Mak, T. K. (1994). On the Squared Residual
+               Autocorrelations in Non-Linear Time Series with Conditional
+               Heteroskedasticity. *Journal of Time Series Analysis*,
+               15(6), 627--636.
+
+        Examples
+        --------
+        >>> from arch import arch_model
+        >>> import numpy as np
+        >>> rng = np.random.default_rng(0)
+        >>> returns = rng.standard_normal(500)
+        >>> res = arch_model(returns, vol="Garch", p=1, q=1).fit(disp="off")
+        >>> li_mak = res.li_mak_test(lags=10)
+        """
+        model = self.model
+        params = np.asarray(self.params, dtype=float)
+        resids = np.asarray(model.resids(model.starting_values()), dtype=float)
+        nobs = resids.shape[0]
+        if lags is None:
+            lags = min(int(np.ceil(12.0 * np.power(nobs / 100.0, 1 / 4.0))), nobs // 2)
+        if not 1 <= lags < nobs:
+            raise ValueError("lags must be at least 1 and less than the number of obs.")
+
+        backcast = model._backcast
+        if backcast is None:
+            backcast = model.volatility.backcast(resids)
+        kwargs: dict[str, Any] = {
+            "sigma2": np.zeros(nobs, dtype=float),
+            "backcast": backcast,
+            "var_bounds": model.volatility.variance_bounds(resids),
+        }
+
+        def squared_std_resids(theta: Float64Array1D) -> Float64Array1D:
+            mp, vp, _ = model._parse_parameters(theta)
+            e = np.asarray(model.resids(mp), dtype=float)
+            sigma2 = model.volatility.compute_variance(vp, e, **kwargs)
+            z2 = e**2 / sigma2
+            return z2 - z2.mean()
+
+        def products(a: Float64Array1D) -> Float64Array2D:
+            out = np.zeros((nobs, lags))
+            for k in range(1, lags + 1):
+                out[k:, k - 1] = a[k:] * a[:-k]
+            return out / a.dot(a) * nobs
+
+        def autocorr(theta: Float64Array1D) -> Float64Array1D:
+            return products(squared_std_resids(theta)).mean(0)
+
+        # Influence of each observation on the autocorrelations, directly and
+        # through the estimated parameters
+        influence = products(squared_std_resids(params))
+        r = influence.mean(0)
+        if params.shape[0] > 0:
+            hess = approx_hess(params, model._loglikelihood, kwargs=kwargs) / nobs
+            scores = approx_fprime(
+                params, model._loglikelihood, kwargs={**kwargs, "individual": True}
+            )
+            jacobian = approx_fprime(params, autocorr, centered=True)
+            jacobian = np.reshape(jacobian, (lags, params.shape[0]))
+            influence = influence - np.linalg.solve(hess, scores.T).T @ jacobian.T
+        cov = influence.T @ influence / nobs
+        stat = float(nobs * r @ np.linalg.solve(cov, r))
+
+        return WaldTestStatistic(
+            stat,
+            df=lags,
+            null="Squared standardized residuals are uncorrelated.",
+            alternative="Squared standardized residuals are autocorrelated.",
+            name="Li-Mak Test",
+        )
 
     def conf_int(self, alpha: float = 0.05) -> pd.DataFrame:
         """

@@ -1249,74 +1249,69 @@ def test_arch_lm(simulated_data):
     assert "H0: Standardized" in wald.__repr__()
 
 
+def simulate_garch(seed, nobs=1000):
+    model = ZeroMean(volatility=GARCH(), distribution=Normal(seed=seed))
+    return model.simulate([0.05, 0.1, 0.85], nobs)["data"]
+
+
 def test_li_mak(simulated_data):
-    # --- default call ---
-    zm = ZeroMean(simulated_data, volatility=GARCH())
-    res = zm.fit(disp=DISPLAY)
+    res = ZeroMean(simulated_data, volatility=GARCH()).fit(disp=DISPLAY)
     wald = res.li_mak_test()
-
     nobs = simulated_data.shape[0]
-    default_lags = int(np.ceil(12.0 * np.power(nobs / 100.0, 1 / 4.0)))
-    # df = lags - fitdf where fitdf = GARCH(1,1).num_params - 1 = 2
-    assert wald.df == default_lags - 2
+    assert wald.df == int(np.ceil(12.0 * np.power(nobs / 100.0, 1 / 4.0)))
     assert "uncorrelated" in wald.null
-    assert "Li-Mak" in wald.__repr__()
-    assert wald.stat >= 0.0
-    assert 0.0 <= wald.pval <= 1.0
-    assert_almost_equal(wald.pval, 1 - stats.chi2(wald.df).cdf(wald.stat))
-
-    # --- explicit lags ---
-    wald5 = res.li_mak_test(lags=5)
-    assert wald5.df == 5 - 2  # fitdf=2 for GARCH(1,1)
-    assert wald5.stat >= 0.0
-
-    # --- fitdf=0 gives uncorrected Ljung-Box on squared standardized residuals ---
-    wald_lb = res.li_mak_test(lags=5, fitdf=0)
-    assert wald_lb.df == 5
-
-    # manually compute Ljung-Box on squared standardized residuals
-    e = res.resid / res.conditional_volatility
-    a = e**2
-    a = a[~np.isnan(a)]
-    n = a.shape[0]
-    a_dm = a - a.mean()
-    a_var = (a_dm**2).sum()
-    stat_manual = 0.0
-    for k in range(1, 6):
-        rk = (a_dm[k:] * a_dm[:-k]).sum() / a_var
-        stat_manual += rk**2 / (n - k)
-    stat_manual *= n * (n + 2)
-    assert_almost_equal(wald_lb.stat, stat_manual, decimal=8)
-
-    # --- li_mak != arch_lm on standardized residuals (different formula + df) ---
-    wald_archlm = res.arch_lm_test(lags=5, standardized=True)
-    # ARCH-LM uses nobs*R^2 (OLS); Li-Mak uses Ljung-Box — different statistics
-    assert wald_archlm.stat != pytest.approx(wald5.stat)
-
-    # --- fitdf parameter override ---
-    wald_custom = res.li_mak_test(lags=10, fitdf=5)
-    assert wald_custom.df == 5
-
-
-def test_li_mak_constant_variance(simulated_data):
-    """With constant variance, fitdf defaults to 0 (no df correction needed)."""
-    from arch.univariate.volatility import ConstantVariance
-
-    zm = ZeroMean(simulated_data, volatility=ConstantVariance())
-    res = zm.fit(disp=DISPLAY)
-    wald = res.li_mak_test(lags=5)
-    assert wald.df == 5  # fitdf = ConstantVariance.num_params - 1 = 0
-
-
-def test_li_mak_pval_structure(simulated_data):
-    """p-value, critical values and repr are consistent."""
-    zm = ZeroMean(simulated_data, volatility=GARCH())
-    res = zm.fit(disp=DISPLAY)
-    wald = res.li_mak_test(lags=10)
-    assert len(wald.critical_values) == 3
-    assert "10%" in wald.critical_values
     assert "Li-Mak" in repr(wald)
-    assert_almost_equal(wald.pval, 1 - stats.chi2(wald.df).cdf(wald.stat))
+    assert res.li_mak_test(lags=5).df == 5
+    for lags in (0, nobs):
+        with pytest.raises(ValueError, match="lags"):
+            res.li_mak_test(lags=lags)
+
+
+def test_li_mak_covariance():
+    """With normal errors, the covariance is that of Li and Mak, I - X G^-1 X' / 2."""
+    y = np.asarray(simulate_garch(0, 20000))
+    res = ZeroMean(y, volatility=GARCH()).fit(disp=DISPLAY)
+    omega, alpha, beta = res.params
+    sigma2 = np.asarray(res.conditional_volatility) ** 2
+    nobs, lags = y.shape[0], 5
+    deriv = np.zeros((nobs, 3))
+    for t in range(1, nobs):
+        deriv[t] = [1, y[t - 1] ** 2, sigma2[t - 1]] + beta * deriv[t - 1]
+    dlog = deriv / sigma2[:, None]
+    a = y**2 / sigma2 - 1
+    x = np.array([(dlog[k:] * a[:-k, None]).sum(0) / nobs for k in range(1, lags + 1)])
+    cov = np.eye(lags) - x @ np.linalg.solve(dlog.T @ dlog / nobs, x.T) / 2
+    a = a - a.mean()
+    r = np.array([a[k:] @ a[:-k] for k in range(1, lags + 1)]) / (a @ a)
+    expected = nobs * r @ np.linalg.solve(cov, r)
+    assert_allclose(res.li_mak_test(lags=lags).stat, expected, rtol=0.1)
+
+
+def test_li_mak_size():
+    """The test must reject a correct model in about 5% of the cases."""
+    rejections = 0
+    for seed in range(100):
+        y = simulate_garch(seed)
+        res = ConstantMean(y, volatility=GARCH()).fit(disp=DISPLAY)
+        rejections += res.li_mak_test(lags=3).pval < 0.05
+    # P(X > 12) = 0.15% for X ~ Binomial(100, 0.05)
+    assert rejections <= 12
+
+
+@pytest.mark.parametrize("dist", [Normal, StudentsT])
+@pytest.mark.parametrize("vol", [EGARCH, FIGARCH, RiskMetrics2006])
+def test_li_mak_models(simulated_data, vol, dist):
+    model = ZeroMean(simulated_data, volatility=vol(), distribution=dist())
+    wald = model.fit(disp=DISPLAY).li_mak_test(lags=5)
+    assert wald.stat >= 0
+    assert 0 <= wald.pval <= 1
+
+
+def test_li_mak_power():
+    """ARCH effects that the model leaves out must be found."""
+    y = simulate_garch(0, 3000)
+    res = ConstantMean(y, volatility=ConstantVariance()).fit(disp=DISPLAY)
+    assert res.li_mak_test(lags=5).pval < 0.001
 
 
 def test_autoscale():
