@@ -126,9 +126,6 @@ Bug fixes
 
 Performance
 ~~~~~~~~~~~
-- :class:`~arch.bootstrap.MCS` with ``method="r"`` standardizes the bootstrap loss
-  differences in place and excludes each eliminated model from subsequent maxima
-  without copying the remaining pairs at every step.
 - Estimating the volatility models is faster. SLSQP is given the exact gradients of the
   linear constraints on the parameters instead of approximating them by finite
   differences in every iteration (:issue:`1030`), and the starting values of
@@ -138,6 +135,10 @@ Performance
   model, a GJR-GARCH(1,1,1) model with Student's t errors and a GJR-GARCH(0,1,1) model
   of 2,000 daily S&P 500 returns, with standard errors, took 30% to 45% less time than
   in 9.0, and the estimates were identical. Contributed by Eoin-Houstoun.
+- :class:`~arch.bootstrap.MCS` with ``method="r"`` standardizes the bootstrap loss
+  differences in place and excludes each eliminated model from subsequent maxima
+  without copying the remaining pairs at every step.
+  Contributed by Chorispora (:issue:`1070`).
 
 Release 9.0 (November 11, 2026)
 ===============================
