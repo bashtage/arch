@@ -939,6 +939,28 @@ def test_riskmetrics(setup, initial_value):
     assert_equal(rm06.name, "RiskMetrics2006")
 
 
+@pytest.mark.parametrize("nobs", [2, 5, 12, 13, 50])
+def test_riskmetrics_backcast_short_sample(nobs):
+    rng = np.random.default_rng(nobs)
+    resids = rng.standard_normal(nobs)
+    rm06 = RiskMetrics2006()
+    backcast = rm06.backcast(resids)
+    assert backcast.shape[0] == rm06.kmax
+    assert np.all(np.isfinite(backcast))
+
+    taus = rm06.tau1 * rm06.rho ** np.arange(rm06.kmax)
+    expected = np.empty(rm06.kmax)
+    for k, mu in enumerate(np.exp(-1.0 / taus)):
+        end = min(max(int(np.floor(np.log(0.01) / np.log(mu))), k), nobs)
+        w = mu ** np.arange(end)
+        expected[k] = w @ resids[:end] ** 2 / w.sum()
+    assert_allclose(backcast, expected)
+
+    mod = ConstantMean(resids, volatility=rm06)
+    res = mod.fit(disp=False)
+    assert np.all(np.isfinite(res.conditional_volatility))
+
+
 @pytest.mark.parametrize("initial_value", [None, 2.0])
 def test_egarch(setup, initial_value):
     egarch = EGARCH(p=1, o=1, q=1)
