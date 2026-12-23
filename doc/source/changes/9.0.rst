@@ -64,6 +64,13 @@ Changes that alter results
   the interval widens as its size increases. The acceleration is at most 1/6 in absolute
   value, and with 1000 replications the bias correction is at most 3.1, so intervals
   with a size of 0.99 or less are not affected (:issue:`1048`).
+- Fixed ``forecast`` of :class:`~arch.univariate.base.ARCHModelResult` and the
+  ``forecast`` method of mean models, which ignored a ``backcast`` passed to ``fit`` and
+  used a default backcast. This affects users who pass ``backcast`` to ``fit`` and
+  forecast from early in-sample origins, for example with ``start=0``. These forecasts
+  now continue the fitted variance process. The effect fades as the origin moves away
+  from the start of the sample, and forecasts do not change when ``fit`` is called
+  without ``backcast``. Contributed by bycorekci (:issue:`1042`, :issue:`1053`).
 
 Bug fixes
 ~~~~~~~~~
@@ -115,11 +122,6 @@ Bug fixes
   whose ``func`` raised an exception during the bootstrap. The replications of the
   previous function were reused for the function that raised, without a warning. A new
   bootstrap is now used (:issue:`1048`).
-- Fixed ``forecast`` of :class:`~arch.univariate.base.ARCHModelResult` and the
-  ``forecast`` method of mean models, which ignored the ``backcast`` passed to ``fit``
-  and used a default backcast. Forecasts made at the first observations of the sample
-  now continue the fitted variance process. Forecasts do not change when ``fit`` is
-  called without ``backcast`` (:issue:`1042`).
 
 Performance
 ~~~~~~~~~~~

@@ -1592,3 +1592,27 @@ def test_forecast_continues_fit_backcast(mean, vol, backcast):
     # The first forecast is the next value of the fitted variance process
     fcast = res.forecast(start=0, horizon=1, reindex=False).variance.to_numpy()
     assert_allclose(fcast[:-1, 0], variance[1:], rtol=1e-6)
+
+
+@pytest.mark.parametrize("mean", [ConstantMean, MAMean])
+@pytest.mark.parametrize("clear", ["fix", "fit", "append"])
+def test_forecast_clears_fit_backcast(mean, clear):
+    # The backcast passed to fit must not be used after the model has changed
+    nobs = SP500.shape[0] - 100 if clear == "append" else SP500.shape[0]
+    model = mean(SP500.iloc[:nobs], volatility=GARCH())
+    params = model.fit(disp="off", backcast=4.0).params
+    # Never given a backcast
+    expected_model = mean(SP500, volatility=GARCH())
+    if clear == "fix":
+        model.fix(params)
+        expected_model.fix(params)
+    elif clear == "fit":
+        params = model.fit(disp="off").params
+        expected_model.fit(disp="off")
+    else:
+        model.append(SP500.iloc[nobs:])
+
+    kwargs = {"start": 0, "horizon": 1, "reindex": False}
+    variance = model.forecast(params, **kwargs).variance
+    expected = expected_model.forecast(params, **kwargs).variance
+    assert_allclose(variance, expected)
