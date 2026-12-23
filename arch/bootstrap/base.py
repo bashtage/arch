@@ -913,7 +913,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             not the same across multiple runs, func changes across calls, or
             method is "studentized".  Otherwise the previous results are
             reused even if extra_kwargs or sampling have changed, so use a new
-            call without reuse (or ``reset``) after changing them.
+            call with ``reuse=False`` after changing them. Previous results
+            remain available for reuse after ``reset``.
         sampling : {"nonparametric", "semi-parametric", "parametric"}, optional
             Type of sampling to use.  Not case sensitive.  "semi" and
             "semiparametric" are identical to "semi-parametric".  See
