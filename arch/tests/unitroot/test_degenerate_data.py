@@ -424,13 +424,31 @@ def test_unit_root_singular_regression(test, y):
 
 
 def test_numerically_collinear_regression_does_not_warn():
-    # statsmodels finds that y lagged and t**2 are rank-deficient when the
-    # variation of y is 1e-13 of its level. It warned with SingularMatrixWarning
-    # and the statistic was -0.07 for white noise. It raises without the warning,
-    # which pytest turns into an error
-    y = 5.3 + 1e-12 * np.random.default_rng(6).standard_normal(NOBS)
-    with pytest.raises(InfeasibleTestException, match="numerically collinear"):
-        _ = ADF(y, trend="ctt", lags=2).stat
+    # The lagged y and the trend differ by noise that is less than 1e-13 of their
+    # size. That is more than the rounding error of y, but statsmodels finds that they
+    # are rank-deficient, with or without scaling the columns. The test raises without
+    # the SingularMatrixWarning of statsmodels
+    t = np.arange(2500.0)
+    y = t + 1e-10 * np.random.default_rng(6).standard_normal(t.shape[0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(InfeasibleTestException, match="numerically collinear"):
+            _ = ADF(y, trend="ctt", lags=2).stat
+
+
+def test_tiny_variation_with_quadratic_trend():
+    # The variation of y is tiny compared with t**2. statsmodels 0.15 finds that the
+    # regressors are rank-deficient, and the statistic was -0.07 for white noise.
+    # Later versions scale the columns first and find full rank. The test either
+    # raises or gives the statistic of the noise, which does not depend on the level
+    noise = np.random.default_rng(6).standard_normal(NOBS)
+    try:
+        stat = ADF(5.3 + 1e-12 * noise, trend="ctt", lags=2).stat
+    except InfeasibleTestException as exc:
+        if "numerically collinear" not in str(exc):
+            raise
+    else:
+        assert_allclose(stat, ADF(noise, trend="ctt", lags=2).stat, rtol=1e-3)
 
 
 COINTEGRATION_FUNCS = {
