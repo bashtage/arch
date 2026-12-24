@@ -123,6 +123,12 @@ Bug fixes
   whose ``func`` raised an exception during the bootstrap. The replications of the
   previous function were reused for the function that raised, without a warning. A new
   bootstrap is now used (:issue:`1048`).
+- :class:`~arch.univariate.RiskMetrics2006` no longer raises a ``ValueError`` in
+  ``backcast`` and ``fit`` when the sample has fewer observations than the backcast
+  window of a component, which with the default ``kmax=14`` is any series of 12 or
+  fewer observations. The window is now capped at the number of observations, and
+  backcasts of longer series do not change. Contributed by saanvimundra
+  (:issue:`1074`).
 
 Performance
 ~~~~~~~~~~~
