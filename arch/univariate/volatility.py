@@ -2813,7 +2813,7 @@ class EWMAVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         data = np.zeros(nobs + burn)
 
         sigma2[0] = initial_value
-        data[0] = np.sqrt(sigma2[0])
+        data[0] = np.sqrt(sigma2[0]) * errors[0]
         if self._estimate_lam:
             lam = parameters[0]
         else:
@@ -3114,8 +3114,8 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         sigma2s[0, :] = initial_value
         sigma2 = np.zeros(nobs + burn)
         data = np.zeros(nobs + burn)
-        data[0] = np.sqrt(initial_value)
         sigma2[0] = w.dot(sigma2s[0])
+        data[0] = np.sqrt(sigma2[0]) * errors[0]
         for t in range(1, nobs + burn):
             sigma2s[t] = mus * sigma2s[t - 1] + (1 - mus) * data[t - 1] ** 2.0
             sigma2[t] = w.dot(sigma2s[t])

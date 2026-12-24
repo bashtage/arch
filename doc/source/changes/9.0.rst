@@ -72,6 +72,15 @@ Changes that alter results
   the interval widens as its size increases. The acceleration is at most 1/6 in absolute
   value, and with 1000 replications the bias correction is at most 3.1, so intervals
   with a size of 0.99 or less are not affected (:issue:`1048`).
+- Fixed the ``simulate`` method of :class:`~arch.univariate.EWMAVariance` and
+  :class:`~arch.univariate.RiskMetrics2006`, which did not multiply the first value by
+  the first shock, so every path started with a return of one standard deviation. Since
+  neither model has a constant, this first value sets the scale of the whole path, and
+  results change even with the default ``burn=500``. With ``EWMAVariance`` every
+  simulated variance after the first is now ``lam + (1 - lam) * e[0] ** 2`` times its
+  previous value, where ``e[0]`` is the first shock, and a simulation matches one from
+  :class:`~arch.univariate.GARCH` with parameters ``[0, 1 - lam, lam]`` and the same
+  shocks. Contributed by imeerkhurram (:issue:`1065`, :issue:`1066`).
 
 Bug fixes
 ~~~~~~~~~
