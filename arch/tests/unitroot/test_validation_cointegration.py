@@ -406,6 +406,29 @@ DOLS_ROWS = [
 # Too many lags and leads for the sample: the message names all four arguments
 TOO_LARGE = r"^lags, leads, max_lag and max_lead are too large for the amount of data"
 DOLS_SIZE_ROWS = [
+    # Ignore unused default maxima. Two fixed zeros leave 11 rows.
+    # A fixed zero and a search up to two leave 7 rows for 5 parameters.
+    Row(
+        "dols",
+        _dols,
+        {"y": Y[:12], "x": X[:12], "lags": 0, "leads": 0},
+        None,
+        id="dols-fixed-orders-ignore-default-maxima",
+    ),
+    Row(
+        "dols",
+        _dols,
+        {"y": Y[:10], "x": X[:10], "lags": 0, "max_lead": 2},
+        None,
+        id="dols-fixed-lag-search-leads",
+    ),
+    Row(
+        "dols",
+        _dols,
+        {"y": Y[:10], "x": X[:10], "leads": 0, "max_lag": 2},
+        None,
+        id="dols-fixed-lead-search-lags",
+    ),
     Row(
         "dols",
         _dols,

@@ -211,6 +211,71 @@ def test_error(trivariate_data):
         DynamicOLS(y, x, max_lag=10, max_lead=10)
 
 
+def test_fixed_orders_use_available_rows():
+    """With both orders fixed at zero, only differencing costs a row."""
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=12).cumsum()
+    y = x + rng.normal(size=12)
+    res = DynamicOLS(y, x, lags=0, leads=0).fit(bandwidth=0)
+    design = np.column_stack([x[1:], np.ones(11), np.diff(x)])
+    expected = np.linalg.lstsq(design, y[1:], rcond=None)[0]
+    assert (res.lags, res.leads) == (0, 0)
+    assert_allclose(res.full_params, expected)
+    assert_allclose(res.resid, y[1:] - design @ expected)
+
+
+@pytest.mark.parametrize(("nobs", "seed", "cap"), [(36, 1, 8), (40, 7, 10)])
+def test_common_order_selection(nobs, seed, cap):
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=nobs).cumsum()
+    y = x + rng.normal(size=nobs)
+
+    def design(t, order):
+        diffs = [x[t + i] - x[t + i - 1] for i in range(-order, order + 1)]
+        return np.column_stack([x[t], np.ones(t.size), *diffs])
+
+    # The common sample has 19 rows. Order 8 has 19 parameters and
+    # interpolates the data, so its residuals cannot estimate the variance.
+    t = np.arange(cap + 1, nobs - cap)
+    scores = []
+    for order in range(8):
+        z = design(t, order)
+        q, _ = np.linalg.qr(z)
+        resid = y[t] - q @ (q.T @ y[t])
+        scores.append(
+            np.log(resid @ resid / t.size) + z.shape[1] * np.log(t.size) / t.size
+        )
+    order = int(np.argmin(scores))
+    options = {"max_lag": cap, "max_lead": cap} if nobs == 36 else {}
+    res = DynamicOLS(y, x, common=True, **options).fit(bandwidth=0)
+    assert (res.lags, res.leads) == (order, order)
+    # The final fit uses the selected order on all available rows.
+    t = np.arange(order + 1, nobs - order)
+    z = design(t, order)
+    expected = np.linalg.lstsq(z, y[t], rcond=None)[0]
+    assert_allclose(res.full_params, expected)
+    assert_allclose(res.resid, y[t] - z @ expected)
+
+
+def test_fixed_lag_search_leads():
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=(24, 2)).cumsum(axis=0)
+    y = x.sum(axis=1) + rng.normal(size=24)
+    # With two lags and up to six leads the comparison uses rows 3:18.
+    # The constant, levels and differences give 9 + 2 * leads parameters.
+    t = np.arange(3, 18)
+    scores = []
+    for leads in range(3):
+        diffs = [x[t + i] - x[t + i - 1] for i in range(-2, leads + 1)]
+        z = np.column_stack([x[t], np.ones(t.size), *diffs])
+        q, _ = np.linalg.qr(z)
+        resid = y[t] - q @ (q.T @ y[t])
+        scores.append(np.log(resid @ resid / t.size) + 2 * z.shape[1] / t.size)
+    res = DynamicOLS(y, x, lags=2, max_lead=6, method="aic").fit(bandwidth=0)
+    assert (res.lags, res.leads) == (2, np.argmin(scores))
+    assert res.resid.index.equals(pd.RangeIndex(3, 24 - res.leads))
+
+
 @pytest.mark.parametrize("kernel", ALL_KERNELS)
 def test_all_kernels(data, kernel):
     y, x = data
