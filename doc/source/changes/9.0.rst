@@ -79,7 +79,7 @@ Changes that alter results
   ``fix`` with the same parameters. A ``start`` more than one observation before the
   first observation that is not held back now raises a ``ValueError`` in a new model
   too. Estimates, forecasts from results and models with ``hold_back`` of None or 0 do
-  not change. Contributed by israelcervantes31416.
+  not change. Contributed by israelcervantes31416 (:issue:`1077`).
 
 Bug fixes
 ~~~~~~~~~
