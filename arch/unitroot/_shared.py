@@ -151,9 +151,11 @@ def _fit_ols(
     then estimated by centered_ols, which centers the regressors that are not
     constant if rhs has a constant, and reports the results for rhs. statsmodels
     finds the rank from the singular values of the centered regressors, which are
-    rank-deficient when a column is tiny compared with another one, for example a
-    variation of 1e-13 of the level of y and t**2. The estimates are then not unique,
-    and the test raises instead of warning.
+    rank-deficient when they are collinear to within about the rounding error. Before
+    0.16 it does not scale the columns first, and they are also rank-deficient when a
+    column is tiny compared with another one, for example a variation of 1e-13 of the
+    level of y and t**2. The estimates are then not unique, and the test raises
+    instead of warning.
     """
     _check_regression(
         lhs,
