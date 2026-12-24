@@ -152,10 +152,18 @@ on a model fit result.
   position, with negative values counting from the end of the input data.
   For an increasing, unique ``DatetimeIndex`` or ``PeriodIndex``, a date within
   the range of the index selects the first observation at or after that date.
-  A model can require a later starting position because of lags or limited
-  data for initializing the variance.
   By default, forecasting starts at the last observation used in estimation
-  and continues through the end of the input data.
+  and continues through the end of the input data. The ``forecast`` method of
+  a model can have a different default, see :ref:`forecasting-append`.
+
+  The origin can be at most one observation before the first one used in
+  estimation, which is at position ``first_obs + hold_back``. The earliest
+  origin is therefore ``max(0, first_obs + hold_back - 1)``, and an earlier
+  ``start`` raises a ``ValueError``. By default, ``first_obs`` is 0 and
+  ``hold_back`` is the largest lag of the dependent variable in the mean, or 0
+  if there are none. A larger ``hold_back`` can be set when creating the model.
+  The volatility process does not affect this limit, but bootstrap forecasts
+  can require a later origin.
 * ``align`` - With ``'origin'`` (the default), row :math:`t` contains forecasts
   made using data through observation :math:`t`. With ``'target'``, a forecast
   is placed in the row of the observation it predicts, if that row is in the
@@ -259,6 +267,13 @@ from the latest observation using parameters estimated previously.
    am.append(returns[split_date + dt.timedelta(1):])
    # Forecast using the model parameters and the extended sample
    forecasts = am.forecast(res.params, horizon=5, reindex=False)
+
+Immediately after ``fit``, ``am.forecast`` and ``res.forecast`` have the same
+default origin, the last observation used in estimation, even if ``last_obs``
+excluded later observations. ``append`` resets the sample of the model to all of
+the data, so ``am.forecast`` then starts at the last observation added. ``res``
+keeps the sample of its fit, and the default origin of ``res.forecast`` does not
+change.
 
 The type of the new data must be the same as the type used to construct the
 model. If the model was constructed using a pandas ``Series``, the index of

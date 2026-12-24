@@ -1530,13 +1530,23 @@ class ARCHModel(metaclass=ABCMeta):
         horizon : int, optional
             Number of steps to forecast. Must be positive.
         start : int, str, date, datetime, datetime64, Timestamp or Period, optional
-            First forecast origin. The default is the last observation used
-            in estimation. An integer must be in [-nobs, nobs], where a
+            First forecast origin. An integer must be in [-nobs, nobs], where a
             negative integer counts from the end of the input data. With an
             increasing, unique DatetimeIndex or PeriodIndex, a date within its
-            range selects the first observation at or after that date. Lags
-            and the data available to initialize the variance can impose a
-            later minimum origin.
+            range selects the first observation at or after that date.
+
+            The default is the last observation of the data, including any added
+            by ``append``. After a call to ``fit`` or ``fix`` that uses
+            ``last_obs``, it is the last observation of that sample, until
+            ``append`` resets the sample to all of the data or the model is fit
+            again.
+
+            The origin can be at most one observation before the first one in
+            the estimation sample, so the earliest position is
+            ``max(0, first_obs + hold_back - 1)``. By default, ``hold_back`` is
+            the largest lag of ``y`` in the mean, or 0 if there are none. An
+            earlier origin raises a ValueError. The volatility process does not
+            affect this limit. Bootstrap forecasts can require a later origin.
         align : {"origin", "target", "horizon"}, optional
             With 'origin', row t contains forecasts made using data through t
             for t+1, t+2, ..., t+h. With 'target', row t contains the one-step
@@ -2074,13 +2084,20 @@ class ARCHModelFixedResult(_SummaryRepr):
         horizon : int, optional
             Number of steps to forecast. Must be positive.
         start : int, str, date, datetime, datetime64, Timestamp or Period, optional
-            First forecast origin. The default is the last observation used
-            in estimation. An integer must be in [-nobs, nobs], where a
+            First forecast origin. An integer must be in [-nobs, nobs], where a
             negative integer counts from the end of the input data. With an
             increasing, unique DatetimeIndex or PeriodIndex, a date within its
-            range selects the first observation at or after that date. Lags
-            and the data available to initialize the variance can impose a
-            later minimum origin.
+            range selects the first observation at or after that date.
+
+            The default is the last observation used in estimation. Appending
+            observations to the original model does not change it.
+
+            The origin can be at most one observation before the first one used
+            in estimation, so the earliest position is
+            ``max(0, first_obs + hold_back - 1)``. By default, ``hold_back`` is
+            the largest lag of ``y`` in the mean, or 0 if there are none. An
+            earlier origin raises a ValueError. The volatility process does not
+            affect this limit. Bootstrap forecasts can require a later origin.
         align : {"origin", "target", "horizon"}, optional
             With 'origin', row t contains forecasts made using data through t
             for t+1, t+2, ..., t+h. With 'target', row t contains the one-step

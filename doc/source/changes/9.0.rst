@@ -134,6 +134,13 @@ Performance
   of 2,000 daily S&P 500 returns, with standard errors, took 30% to 45% less time than
   in 9.0, and the estimates were identical. Contributed by Eoin-Houstoun.
 
+Documentation and maintenance
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Corrected the forecasting guide and examples, including forecast origins,
+  output alignment and reindexing, and the use of exogenous regressors.
+  Clarified the default origin after appending data and the earliest
+  permitted origin. Contributed by israelcervantes31416 (:issue:`1056`)
+
 Release 9.0 (November 11, 2026)
 ===============================
 
