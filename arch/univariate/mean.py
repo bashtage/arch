@@ -2426,6 +2426,48 @@ class ARCHInMean(ARX):
     def starting_values(self) -> Float64Array1D:
         return np.r_[super().starting_values(), 0.0]
 
+    def _descale_mean_parameters(
+        self, parameters: Float64Array1D, scale: float
+    ) -> tuple[Float64Array1D, Float64Array]:
+        # kappa multiplies a function of the conditional variance, so it
+        # rescales with the variance, not with the mean. The mean term is
+        # kappa * sigma2**(form_power / 2) for the vol/var/numeric forms and
+        # kappa * log(sigma2) for the log form, with sigma2_tilde =
+        # scale**2 * sigma2 on rescaled data.
+        params = np.array(parameters, dtype=float)
+        jac = np.eye(params.shape[0])
+        names = self.parameter_names()
+        kappa_idx = params.shape[0] - 1
+        log_scale = np.log(scale)
+        if self._form_id == 0:
+            # kappa * log(sigma2): kappa = kappa_tilde / scale, and the
+            # constant absorbs the shift 2 * kappa_tilde * log(scale).
+            if "Const" not in names:
+                raise NotImplementedError(
+                    "Cannot descale log-form ARCH-in-mean without a "
+                    "constant: the shift 2*kappa*log(scale) has nowhere "
+                    "to be absorbed."
+                )
+            const_idx = names.index("Const")
+            params[const_idx] = (
+                params[const_idx] / scale + 2.0 * params[kappa_idx] * log_scale / scale
+            )
+            jac[const_idx, const_idx] = 1.0 / scale
+            jac[const_idx, kappa_idx] = 2.0 * log_scale / scale
+            params[kappa_idx] /= scale
+            jac[kappa_idx, kappa_idx] = 1.0 / scale
+        else:
+            # kappa * sigma2**(form_power / 2):
+            # kappa = kappa_tilde * scale**(form_power - 1)
+            factor = scale ** (self._form_power - 1.0)
+            params[kappa_idx] *= factor
+            jac[kappa_idx, kappa_idx] = factor
+            if "Const" in names:
+                const_idx = names.index("Const")
+                params[const_idx] /= scale
+                jac[const_idx, const_idx] = 1.0 / scale
+        return params, jac
+
     @overload
     def _loglikelihood(
         self,
