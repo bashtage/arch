@@ -7,6 +7,8 @@ methods with the same inputs.
 
 from abc import ABCMeta, abstractmethod
 from collections.abc import Callable, Sequence
+import math
+from sys import float_info
 from typing import Any, cast
 
 import numpy as np
@@ -29,7 +31,16 @@ from numpy import (
 )
 from numpy.random import Generator, RandomState, default_rng
 from scipy import stats
-from scipy.special import comb, gamma, gammainc, gammaincc, gammaln
+from scipy.special import (
+    betainc,
+    betaln,
+    comb,
+    gamma,
+    gammainc,
+    gammaincc,
+    gammaln,
+    hyp2f1,
+)
 
 from arch._typing import ArrayLike, ArrayLike1D, Float64Array, Float64Array1D
 from arch.utility._validation import (
@@ -962,11 +973,62 @@ class StudentsT(Distribution, metaclass=AbstractDocStringInheritor):
         n = check_int("n", n)
         z = check_float("z", z, allow_inf=True)
         parameters = self._check_constraints(parameters)
-        nu = parameters[0]
-        var = nu / (nu - 2)
-        scale = 1.0 / sqrt(var)
-        moment = (scale**n) * self._ord_t_partial_moment(n, z / scale, nu)
-        return moment
+        nu = float(parameters[0])
+        return self._scaled_t_partial_moment(n, z, nu, nu - 2)
+
+    @staticmethod
+    def _scaled_t_partial_moment(n: int, z: float, nu: float, radius2: float) -> float:
+        # radius2 is nu - 2 for variance one, or nu for the ordinary t.
+        if n < 0 or n >= nu:
+            return nan
+
+        a = (nu - n) / 2
+        b = (n + 1) / 2
+        radius = math.sqrt(radius2)
+        norm = math.hypot(radius, z)
+        u = (radius / norm) ** 2
+        v = (z / norm) ** 2 if math.isfinite(z) else 1.0
+        # Near zero, u can round to one and lose the central mass.
+        if v < min(0.5, b / (a + b)):
+            tail = 1 - float(betainc(b, a, v))
+        elif u >= float_info.min:
+            tail = float(betainc(a, b, u))
+        else:
+            tail = 0.0
+
+        log_two = math.log(2.0)
+        if n == 0:
+            log_half = -log_two
+        elif n == 2:
+            log_half = math.log(radius2 / (nu - 2) / 2)
+        else:
+            log_half = (
+                n / 2 * math.log(radius2)
+                + float(betaln(a, b) - betaln(nu / 2, 0.5))
+                - log_two
+            )
+        if tail >= float_info.min:
+            log_tail = math.log(tail)
+        else:
+            # B_u(a, b) = u**a * (1-u)**b * 2F1(a+b, 1; a+1; u) / a.
+            # Take the logarithm before either u or the beta factor can underflow.
+            log_u = 2 * (math.log(radius) - math.log(norm))
+            series = hyp2f1(a + b, 1, a + 1, u)
+            log_tail = (
+                a * log_u
+                + b * math.log1p(-u)
+                + math.log(series)
+                - math.log(a)
+                - float(betaln(a, b))
+            )
+
+        log_moment = log_half + (
+            math.log1p(-math.expm1(log_tail)) if z > 0 and n % 2 == 0 else log_tail
+        )
+        moment = (
+            math.exp(log_moment) if log_moment <= math.log(float_info.max) else math.inf
+        )
+        return -moment if n % 2 else moment
 
     @staticmethod
     def _ord_t_partial_moment(n: int, z: float, nu: float) -> float:
