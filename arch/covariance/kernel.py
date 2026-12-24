@@ -1207,7 +1207,13 @@ class QuadraticSpectral(CovarianceEstimator, metaclass=AbstractDocStringInherito
         if bw > 0:
             x = np.arange(1, nobs) / bw
             z = 6 * np.pi * x / 5
-            w[1:] = 3 / z**2 * (np.sin(z) / z - np.cos(z))
+            # Near zero, sin(z) / z and cos(z) cancel. The first omitted
+            # Taylor term, z**8 / 1330560, is below 3e-17 for z < 0.05.
+            cut = np.searchsorted(z, 0.05)
+            z2 = z[:cut] ** 2
+            w[1 : cut + 1] = 1 - z2 * (1 / 10 - z2 * (1 / 280 - z2 / 15120))
+            z = z[cut:]
+            w[cut + 1 :] = 3 / z**2 * (np.sin(z) / z - np.cos(z))
         return w
 
 
