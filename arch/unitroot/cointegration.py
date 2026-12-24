@@ -556,8 +556,14 @@ class DynamicOLS:
     vector containing the deterministic terms, if any. All specifications
     include the contemporaneous difference :math:`\Delta X_{t}`.
 
-    When lag lengths are not provided, the optimal lag length is chosen to
-    minimize an Information Criterion of the form
+    When lags or leads are not provided, the model minimizes an information
+    criterion over the orders being selected. A fixed order takes precedence
+    over its corresponding maximum. All candidates use the sample left by
+    the largest lag and lead under consideration. Only models with more
+    observations than parameters enter the comparison. The selected model
+    is then fitted on all observations available for its orders.
+
+    The information criterion has the form
 
     .. math::
 
@@ -611,7 +617,6 @@ class DynamicOLS:
 
     def _check_inputs(self) -> None:
         """Validate the inputs"""
-        max_lag, max_lead = self._max_lag, self._max_lead
         if self._common and self._leads != self._lags:
             raise ValueError(
                 "common is specified but leads and lags have different values"
@@ -620,13 +625,9 @@ class DynamicOLS:
             raise ValueError(
                 "common is specified but max_lead and max_lag have different values"
             )
-        max_ll = self._max_lead_lag()
-
-        nobs = self._y.shape[0]
-        obs_remaining = nobs - 1
-        obs_remaining -= max_ll if max_lag is None else max_lag
-        obs_remaining -= max_ll if max_lead is None else max_lead
-        if obs_remaining <= 0:
+        max_lag, max_lead = self._order_limits()
+        rows = self._y.shape[0] - 1 - max_lag - max_lead
+        if rows <= 0 and self._lags is None and self._leads is None:
             raise ValueError(
                 "max_lag and max_lead are too large for the amount of "
                 "data. The largest model specification in the search "
@@ -634,12 +635,6 @@ class DynamicOLS:
             )
         # The regressions use the sample of the largest model. The smallest model
         # that is estimated must have fewer parameters than the sample has rows.
-        most_lags, most_leads = self._lags, self._leads
-        if most_lags is None:
-            most_lags = max_ll if max_lag is None else max_lag
-        if most_leads is None:
-            most_leads = max_ll if max_lead is None else max_lead
-        rows = nobs - 1 - most_lags - most_leads
         fewest = (self._lags or 0) + (self._leads or 0)
         num_x = self._x.shape[1]
         # x, the trend, and the difference of x with its lags and leads
@@ -698,26 +693,20 @@ class DynamicOLS:
             penalty = float(np.log(nobs))
         return np.log(sigma2) + nparam * penalty / nobs
 
-    def _max_lead_lag(self) -> int:
+    def _order_limits(self) -> tuple[int, int]:
+        """Return the largest lag and lead used to form the estimation sample."""
         nobs = self._y.shape[0]
-        return int(np.ceil(12.0 * (nobs / 100) ** (1 / 4)))
+        default = int(np.ceil(12.0 * (nobs / 100) ** (1 / 4)))
+        lag = self._lags if self._lags is not None else self._max_lag
+        lead = self._leads if self._leads is not None else self._max_lead
+        return (default if lag is None else lag, default if lead is None else lead)
 
     def _leads_and_lags(self) -> tuple[int, int]:
         """Select the optimal number of leads and lags"""
         if self._lags is not None and self._leads is not None:
             return self._leads, self._lags
-        nobs = self._y.shape[0]
-        max_lead_lag = int(np.ceil(12.0 * (nobs / 100) ** (1 / 4)))
-        if self._lags is None:
-            max_lag = max_lead_lag if self._max_lag is None else self._max_lag
-            min_lag = 0
-        else:
-            min_lag = max_lag = self._lags
-        if self._leads is None:
-            max_lead = max_lead_lag if self._max_lead is None else self._max_lead
-            min_lead = 0
-        else:
-            min_lead = max_lead = self._leads
+        max_lag, max_lead = self._order_limits()
+        min_lag, min_lead = self._lags or 0, self._leads or 0
         variables = self._format_variables(max_lead, max_lag)
         lhs = np.asarray(variables[0])
         rhs = np.asarray(variables[1])
@@ -737,6 +726,9 @@ class DynamicOLS:
                 lead_lag_locs = np.arange(lag_start * nx, lead_end * nx)
                 lead_lag_locs += lead_lag_offset
                 locs = np.r_[always_loc, lead_lag_locs]
+                # A saturated regression has no residual degrees of freedom.
+                if locs.size >= lhs.shape[0]:
+                    continue
                 _rhs = rhs[:, locs]
                 params = np.linalg.lstsq(_rhs, lhs, rcond=None)[0]
                 resid = np.squeeze(lhs - _rhs @ params)
