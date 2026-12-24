@@ -72,6 +72,16 @@ Changes that alter results
   the interval widens as its size increases. The acceleration is at most 1/6 in absolute
   value, and with 1000 replications the bias correction is at most 3.1, so intervals
   with a size of 0.99 or less are not affected (:issue:`1048`).
+- :class:`~arch.unitroot.cointegration.CanonicalCointegratingReg` with ``trend="ct"`` or
+  ``trend="ctt"`` uses the deterministic terms of the full sample, without the first
+  observation, in its transformed regression, as
+  :class:`~arch.unitroot.cointegration.FullyModifiedOLS` does. The trend restarted at 1
+  in this regression, while the residuals were computed with the trend of the full
+  sample, so the estimates and the residuals did not match. The constant and its
+  standard error change, and so do the residuals and the statistics computed from them,
+  such as R-squared and the residual variance. With ``trend="ctt"``, the coefficient of
+  the linear trend and its standard error also change. The coefficients of ``x`` and
+  their standard errors do not change. Contributed by QuantIntellect (:issue:`1052`).
 
 Bug fixes
 ~~~~~~~~~
