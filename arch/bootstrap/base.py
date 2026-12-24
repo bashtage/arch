@@ -301,6 +301,8 @@ def _get_acceleration(jk_params: Float64Array) -> Float64Array2D:
             "The jackknife estimates are not finite, so the acceleration used by "
             "BCa cannot be computed."
         )
+    _, exponents = np.frexp(np.max(np.abs(jk_params), axis=0))
+    jk_params = np.ldexp(jk_params, -exponents)
     u = jk_params.mean(0) - jk_params
     numer = np.sum(u**3, 0)
     denom = 6 * (np.sum(u**2, 0) ** (3.0 / 2.0))

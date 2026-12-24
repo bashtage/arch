@@ -31,6 +31,14 @@ def test_bca_all_jackknife_estimates_equal(shift):
         bs.conf_int(func, 200, method="bca")
 
 
+@pytest.mark.parametrize("scale", [2.0**-400, 2.0**400])
+def test_bca_interval_scales_with_mean(scale):
+    x = np.array([0.0, 1.0, 2.0, 7.0, 14.0, 21.0])
+    expected = IIDBootstrap(x, seed=0).conf_int(np.mean, 1000, method="bca")
+    actual = IIDBootstrap(scale * x, seed=0).conf_int(np.mean, 1000, method="bca")
+    assert_allclose(actual / scale, expected)
+
+
 def test_bca_acceleration_unchanged():
     # Acceleration of the mean from the definition
     x = np.random.default_rng(1).standard_exponential(40)
