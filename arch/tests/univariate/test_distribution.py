@@ -188,6 +188,19 @@ class TestDistributions:
 
 
 @pytest.mark.parametrize("rng", [default_rng, RandomState])
+def test_ged_simulation_ordinary_shape(rng):
+    nu = 1.5
+    dist = GeneralizedError(seed=rng(233))
+    sample = dist.simulate(nu)(100_000)
+    cutoffs = np.array([-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0])
+    expected = GeneralizedError().cdf(cutoffs, [nu])
+    empirical = (sample[:, None] <= cutoffs).mean(axis=0)
+    # The DKW bound at 0.01 is below 5e-9. A scale of sqrt(3), the limit for
+    # large shapes, changes the CDF by 0.085 at -1 and 1.
+    assert_allclose(empirical, expected, rtol=0, atol=0.01)
+
+
+@pytest.mark.parametrize("rng", [default_rng, RandomState])
 def test_ged_simulation_large_shape(rng):
     dist = GeneralizedError(seed=rng(233))
     sample = dist.simulate(500.0)((300, 100))
