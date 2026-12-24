@@ -72,6 +72,14 @@ Changes that alter results
   the interval widens as its size increases. The acceleration is at most 1/6 in absolute
   value, and with 1000 replications the bias correction is at most 3.1, so intervals
   with a size of 0.99 or less are not affected (:issue:`1048`).
+- Fixed :class:`~arch.univariate.MAMean` with a positive ``hold_back``, which used the
+  held back observations in ``forecast(params)`` and ``resids(params)`` until the model
+  was used with ``fit``, ``fix`` or ``append``. The sample is now set when the model is
+  created, as in the other mean models, so that forecasts are the same before and after
+  ``fix`` with the same parameters. A ``start`` more than one observation before the
+  first observation that is not held back now raises a ``ValueError`` in a new model
+  too. Estimates, forecasts from results and models with ``hold_back`` of None or 0 do
+  not change. Contributed by israelcervantes31416 (:issue:`1077`).
 
 Bug fixes
 ~~~~~~~~~
