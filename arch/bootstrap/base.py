@@ -984,7 +984,9 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         data are not passed to ``std_err_func``, which only receives the
         data and ``extra_kwargs``.  The studentized bootstrap with a nested
         bootstrap simulates the data in the nested bootstrap in the same way
-        as in the outer bootstrap.
+        as in the outer bootstrap.  When ``sampling`` is ``"parametric"``,
+        ``params`` in the nested bootstrap is the estimate of the outer
+        replication.
 
         The bootstraps are:
 
@@ -1672,9 +1674,18 @@ class IIDBootstrap(metaclass=DocStringInheritor):
                 seed = _get_random_integers(self._generator, 2**31 - 1, size=1)
                 # Need new bootstrap of same type
                 nested_bs = self.clone(*pos_data, **kw_data, seed=seed[0])
+                # func simulates the parametric draws and does not use pos_data, and so
+                # the nested draws are simulated using the estimate of the outer draw
+                nested_base = None
+                if parametric:
+                    nested_base = np.array(results[count]).reshape(base.shape)
                 # The nested draws are simulated like the outer draws
                 cov = nested_bs._bootstrap_cov(
-                    func, studentize_reps, extra_kwargs=extra_kwargs, sampling=sampling
+                    func,
+                    studentize_reps,
+                    extra_kwargs=extra_kwargs,
+                    sampling=sampling,
+                    base=nested_base,
                 )
                 std_err = np.sqrt(np.diag(cov))
                 err = results[count] - base
@@ -1785,8 +1796,11 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         sampling: Literal[
             "nonparametric", "semi-parametric", "semi", "parametric", "semiparametric"
         ] = "nonparametric",
+        base: np.ndarray | None = None,
     ) -> Float64Array:
-        self._construct_bootstrap_estimates(func, reps, extra_kwargs, sampling=sampling)
+        self._construct_bootstrap_estimates(
+            func, reps, extra_kwargs, sampling=sampling, base=base
+        )
         base, results = self._base, self._results
         assert results is not None
         assert base is not None
