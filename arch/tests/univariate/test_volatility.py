@@ -15,7 +15,8 @@ import pandas as pd
 import pytest
 from scipy.special import binom, gamma, gammaln
 
-from arch.univariate import ConstantMean, ZeroMean
+from arch.data import sp500
+from arch.univariate import ConstantMean, ZeroMean, arch_model
 from arch.univariate.distribution import Normal, SkewStudent, StudentsT
 import arch.univariate.recursions_python as recpy
 from arch.univariate.volatility import (
@@ -937,6 +938,51 @@ def test_riskmetrics(setup, initial_value):
 
     assert_equal(rm06.num_params, 0)
     assert_equal(rm06.name, "RiskMetrics2006")
+
+
+@pytest.mark.parametrize("scale", [1e-4, 1e-2, 1.0, 1e2, 1e4])
+@pytest.mark.parametrize("q", [0, 1, 2])
+def test_egarch_omega_bounds(setup, scale, q):
+    resids = scale * setup.resids / np.sqrt(np.mean(setup.resids**2))
+    egarch = EGARCH(p=1, o=1, q=q)
+    lower, upper = egarch.bounds(resids)[0]
+    const = np.log(10000.0)
+    lnv = 2 * np.log(scale)
+    if q == 0:
+        # omega is the mean of the log variance
+        assert_allclose((lower, upper), (lnv - const, lnv + const), atol=1e-10)
+        return
+    expected = min(lnv - const, 0.0), max(lnv + const, 0.0)
+    assert_allclose((lower, upper), expected, atol=1e-10)
+    for persistence in (0.0, 0.5, 0.9, 0.99, 1.0):
+        assert lower <= (1 - persistence) * lnv <= upper
+    assert lower <= egarch.starting_values(resids)[0] <= upper
+
+
+@pytest.mark.parametrize(
+    ("scale", "distribution"),
+    [(0.01, "normal"), (300, "normal"), (300, "t")],
+    ids=["decimal", "large", "large-t"],
+)
+def test_egarch_fit_scale(scale, distribution):
+    # Rescaling the data only changes mu and omega
+    returns = 100 * sp500.load()["Adj Close"].pct_change().dropna()
+    returns = returns["2012":"2017"]
+
+    def fit(y):
+        mod = arch_model(
+            y, vol="EGARCH", p=1, o=1, q=1, dist=distribution, rescale=False
+        )
+        return mod.fit(disp="off")
+
+    base = fit(returns)
+    res = fit(scale * returns)
+    expected = base.params.copy()
+    expected["mu"] *= scale
+    expected["omega"] += (1 - expected["beta[1]"]) * 2 * np.log(scale)
+    assert_allclose(res.params, expected, rtol=1e-2)
+    llf = res.loglikelihood + returns.shape[0] * np.log(scale)
+    assert_allclose(llf, base.loglikelihood, atol=1e-2)
 
 
 @pytest.mark.parametrize("initial_value", [None, 2.0])
