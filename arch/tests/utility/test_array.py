@@ -298,6 +298,24 @@ def test_parse_dataframe():
     assert out[1].shape == (0,)
 
 
+@pytest.mark.parametrize(
+    ("x", "expected_index"),
+    [
+        (np.array([5.0]), np.array([0])),
+        (np.array([[5.0]]), np.array([0])),
+        (np.array(5.0), np.array([0])),
+        (np.array([]), np.array([], dtype=int)),
+        (np.empty((0, 2)), np.array([], dtype=int)),
+    ],
+    ids=["1d-single", "2d-single", "0d-scalar", "1d-empty", "2d-empty"],
+)
+def test_parse_dataframe_single_and_empty_arrays(x, expected_index):
+    names, index = parse_dataframe(x, "x")
+    assert names == ["x"]
+    assert isinstance(index, np.ndarray)
+    assert_equal(index, expected_index)
+
+
 def test_implicit_constant(rng):
     x = rng.standard_normal((1000, 2))
     assert not implicit_constant(x)
