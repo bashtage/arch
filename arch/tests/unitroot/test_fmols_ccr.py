@@ -463,3 +463,36 @@ def test_bandwidth_method_spellings(trivariate_data, estimator, spelling, canoni
     expected = mod.fit(bandwidth_method=canonical)
     assert_allclose(res.bandwidth, expected.bandwidth, rtol=1e-13)
     assert_allclose(res.params, expected.params, rtol=1e-14)
+
+
+@pytest.mark.parametrize("trend", ["n", "c", "ct", "ctt"])
+@pytest.mark.parametrize("as_frame", [False, True])
+def test_ccr_initially_constant_regressor(trend, as_frame):
+    rs = np.random.RandomState(0)
+    nobs = 100
+    x = np.cumsum(rs.standard_normal((nobs, 2)), axis=0)
+    x[:10, 0] = 5.0
+    y = 2.0 + 1.5 * x[:, 0] - 0.5 * x[:, 1] + rs.standard_normal(nobs)
+    if as_frame:
+        y = pd.Series(y, name="y")
+        x = pd.DataFrame(x, columns=["a", "b"])
+        x_cols = ["a", "b"]
+    else:
+        x_cols = ["x1", "x2"]
+    trend_cols = {
+        "n": [],
+        "c": ["const"],
+        "ct": ["const", "trend"],
+        "ctt": ["const", "trend", "quadratic_trend"],
+    }[trend]
+    expected_cols = x_cols + trend_cols
+
+    fmols = FullyModifiedOLS(y, x, trend=trend).fit(bandwidth=4)
+    ccr = CanonicalCointegratingReg(y, x, trend=trend).fit(bandwidth=4)
+    assert list(ccr.params.index) == expected_cols
+    assert list(ccr.params.index) == list(fmols.params.index)
+    assert list(ccr.cov.index) == expected_cols
+    assert list(ccr.cov.columns) == expected_cols
+    assert np.all(np.isfinite(ccr.params))
+    assert np.all(np.isfinite(ccr.cov))
+    assert isinstance(ccr.summary(), Summary)
