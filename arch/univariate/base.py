@@ -236,9 +236,11 @@ def implicit_constant(x: Float64Array) -> bool:
         If ``x`` is not 2-d or contains NaN or inf.
     """
     x = check_array("x", x, ndim=2)
-    nobs = x.shape[0]
+    nobs, nvars = x.shape
+    if nobs == 0 or nvars == 0:
+        return False
     rank = np.linalg.matrix_rank(np.hstack((np.ones((nobs, 1)), x)))
-    return rank == x.shape[1]
+    return bool(rank == np.linalg.matrix_rank(x))
 
 
 def _plot_index(index: pd.Index) -> pd.Index:
