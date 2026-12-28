@@ -15,8 +15,14 @@ import pandas as pd
 import pytest
 from scipy.special import binom, gamma, gammaln
 
-from arch.univariate import ConstantMean, ZeroMean
-from arch.univariate.distribution import Normal, SkewStudent, StudentsT
+from arch.univariate import ARX, ConstantMean, MAMean, ZeroMean
+from arch.univariate.distribution import (
+    Distribution,
+    GeneralizedError,
+    Normal,
+    SkewStudent,
+    StudentsT,
+)
 import arch.univariate.recursions_python as recpy
 from arch.univariate.volatility import (
     APARCH,
@@ -32,7 +38,11 @@ from arch.univariate.volatility import (
     MIDASHyperbolic,
     RiskMetrics2006,
 )
-from arch.utility.exceptions import InitialValueWarning, ValueWarning
+from arch.utility.exceptions import (
+    InitialValueWarning,
+    StartingValueWarning,
+    ValueWarning,
+)
 
 rec: types.ModuleType
 try:
@@ -2581,3 +2591,318 @@ def test_garch_starting_values_score_distinct_candidates(setup, p, o, q, expecte
     num_scored, num_distinct = len(scored), len(set(scored))
     assert num_scored == expected
     assert num_distinct == expected
+
+
+def test_garch_constraints_asym_weight():
+    dp = [7.6, -0.5]
+    k = SkewStudent().partial_moment(2, 0.0, dp)
+    assert k > 0.6
+
+    vol = GARCH(p=1, o=1, q=1)
+    a_default, b_default = vol.constraints()
+    a_half, b_half = vol.constraints(asym_weight=0.5)
+    assert_array_equal(a_default, a_half)
+    assert_array_equal(b_default, b_half)
+
+    a_k, b_k = vol.constraints(asym_weight=k)
+    assert_allclose(a_k[-1], [0.0, -1.0, -k, -1.0])
+    assert_allclose(b_k[-1], -1.0)
+
+    # alpha + 0.5 * gamma + beta = 0.98 < 1, but alpha + k * gamma + beta > 1
+    vp = np.array([0.05, 0.05, 0.30, 0.78])
+    assert (a_default.dot(vp) - b_default >= 0).all()
+    assert not (a_k.dot(vp) - b_k >= 0).all()
+
+    vol2 = GARCH(p=1, o=2, q=1)
+    a2, _ = vol2.constraints(asym_weight=k)
+    assert_allclose(a2[-1], [0.0, -1.0, -k, -k, -1.0])
+
+    with pytest.raises(TypeError, match="asym_weight"):
+        vol.constraints(asym_weight="0.5")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="asym_weight"):
+        vol.constraints(asym_weight=-0.1)
+    with pytest.raises(ValueError, match="asym_weight"):
+        vol.constraints(asym_weight=1.1)
+
+
+def test_midas_constraints_asym_weight():
+    dp = [7.6, -0.5]
+    k = SkewStudent().partial_moment(2, 0.0, dp)
+    assert k > 0.6
+
+    midas = MIDASHyperbolic(m=12, asym=True)
+    a_default, b_default = midas.constraints()
+    a_k, b_k = midas.constraints(asym_weight=k)
+    assert_allclose(a_k[2], [0.0, -1.0, -k, 0.0])
+    assert_allclose(b_k[2], -1.0)
+
+    # alpha + 0.5 * gamma = 0.95 < 1, but alpha + k * gamma > 1
+    vp = np.array([0.05, 0.65, 0.60, 0.6])
+    assert (a_default.dot(vp) - b_default >= 0).all()
+    assert not (a_k.dot(vp) - b_k >= 0).all()
+
+    # Symmetric MIDAS is unaffected by asym_weight
+    sym_midas = MIDASHyperbolic(m=12, asym=False)
+    a_s0, b_s0 = sym_midas.constraints()
+    a_sk, b_sk = sym_midas.constraints(asym_weight=k)
+    assert_array_equal(a_s0, a_sk)
+    assert_array_equal(b_s0, b_sk)
+
+    with pytest.raises(TypeError, match="asym_weight"):
+        midas.constraints(asym_weight="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="asym_weight"):
+        midas.constraints(asym_weight=1.5)
+
+
+def test_garch_simulate_asym_weight():
+    dp = [7.6, -0.5]
+    k = SkewStudent().partial_moment(2, 0.0, dp)
+    vol = GARCH(p=1, o=1, q=1)
+    rng = SkewStudent(seed=10).simulate(dp)
+
+    # Stationary under k: initial_value equals omega / (1 - alpha - k * gamma - beta)
+    vp = np.array([0.05, 0.05, 0.20, 0.80])
+    _, sigma2 = vol.simulate(vp, 10, rng, burn=0, asym_weight=k)
+    expected_init = vp[0] / (1.0 - (vp[1] + k * vp[2] + vp[3]))
+    assert_allclose(sigma2[0], expected_init)
+
+    # Non-stationary under k (even though alpha + 0.5 * gamma + beta < 1)
+    vp_ns = np.array([0.05, 0.05, 0.30, 0.78])
+    with pytest.warns(InitialValueWarning):
+        _, sigma2_ns = vol.simulate(vp_ns, 10, rng, burn=0, asym_weight=k)
+    assert_allclose(sigma2_ns[0], vp_ns[0])
+
+    with pytest.raises(ValueError, match="asym_weight"):
+        vol.simulate(vp, 10, rng, burn=0, asym_weight=-0.2)
+
+
+def test_midas_simulate_asym_weight():
+    dp = [7.6, -0.5]
+    k = SkewStudent().partial_moment(2, 0.0, dp)
+    vol = MIDASHyperbolic(m=12, asym=True)
+    rng = SkewStudent(seed=10).simulate(dp)
+
+    # Stationary under k: both initial_value and init_coef use asym_weight, so the
+    # first simulated variance equals the unconditional variance fixed point
+    vp = np.array([0.05, 0.40, 0.40, 0.6])
+    _, sigma2 = vol.simulate(vp, 10, rng, burn=0, asym_weight=k)
+    expected_init = vp[0] / (1.0 - vp[1] - k * vp[2])
+    assert_allclose(sigma2[0], expected_init)
+
+    # Explicit initial_value still uses asym_weight in init_coef for pre-sample lags
+    v0 = 0.5
+    _, sigma2_v0 = vol.simulate(vp, 10, rng, burn=0, initial_value=v0, asym_weight=k)
+    assert_allclose(sigma2_v0[0], vp[0] + (vp[1] + k * vp[2]) * v0)
+
+    # Non-stationary under k (even though alpha + 0.5 * gamma < 1)
+    vp_ns = np.array([0.05, 0.65, 0.60, 0.6])
+    with pytest.warns(InitialValueWarning):
+        vol.simulate(vp_ns, 10, rng, burn=0, asym_weight=k)
+
+    with pytest.raises(ValueError, match="asym_weight"):
+        vol.simulate(vp, 10, rng, burn=0, asym_weight=2.0)
+
+
+@pytest.mark.parametrize("kind", ["constant", "zero", "arx", "ma"])
+def test_mean_model_simulate_uses_skew_asym_weight_garch(kind):
+    dp = [7.6, -0.5]
+    k = SkewStudent().partial_moment(2, 0.0, dp)
+    vol = GARCH(p=1, o=1, q=1)
+    dist = SkewStudent(seed=7)
+    vp = [0.05, 0.05, 0.20, 0.80]
+    if kind == "constant":
+        model = ConstantMean(None, volatility=vol, distribution=dist)
+        mp = [0.1]
+    elif kind == "zero":
+        model = ZeroMean(None, volatility=vol, distribution=dist)
+        mp = []
+    elif kind == "arx":
+        model = ARX(None, lags=1, volatility=vol, distribution=dist)
+        mp = [0.1, 0.2]
+    else:
+        model = MAMean(None, lags=1, volatility=vol, distribution=dist)
+        mp = [0.1, 0.2]
+
+    sim = model.simulate([*mp, *vp, *dp], nobs=10, burn=0)
+    expected_init = vp[0] / (1.0 - (vp[1] + k * vp[2] + vp[3]))
+    assert_allclose(sim["volatility"].iloc[0] ** 2, expected_init)
+
+    # Non-stationary under k warns
+    vp_ns = [0.05, 0.05, 0.30, 0.78]
+    with pytest.warns(InitialValueWarning):
+        sim_ns = model.simulate([*mp, *vp_ns, *dp], nobs=10, burn=0)
+    assert_allclose(sim_ns["volatility"].iloc[0] ** 2, vp_ns[0])
+
+
+def test_mean_model_simulate_uses_skew_asym_weight_midas():
+    dp = [7.6, -0.5]
+    k = SkewStudent().partial_moment(2, 0.0, dp)
+    vol = MIDASHyperbolic(m=12, asym=True)
+    model = ConstantMean(None, volatility=vol, distribution=SkewStudent(seed=7))
+    vp = [0.05, 0.40, 0.40, 0.6]
+    sim = model.simulate([0.1, *vp, *dp], nobs=10, burn=0)
+    expected_init = vp[0] / (1.0 - vp[1] - k * vp[2])
+    assert_allclose(sim["volatility"].iloc[0] ** 2, expected_init)
+
+    vp_ns = [0.05, 0.65, 0.60, 0.6]
+    with pytest.warns(InitialValueWarning):
+        model.simulate([0.1, *vp_ns, *dp], nobs=10, burn=0)
+
+
+def test_mean_model_simulate_power1_and_symmetric_dists():
+    # For power == 1.0, E[|z| 1(z < 0)] / E[|z|] == 0.5 for any zero-mean distribution
+    dp = [7.6, -0.5]
+    vol_tarch = GARCH(p=1, o=1, q=1, power=1.0)
+    model_tarch = ConstantMean(
+        None, volatility=vol_tarch, distribution=SkewStudent(seed=7)
+    )
+    vp = [0.05, 0.05, 0.20, 0.80]
+    sim = model_tarch.simulate([0.0, *vp, *dp], nobs=10, burn=0)
+    expected_fsigma = vp[0] / (1.0 - (vp[1] + 0.5 * vp[2] + vp[3]))
+    assert_allclose(sim["volatility"].iloc[0], expected_fsigma)
+
+    # Symmetric distributions outside optimization bounds still simulate with 0.5
+    vol_gjr = GARCH(p=1, o=1, q=1)
+    model_t = ConstantMean(None, volatility=vol_gjr, distribution=StudentsT(seed=7))
+    sim_t = model_t.simulate([0.0, *vp, 2.01], nobs=10, burn=0)
+    expected_half = vp[0] / (1.0 - (vp[1] + 0.5 * vp[2] + vp[3]))
+    assert_allclose(sim_t["volatility"].iloc[0] ** 2, expected_half)
+
+    model_ged = ConstantMean(
+        None, volatility=vol_gjr, distribution=GeneralizedError(seed=7)
+    )
+    sim_ged = model_ged.simulate([0.0, *vp, 1.005], nobs=10, burn=0)
+    assert_allclose(sim_ged["volatility"].iloc[0] ** 2, expected_half)
+
+
+def test_fit_gjr_skewstudent_enforces_covariance_stationarity():
+    sim_mod = ConstantMean(
+        None, volatility=GARCH(p=1, o=1, q=1), distribution=SkewStudent(seed=123)
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", InitialValueWarning)
+        sim = sim_mod.simulate(
+            [0.0, 0.02, 0.02, 0.35, 0.78, 5.0, -0.5], nobs=1500, burn=200
+        )
+    y = sim["data"].to_numpy()
+    mod = ConstantMean(y, volatility=GARCH(p=1, o=1, q=1), distribution=SkewStudent())
+    res = mod.fit(disp="off")
+
+    alpha = float(res.params["alpha[1]"])
+    gamma = float(res.params["gamma[1]"])
+    beta = float(res.params["beta[1]"])
+    dp_hat = res.params[["eta", "lambda"]].to_numpy()
+    k_hat = mod.distribution.partial_moment(2, 0.0, dp_hat)
+    assert k_hat > 0.55
+    assert alpha + k_hat * gamma + beta <= 1.0 + 1e-6
+
+    # Starting values violating alpha + k * gamma + beta <= 1 (while < 1 under 0.5)
+    # must trigger StartingValueWarning
+    with pytest.warns(StartingValueWarning):
+        mod.fit(
+            disp="off",
+            starting_values=[0.0, 0.02, 0.05, 0.30, 0.78, 7.6, -0.5],
+            options={"maxiter": 5},
+            show_warning=False,
+        )
+
+    # Starting values with positive skew (k < 0.5) that are stationary under k
+    # (even though alpha + 0.5 * gamma + beta > 1) must be accepted
+    k_pos = SkewStudent().partial_moment(2, 0.0, [5.0, 0.6])
+    assert 0.05 + 0.5 * 0.40 + 0.78 > 1.0
+    assert 0.05 + k_pos * 0.40 + 0.78 < 1.0
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", StartingValueWarning)
+        mod.fit(
+            disp="off",
+            starting_values=[0.0, 0.02, 0.05, 0.40, 0.78, 5.0, 0.6],
+            options={"maxiter": 5},
+            show_warning=False,
+        )
+    assert not any(issubclass(w.category, StartingValueWarning) for w in caught)
+
+
+def test_fit_midas_skewstudent_enforces_covariance_stationarity():
+    sim_mod = ConstantMean(
+        None,
+        volatility=MIDASHyperbolic(m=8, asym=True),
+        distribution=SkewStudent(seed=123),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", InitialValueWarning)
+        sim = sim_mod.simulate([0.0, 0.05, 0.65, 0.60, 0.6, 5.0, -0.5], nobs=500)
+    y = sim["data"].to_numpy()
+    mod = ConstantMean(
+        y,
+        volatility=MIDASHyperbolic(m=8, asym=True),
+        distribution=SkewStudent(),
+        rescale=False,
+    )
+    res = mod.fit(disp="off")
+    alpha = float(res.params["alpha"])
+    gamma = float(res.params["gamma"])
+    dp_hat = res.params[["eta", "lambda"]].to_numpy()
+    k_hat = mod.distribution.partial_moment(2, 0.0, dp_hat)
+    assert alpha + k_hat * gamma <= 1.0 + 1e-6
+
+
+def test_fit_parameterless_skewed_distribution_uses_partial_moment():
+    # Exercise the parameterless (num_params == 0) non-symmetric distribution path
+    fixed_dp = np.array([5.0, -0.5])
+
+    class FixedSkewStudent(Distribution):
+        def __init__(self, seed=None):
+            super().__init__(seed=seed)
+            self._inner = SkewStudent(seed=seed)
+            self.num_params = 0
+
+        def _simulator(self, size):
+            return self._inner.simulate(fixed_dp)(size)
+
+        def simulate(self, parameters):
+            return self._inner.simulate(fixed_dp)
+
+        def constraints(self):
+            return np.empty((0, 0)), np.empty(0)
+
+        def bounds(self, resids):
+            return []
+
+        def loglikelihood(self, parameters, resids, sigma2, individual=False):
+            return self._inner.loglikelihood(fixed_dp, resids, sigma2, individual)
+
+        def starting_values(self, std_resid):
+            return np.empty(0)
+
+        def parameter_names(self):
+            return []
+
+        def ppf(self, pits, parameters=None):
+            return self._inner.ppf(pits, fixed_dp)
+
+        def cdf(self, resids, parameters=None):
+            return self._inner.cdf(resids, fixed_dp)
+
+        def moment(self, n, parameters=None):
+            return self._inner.moment(n, fixed_dp)
+
+        def partial_moment(self, n, z=0.0, parameters=None):
+            return self._inner.partial_moment(n, z, fixed_dp)
+
+    k = SkewStudent().partial_moment(2, 0.0, fixed_dp)
+    sim_mod = ConstantMean(
+        None, volatility=GARCH(p=1, o=1, q=1), distribution=FixedSkewStudent(seed=123)
+    )
+    vp = [0.02, 0.02, 0.35, 0.78]
+    with pytest.warns(InitialValueWarning):
+        sim = sim_mod.simulate([0.0, *vp], nobs=600, burn=100)
+    mod = ConstantMean(
+        sim["data"].to_numpy(),
+        volatility=GARCH(p=1, o=1, q=1),
+        distribution=FixedSkewStudent(),
+    )
+    res = mod.fit(disp="off")
+    alpha = float(res.params["alpha[1]"])
+    gamma = float(res.params["gamma[1]"])
+    beta = float(res.params["beta[1]"])
+    assert alpha + k * gamma + beta <= 1.0 + 1e-6

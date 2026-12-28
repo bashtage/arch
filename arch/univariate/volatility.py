@@ -1602,13 +1602,49 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
         return bounds
 
-    def constraints(self) -> tuple[Float64Array, Float64Array]:
+    def constraints(
+        self, *, asym_weight: float = 0.5
+    ) -> tuple[Float64Array, Float64Array]:
+        """
+        Construct parameter constraints arrays for parameter estimation.
+
+        Parameters
+        ----------
+        asym_weight : float, optional
+            Expected value of z**2 when z < 0, E[z**2 1(z < 0)], for the
+            standardized distribution, which weights the asymmetric terms in the
+            covariance-stationarity constraint. The default, 0.5, is exact for
+            symmetric distributions. Must be in [0, 1].
+
+        Returns
+        -------
+        A : ndarray
+            Parameters loadings in constraint. Shape is number of constraints
+            by number of parameters.
+        b : ndarray
+            Constraint values, one for each constraint.
+
+        Raises
+        ------
+        TypeError
+            If ``asym_weight`` is not a real number.
+        ValueError
+            If ``asym_weight`` is not in [0, 1].
+
+        Notes
+        -----
+        Values returned are used in constructing linear inequality
+        constraints of the form A.dot(parameters) - b >= 0, imposing
+        positivity of the variance parameters and
+        ``sum(alpha) + asym_weight * sum(gamma) + sum(beta) <= 1``.
+        """
+        asym_weight = check_float("asym_weight", asym_weight, lower=0.0, upper=1.0)
         p, o, q = self.p, self.o, self.q
         k_arch = p + o + q
         # alpha[i] >0
         # alpha[i] + gamma[i] > 0 for i<=p, otherwise gamma[i]>0
         # beta[i] >0
-        # sum(alpha) + 0.5 sum(gamma) + sum(beta) < 1
+        # sum(alpha) + asym_weight * sum(gamma) + sum(beta) < 1
         a = np.zeros((k_arch + 2, k_arch + 1))
         for i in range(k_arch + 1):
             a[i, i] = 1.0
@@ -1617,7 +1653,7 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
                 a[i + p + 1, i + 1] = 1.0
 
         a[k_arch + 1, 1:] = -1.0
-        a[k_arch + 1, p + 1 : p + o + 1] = -0.5
+        a[k_arch + 1, p + 1 : p + o + 1] = -asym_weight
         b = np.zeros(k_arch + 2)
         b[k_arch + 1] = -1.0
         return a, b
@@ -1678,16 +1714,63 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         rng: RNGType,
         burn: int = 500,
         initial_value: float | Float64Array | None = None,
+        *,
+        asym_weight: float = 0.5,
     ) -> tuple[Float64Array, Float64Array]:
+        r"""
+        Simulate data from the model.
+
+        Parameters
+        ----------
+        parameters : array_like
+            Parameters required to simulate the volatility model.
+        nobs : int
+            Number of data points to simulate. Must be 1 or larger.
+        rng : callable
+            Callable function that takes a single integer input and returns
+            a vector of random numbers.
+        burn : int, optional
+            Number of additional observations to generate when initializing
+            the simulation. Must be 0 or larger.
+        initial_value : float or array_like, optional
+            Scalar or array of initial values to use when initializing the
+            simulation. The values must be finite and non-negative. An array has
+            one element or as many as the largest lag of the process.
+        asym_weight : float, optional
+            Expected value of z**2 when z < 0, E[z**2 1(z < 0)], for the
+            standardized distribution, which weights the asymmetric terms when
+            computing the default initial value from the unconditional variance.
+            The default, 0.5, is exact for symmetric distributions. Must be in
+            [0, 1].
+
+        Returns
+        -------
+        resids : ndarray
+            The simulated residuals.
+        variance : ndarray
+            The simulated variance.
+
+        Raises
+        ------
+        TypeError
+            If ``nobs`` or ``burn`` is not an integer, ``rng`` is not callable,
+            ``initial_value`` is not a number or an array of numbers, or
+            ``asym_weight`` is not a real number.
+        ValueError
+            If ``parameters`` has the wrong length, ``nobs`` is smaller than 1,
+            ``burn`` is negative, ``initial_value`` is NaN, inf, out of range
+            or has the wrong length, or ``asym_weight`` is not in [0, 1].
+        """
         p, o, q, power = self.p, self.o, self.q, self.power
         parameters, nobs, rng, burn, initial_value = self._check_simulate_arguments(
             parameters, nobs, rng, burn, initial_value, max(p, o, q)
         )
+        asym_weight = check_float("asym_weight", asym_weight, lower=0.0, upper=1.0)
         errors = rng(nobs + burn)
 
         if initial_value is None:
             scale = np.ones_like(parameters)
-            scale[p + 1 : p + o + 1] = 0.5
+            scale[p + 1 : p + o + 1] = asym_weight
 
             persistence = np.sum(parameters[1:] * scale[1:])
             if (1.0 - persistence) > 0:
@@ -2353,9 +2436,19 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
         return bounds
 
-    def constraints(self) -> tuple[Float64Array, Float64Array]:
+    def constraints(
+        self, *, asym_weight: float = 0.5
+    ) -> tuple[Float64Array, Float64Array]:
         """
         Construct parameter constraints arrays for parameter estimation.
+
+        Parameters
+        ----------
+        asym_weight : float, optional
+            Expected value of z**2 when z < 0, E[z**2 1(z < 0)], for the
+            standardized distribution, which weights the asymmetric term in the
+            covariance-stationarity constraint. The default, 0.5, is exact for
+            symmetric distributions. Must be in [0, 1].
 
         Returns
         -------
@@ -2365,6 +2458,13 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         b : ndarray
             Constraint values, one for each constraint.
 
+        Raises
+        ------
+        TypeError
+            If ``asym_weight`` is not a real number.
+        ValueError
+            If ``asym_weight`` is not in [0, 1].
+
         Notes
         -----
         Parameters are (omega, alpha, gamma, theta)
@@ -2373,10 +2473,11 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
         1. omega >0
         2. alpha>0 or alpha + gamma > 0
-        3. alpha<1 or alpha+0.5*gamma<1
+        3. alpha<1 or alpha+asym_weight*gamma<1
         4. theta > 0
         5. theta < 1
         """
+        asym_weight = check_float("asym_weight", asym_weight, lower=0.0, upper=1.0)
         symm = not self._asym
         k = 3 + self._asym
         a = np.zeros((5, k))
@@ -2384,13 +2485,13 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         # omega
         a[0, 0] = 1.0
         # alpha >0 or alpha+gamma>0
-        # alpha<1 or alpha+0.5*gamma<1
+        # alpha<1 or alpha+asym_weight*gamma<1
         if symm:
             a[1, 1] = 1.0
             a[2, 1] = -1.0
         else:
             a[1, 1:3] = 1.0
-            a[2, 1:3] = [-1, -0.5]
+            a[2, 1:3] = [-1.0, -asym_weight]
         b[2] = -1.0
         # theta
         a[3, k - 1] = 1.0
@@ -2428,10 +2529,57 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         rng: RNGType,
         burn: int = 500,
         initial_value: float | Float64Array | None = None,
+        *,
+        asym_weight: float = 0.5,
     ) -> tuple[Float64Array, Float64Array]:
+        r"""
+        Simulate data from the model.
+
+        Parameters
+        ----------
+        parameters : array_like
+            Parameters required to simulate the volatility model.
+        nobs : int
+            Number of data points to simulate. Must be 1 or larger.
+        rng : callable
+            Callable function that takes a single integer input and returns
+            a vector of random numbers.
+        burn : int, optional
+            Number of additional observations to generate when initializing
+            the simulation. Must be 0 or larger.
+        initial_value : float or array_like, optional
+            Scalar or array of initial values to use when initializing the
+            simulation. The values must be finite and non-negative. An array has
+            one element or ``m`` elements.
+        asym_weight : float, optional
+            Expected value of z**2 when z < 0, E[z**2 1(z < 0)], for the
+            standardized distribution, which weights the asymmetric term when
+            computing the default initial value and pre-sample terms. The
+            default, 0.5, is exact for symmetric distributions. Must be in
+            [0, 1].
+
+        Returns
+        -------
+        resids : ndarray
+            The simulated residuals.
+        variance : ndarray
+            The simulated variance.
+
+        Raises
+        ------
+        TypeError
+            If ``nobs`` or ``burn`` is not an integer, ``rng`` is not callable,
+            ``initial_value`` is not a number or an array of numbers, or
+            ``asym_weight`` is not a real number.
+        ValueError
+            If ``parameters`` has the wrong length, ``nobs`` is smaller than 1,
+            ``burn`` is negative, ``initial_value`` is NaN, inf, out of range
+            or has the wrong length, or ``asym_weight`` is not in [0, 1].
+        """
         _parameters, nobs, rng, burn, initial_value = self._check_simulate_arguments(
             parameters, nobs, rng, burn, initial_value, self.m
         )
+        asym_weight = check_float("asym_weight", asym_weight, lower=0.0, upper=1.0)
         if self._asym:
             omega, alpha, gamma = _parameters[:3]
         else:
@@ -2447,8 +2595,8 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         errors = rng(nobs + burn)
 
         if initial_value is None:
-            if (1.0 - alpha - 0.5 * gamma) > 0:
-                initial_value = _parameters[0] / (1.0 - alpha - 0.5 * gamma)
+            if (1.0 - alpha - asym_weight * gamma) > 0:
+                initial_value = _parameters[0] / (1.0 - alpha - asym_weight * gamma)
             else:
                 warn(initial_value_warning, InitialValueWarning, stacklevel=2)
                 initial_value = _parameters[0]
@@ -2462,7 +2610,7 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         data2 = np.empty(nobs + burn)
         data2[:m] = data[:m] ** 2.0
         # Coefficient on the first m values, which are initial values
-        init_coef = aw + 0.5 * gw
+        init_coef = aw + asym_weight * gw
         # The m terms that are added to omega are added one at a time, in order of
         # increasing lag, using a cumulative sum
         terms = np.empty(m + 1)

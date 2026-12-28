@@ -2933,7 +2933,11 @@ def _gjr_data(dist_name, nobs=400):
     dist, dp = DIST_CASES[dist_name]
     params = np.r_[0.05, GJR_PARAMS, dp]
     sim = ConstantMean(None, volatility=GARCH(p=1, o=1, q=1), distribution=dist(seed=1))
-    return sim.simulate(params, nobs, burn=100)["data"].to_numpy()
+    # Explicit initial variance avoids InitialValueWarning for skewed cases
+    # where alpha + k * gamma + beta >= 1 (e.g. skew-t-12--0.6)
+    return sim.simulate(params, nobs, burn=100, initial_value_vol=1.0)[
+        "data"
+    ].to_numpy()
 
 
 def _gjr_recursion(first, k, horizon):
