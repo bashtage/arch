@@ -1451,6 +1451,48 @@ def test_rsquared_adj_zero_mean():
     assert res.rsquared_adj == 0.0
 
 
+@pytest.mark.parametrize("vol_cls", [EWMAVariance, RiskMetrics2006])
+def test_rsquared_adj_zero_df_resid(vol_cls):
+    # nobs == num_params yields df_resid == 0 when vol and dist have 0 params
+    y = np.array([1.0, 2.0])
+    x = np.array([[1.0], [2.0]])
+    mod = LS(y, x=x, volatility=vol_cls(), distribution=Normal(), rescale=False)
+    res = mod.fit(disp=DISPLAY, backcast=1.0)
+    assert res.nobs == res.model.num_params
+    assert np.isnan(res.rsquared_adj)
+    summary = str(res.summary())
+    assert "Adj. R-squared:" in summary
+    assert "Df Residuals:" in summary
+
+
+@pytest.mark.parametrize("constant", [True, False])
+def test_rsquared_adj_zero_df_resid_single_obs_and_uncentered(constant):
+    if constant:
+        mod = ConstantMean(
+            np.array([1.5]),
+            volatility=EWMAVariance(),
+            distribution=Normal(),
+        )
+        res = mod.fit(disp=DISPLAY, backcast=1.0, cov_type="classic")
+    else:
+        y = np.array([1.0, 2.0])
+        x = np.array([[1.0, 0.0], [0.0, 2.0]])
+        mod = LS(
+            y,
+            x=x,
+            constant=False,
+            volatility=FixedVariance(np.ones(2), unit_scale=True),
+            distribution=Normal(),
+            rescale=False,
+        )
+        res = mod.fit(disp=DISPLAY, cov_type="classic")
+    assert res.nobs == res.model.num_params
+    assert np.isnan(res.rsquared_adj)
+    summary = str(res.summary())
+    assert "Adj. R-squared:" in summary
+    assert "nan" in summary.lower()
+
+
 def test_r2_centered():
     y = np.random.RandomState(20261109).standard_normal(50)
     assert ConstantMean(y)._r2_centered
