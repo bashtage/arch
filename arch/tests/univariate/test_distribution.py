@@ -328,6 +328,50 @@ def test_skew_student_cdf_near_boundary_roundtrip(skew):
     assert_allclose(actual, probabilities, atol=1e-10, rtol=0)
 
 
+@pytest.mark.parametrize("eta", [2.01, 400.0])
+@pytest.mark.parametrize("skew", [-1.0, -0.3, 0.0, 0.3, 1.0])
+def test_skew_student_simulate_full_eta_domain(eta, skew):
+    dist = SkewStudent(seed=default_rng(12345))
+    draws = dist.simulate([eta, skew])(10)
+    assert isinstance(draws, np.ndarray)
+    assert draws.shape == (10,)
+    assert draws.dtype == np.float64
+    assert np.all(np.isfinite(draws))
+
+    if skew == 0.0:
+        uniforms = default_rng(12345).random(size=10)
+        expected = stats.t(eta, scale=np.sqrt((eta - 2.0) / eta)).ppf(uniforms)
+        assert_allclose(draws, expected, rtol=1e-12)
+
+    with pytest.raises(
+        ValueError, match=r"parameters\[0\] \(eta\) must be a finite float in"
+    ):
+        dist.ppf(0.5, [eta, skew])
+
+
+@pytest.mark.parametrize("rng_cls", [default_rng, RandomState])
+@pytest.mark.parametrize(
+    ("eta", "skew"),
+    [(10.0, 0.0), (10.0, -1.0), (10.0, 1.0), (2.01, -0.5), (400.0, 0.5)],
+)
+def test_skew_student_simulate_zero_dim(rng_cls, eta, skew):
+    dist = SkewStudent(seed=rng_cls(12345))
+    draw = dist.simulate([eta, skew])(())
+    assert isinstance(draw, np.ndarray)
+    assert draw.shape == ()
+    assert draw.dtype == np.float64
+    assert np.isfinite(draw)
+
+    if 2.05 <= eta <= 300.0:
+        rng = rng_cls(12345)
+        u = (
+            rng.random(size=())
+            if rng_cls is default_rng
+            else rng.random_sample(size=())
+        )
+        assert_allclose(draw, dist.ppf(u, [eta, skew]), rtol=1e-12)
+
+
 def test_invalid_params():
     pits = np.arange(1, 100.0) / 100.0
     dist = Normal()
