@@ -90,6 +90,13 @@ Performance
   models when computing p-values and critical values. The maximum is taken over the
   active models in place, which halves the memory of ``compute`` and gives the same
   values.
+- Fixed ``forecast`` of :class:`~arch.univariate.base.ARCHModelResult` and the
+  ``forecast`` method of mean models, which ignored a ``backcast`` passed to ``fit`` and
+  used a default backcast. This affects users who pass ``backcast`` to ``fit`` and
+  forecast from early in-sample origins, for example with ``start=0``. These forecasts
+  now continue the fitted variance process. The effect fades as the origin moves away
+  from the start of the sample, and forecasts do not change when ``fit`` is called
+  without ``backcast``. Contributed by bycorekci (:issue:`1042`, :issue:`1053`).
 
 Bug fixes
 ~~~~~~~~~
