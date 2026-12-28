@@ -1036,9 +1036,12 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
 
         dist_params = np.empty(0) if dc == 0 else params[-dc:]
         vol_params = cast("Float64Array1D", params[mc : mc + vc])
-        simulator = self.distribution.simulate(cast("Float64Array1D", dist_params))
-        sim_data = self.volatility.simulate(
-            vol_params, nobs + burn, simulator, burn, initial_value_vol
+        sim_data = self._simulate_volatility(
+            vol_params,
+            cast("Float64Array1D", dist_params),
+            nobs + burn,
+            burn,
+            initial_value_vol,
         )
         errors = sim_data[0]
         vol = cast("Float64Array", np.sqrt(sim_data[1]))
@@ -1774,8 +1777,8 @@ class ConstantMean(HARX):
 
         mp, vp, dp = self._parse_parameters(_check_simulation_params(self, params))
 
-        sim_values = self.volatility.simulate(
-            vp, nobs + burn, self.distribution.simulate(dp), burn, initial_value_vol
+        sim_values = self._simulate_volatility(
+            vp, dp, nobs + burn, burn, initial_value_vol
         )
         errors = sim_values[0]
         y = errors + mp
@@ -1955,8 +1958,8 @@ class ZeroMean(HARX):
 
         _, vp, dp = self._parse_parameters(_params)
 
-        sim_values = self.volatility.simulate(
-            vp, nobs + burn, self.distribution.simulate(dp), burn, initial_value_vol
+        sim_values = self._simulate_volatility(
+            vp, dp, nobs + burn, burn, initial_value_vol
         )
         errors = sim_values[0]
         y = errors
@@ -3020,8 +3023,8 @@ class MAMean(ARCHModel, metaclass=AbstractDocStringInheritor):
         )
         mp, vp, dp = self._parse_parameters(_check_simulation_params(self, params))
 
-        sim_values = self.volatility.simulate(
-            vp, nobs + burn, self.distribution.simulate(dp), burn, initial_value_vol
+        sim_values = self._simulate_volatility(
+            vp, dp, nobs + burn, burn, initial_value_vol
         )
         errors = sim_values[0]
         vol = np.sqrt(sim_values[1])

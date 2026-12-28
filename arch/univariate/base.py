@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 import datetime as dt
 from functools import cached_property
+import inspect
 from typing import Any, cast, overload
 import warnings
 
@@ -39,8 +40,18 @@ from arch.univariate.diagnostics import (
     hill_estimator as _hill_estimator,
     var_ratio as _var_ratio,
 )
-from arch.univariate.distribution import Distribution, Normal
-from arch.univariate.volatility import ConstantVariance, VolatilityProcess
+from arch.univariate.distribution import (
+    Distribution,
+    GeneralizedError,
+    Normal,
+    StudentsT,
+)
+from arch.univariate.volatility import (
+    GARCH,
+    ConstantVariance,
+    MIDASHyperbolic,
+    VolatilityProcess,
+)
 from arch.utility._regression import centered_ols
 from arch.utility._validation import (
     check_array,
@@ -827,6 +838,28 @@ class ARCHModel(metaclass=ABCMeta):
             to_array_1d(_x[km + kv :]),
         )
 
+    def _has_asymmetric_variance(self) -> bool:
+        """Whether the volatility process has an asymmetric variance term."""
+        vol = self._volatility
+        if isinstance(vol, GARCH):
+            return vol.o > 0 and vol.power == 2.0
+        if isinstance(vol, MIDASHyperbolic):
+            return vol._asym
+        return bool(getattr(vol, "o", 0)) or bool(getattr(vol, "_asym", False))
+
+    def _asym_weight(self, distribution_params: ArrayLike1D | Sequence[float]) -> float:
+        """
+        Weight E[z^2 1(z<0)] on the variance in asymmetric variance terms.
+
+        Returns 0.5 for symmetric distributions or when the volatility process
+        does not use an asymmetric variance term.
+        """
+        if not self._has_asymmetric_variance():
+            return 0.5
+        if isinstance(self._distribution, (Normal, StudentsT, GeneralizedError)):
+            return 0.5
+        return float(self._distribution.partial_moment(2, 0.0, distribution_params))
+
     def _analytic_asym_weight(
         self, method: str, distribution_params: ArrayLike1D | Sequence[float]
     ) -> float:
@@ -836,16 +869,109 @@ class ARCHModel(metaclass=ABCMeta):
         Returns E[z^2 1(z<0)] of the distribution when the volatility process is
         asymmetric and the forecast is analytic, and 0.5 otherwise.
         """
-        vol = self._volatility
-        asymmetric = bool(getattr(vol, "o", 0)) or bool(getattr(vol, "_asym", False))
         # A method that is not a string is rejected by the volatility process
-        if (
-            not isinstance(method, str)
-            or method.lower() != "analytic"
-            or not asymmetric
-        ):
+        if not isinstance(method, str) or method.lower() != "analytic":
             return 0.5
-        return float(self._distribution.partial_moment(2, 0.0, distribution_params))
+        return self._asym_weight(distribution_params)
+
+    def _simulate_volatility(
+        self,
+        vol_params: Float64Array1D,
+        dist_params: Float64Array1D,
+        nobs: int,
+        burn: int,
+        initial_value_vol: float | Float64Array | None,
+    ) -> tuple[Float64Array, Float64Array]:
+        """Simulate errors and conditional variances from the volatility process."""
+        simulator = self.distribution.simulate(dist_params)
+        vol_sim = self.volatility.simulate
+        kwargs: dict[str, Any] = {}
+        if "asym_weight" in inspect.signature(vol_sim).parameters:
+            kwargs["asym_weight"] = self._asym_weight(dist_params)
+        return vol_sim(vol_params, nobs, simulator, burn, initial_value_vol, **kwargs)
+
+    def _skewed_persistence_constraint(
+        self,
+        offsets: np.ndarray,
+        dist_bounds: list[tuple[float, float]],
+    ) -> dict[str, object]:
+        """
+        Nonlinear covariance-stationarity constraint for asymmetric GARCH/MIDAS
+        models with parameterized skewed distributions.
+        """
+        km, kv, kd = (int(offsets[0]), int(offsets[1]), int(offsets[2]))
+        v, d = self.volatility, self.distribution
+        dist_lower = np.array([b[0] for b in dist_bounds], dtype=float)
+        dist_upper = np.array([b[1] for b in dist_bounds], dtype=float)
+
+        if isinstance(v, GARCH):
+            p, o = v.p, v.o
+            alpha_slice = slice(km + 1, km + 1 + p)
+            gamma_slice = slice(km + 1 + p, km + 1 + p + o)
+            beta_slice = slice(km + 1 + p + o, km + kv)
+        else:
+            assert isinstance(v, MIDASHyperbolic)
+            alpha_slice = slice(km + 1, km + 2)
+            gamma_slice = slice(km + 2, km + 3)
+            beta_slice = slice(km + 3, km + 3)
+
+        def fun(params: Float64Array, *args: Any) -> float:
+            dp = params[km + kv :]
+            if not np.all(np.isfinite(dp)):
+                return -1.0
+            dp_clipped = np.clip(dp, dist_lower, dist_upper)
+            k = float(d.partial_moment(2, 0.0, dp_clipped))
+            if not np.isfinite(k):
+                return -1.0
+            return float(
+                1.0
+                - np.sum(params[alpha_slice])
+                - k * np.sum(params[gamma_slice])
+                - np.sum(params[beta_slice])
+            )
+
+        def jac(params: Float64Array, *args: Any) -> Float64Array:
+            grad = np.zeros_like(params, dtype=float)
+            dp = params[km + kv :]
+            if not np.all(np.isfinite(dp)):
+                return grad
+            dp_clipped = np.clip(dp, dist_lower, dist_upper)
+            k = float(d.partial_moment(2, 0.0, dp_clipped))
+            if not np.isfinite(k):
+                return grad
+            grad[alpha_slice] = -1.0
+            grad[gamma_slice] = -k
+            grad[beta_slice] = -1.0
+            gamma_sum = float(np.sum(params[gamma_slice]))
+            if gamma_sum != 0.0:
+                for j in range(kd):
+                    step = 1e-6 * max(1.0, abs(float(dp_clipped[j])))
+                    lo, hi = dist_lower[j], dist_upper[j]
+                    can_plus = dp_clipped[j] + step <= hi
+                    can_minus = dp_clipped[j] - step >= lo
+                    if can_plus and can_minus:
+                        dp_plus = dp_clipped.copy()
+                        dp_minus = dp_clipped.copy()
+                        dp_plus[j] += step
+                        dp_minus[j] -= step
+                        dk = (
+                            float(d.partial_moment(2, 0.0, dp_plus))
+                            - float(d.partial_moment(2, 0.0, dp_minus))
+                        ) / (2.0 * step)
+                    elif can_plus:
+                        dp_plus = dp_clipped.copy()
+                        dp_plus[j] += step
+                        dk = (float(d.partial_moment(2, 0.0, dp_plus)) - k) / step
+                    elif can_minus:
+                        dp_minus = dp_clipped.copy()
+                        dp_minus[j] -= step
+                        dk = (k - float(d.partial_moment(2, 0.0, dp_minus))) / step
+                    else:
+                        dk = 0.0
+                    grad[km + kv + j] = -gamma_sum * dk
+            return grad
+
+        return {"type": "ineq", "fun": fun, "jac": jac}
 
     def _check_sample(
         self, first_obs: int | DateLike | None, last_obs: int | DateLike | None
@@ -1170,9 +1296,31 @@ class ARCHModel(metaclass=ABCMeta):
         std_resids = resids / np.sqrt(sigma2)
 
         # 2. Construct constraint matrices from all models and distribution
+        dist_bounds = d.bounds(std_resids)
+        nonlinear_constraints: list[dict[str, object]] = []
+        use_skew_persistence = (
+            (isinstance(v, GARCH) and v.o > 0 and v.power == 2.0)
+            or (isinstance(v, MIDASHyperbolic) and v._asym)
+        ) and not isinstance(d, (Normal, StudentsT, GeneralizedError))
+        if use_skew_persistence and d.num_params == 0:
+            asym_weight = float(d.partial_moment(2, 0.0, np.empty(0)))
+            assert isinstance(v, (GARCH, MIDASHyperbolic))
+            vol_constraints = v.constraints(asym_weight=asym_weight)
+        elif use_skew_persistence:
+            va, vb = v.constraints()
+            if isinstance(v, GARCH):
+                vol_constraints = (va[:-1], vb[:-1])
+            else:
+                vol_constraints = (np.delete(va, 2, axis=0), np.delete(vb, 2))
+            nonlinear_constraints.append(
+                self._skewed_persistence_constraint(offsets, dist_bounds)
+            )
+        else:
+            vol_constraints = self.volatility.constraints()
+
         constraints = (
             self.constraints(),
-            self.volatility.constraints(),
+            vol_constraints,
             self.distribution.constraints(),
         )
         num_cons = []
@@ -1197,7 +1345,7 @@ class ARCHModel(metaclass=ABCMeta):
 
         bounds = self.bounds()
         bounds.extend(v.bounds(resids))
-        bounds.extend(d.bounds(std_resids))
+        bounds.extend(dist_bounds)
 
         # 3. Construct starting values from all models
         sv: Float64Array1D | None = None
@@ -1210,6 +1358,11 @@ class ARCHModel(metaclass=ABCMeta):
             if valid:
                 for i, bound in enumerate(bounds):
                     valid = valid and bool(bound[0] <= user_sv[i] <= bound[1])
+            if valid and nonlinear_constraints:
+                valid = all(
+                    float(cast("Callable[..., float]", con["fun"])(user_sv)) >= 0.0
+                    for con in nonlinear_constraints
+                )
             if valid:
                 sv = to_array_1d(user_sv)
             else:
@@ -1239,6 +1392,7 @@ class ARCHModel(metaclass=ABCMeta):
         func = self._loglikelihood
         args = (sigma2, backcast, var_bounds)
         ineq_constraints = constraint(a, b)
+        ineq_constraints.extend(nonlinear_constraints)
 
         # Copy so that the caller's dict is not modified
         options = {} if options is None else dict(options)
