@@ -141,6 +141,10 @@ Changes that alter results
   other than 2, when ``backcast`` is provided. A scalar ``backcast`` no longer raises an
   error with :class:`~arch.univariate.RiskMetrics2006`. ``param_cov`` and ``std_err`` of
   fitted models do not change. Contributed by yinbowen-dc (:issue:`1098`).
+- The ``kernel_weights`` of the kernels in ``arch.covariance.kernel`` that are 0 beyond
+  1 have at most ``nobs`` elements when ``bandwidth`` is larger than ``nobs - 1``. The
+  covariance estimates do not change, and a very large ``bandwidth`` no longer raises a
+  ``MemoryError``. Contributed by yinbowen-dc (:issue:`1094`).
 
 Bug fixes
 ~~~~~~~~~
@@ -234,7 +238,51 @@ Bug fixes
 - Fixed ``simulate`` with a vector ``initial_value`` in ARCH, GARCH, EGARCH, HARCH,
   APARCH and NGARCH. When ``nobs + burn`` was smaller than the largest lag, assigning
   the full vector to the shorter path raised a broadcasting error. The simulation now
-  uses the first ``nobs + burn`` initial values.
+  uses the first ``nobs + burn`` initial values. Contributed by cgn2shs (:issue:`1071`).
+- Improved the accuracy of the weights of
+  :class:`~arch.covariance.kernel.QuadraticSpectral` when ``bandwidth`` is very large,
+  about 1,000,000 or more. Contributed by Chorispora (:issue:`1069`).
+- Mean models with regressors accept a one-element NumPy array for ``x`` when ``y`` has
+  one observation. An ``IndexError`` was raised. Contributed by yinbowen-dc
+  (:issue:`1081`).
+- Passing a date to ``fit``, ``fix`` or ``forecast`` of a model whose data has a date
+  index and no observations raises a ``ValueError`` and not an ``IndexError``.
+  Contributed by yinbowen-dc (:issue:`1085`).
+- Fixed ``simulate`` with a vector ``initial_value`` in :class:`~arch.univariate.ARX`,
+  :class:`~arch.univariate.HARX` and :class:`~arch.univariate.ARCHInMean`, which raised
+  an error when ``nobs + burn`` was smaller than the largest lag. Contributed by
+  yinbowen-dc (:issue:`1093`).
+- Fixed :class:`~arch.unitroot.VarianceRatio` for data with changes larger than about
+  1e75 or smaller than about 1e-79, which raised an ``InfeasibleTestException``.
+  Contributed by yinbowen-dc (:issue:`1095`).
+- Fixed :meth:`~arch.univariate.Normal.partial_moment`, which raised an
+  ``OverflowError`` for very large finite bounds. Contributed by yinbowen-dc
+  (:issue:`1096`).
+- Fixed :func:`~arch.univariate.excess_kurtosis`, which returned NaN for data with very
+  large or very small magnitudes. Contributed by yinbowen-dc (:issue:`1097`).
+- ``arch.utility.array.find_index`` raises a ``ValueError`` and not a ``TypeError`` when
+  the date appears more than once in the index. Contributed by yinbowen-dc
+  (:issue:`1100`).
+- Fixed :func:`~arch.unitroot.auto_bandwidth` for data with very large or very small
+  magnitudes, which returned NaN or a wrong bandwidth. A ``ValueError`` and not a
+  ``ZeroDivisionError`` is raised when the bandwidth cannot be estimated, for example
+  when ``y`` is all zeros. Contributed by yinbowen-dc (:issue:`1101`).
+- Calling ``update_indices`` of :class:`~arch.bootstrap.MovingBlockBootstrap` directly
+  with a ``block_size`` larger than the number of observations raises the same error as
+  the other methods. Contributed by yinbowen-dc (:issue:`1103`).
+- Fixed simulation-based forecasts from :class:`~arch.univariate.EGARCH` when the sample
+  is shorter than the largest lag, which raised a ``ValueError`` for orders of 5 or
+  more. Contributed by yinbowen-dc (:issue:`1105`).
+- ``index`` of :class:`~arch.bootstrap.IndependentSamplesBootstrap` is a tuple of a list
+  and a dict before the first replication, as documented, and not a 1-d array.
+  Contributed by yinbowen-dc (:issue:`1109`).
+- ``rsquared_adj`` is NaN, and ``summary`` works, when a model has as many parameters as
+  observations. A ``ZeroDivisionError`` was raised. Contributed by yinbowen-dc
+  (:issue:`1110`).
+- ``add_trend`` with a constant accepts data without rows. A ``ValueError`` was raised.
+  Contributed by yinbowen-dc (:issue:`1111`).
+- The error for collinear lags in the low-memory lag search of the unit root tests no
+  longer reports a negative number of lags. Contributed by yinbowen-dc (:issue:`1112`).
 
 Performance
 ~~~~~~~~~~~

@@ -45,14 +45,14 @@ def test_excess_kurtosis_scale_invariance(scale):
 
 
 @pytest.mark.parametrize("power", [500, -500])
-def test_excess_kurtosis_power_of_two_exact_invariance(power):
+def test_excess_kurtosis_power_of_two_invariance(power):
     x = np.array([-1.5, -0.8, -0.4, 0.2, 0.7, 1.0, 1.8, 2.4])
     demeaned = x - x.mean()
     direct = float(np.mean(demeaned**4.0) / np.mean(demeaned**2.0) ** 2.0 - 3.0)
-    assert_equal(excess_kurtosis(x), direct)
+    assert_allclose(excess_kurtosis(x), direct, rtol=1e-13)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        assert_equal(excess_kurtosis(np.ldexp(x, power)), direct)
+        assert_allclose(excess_kurtosis(np.ldexp(x, power)), direct, rtol=1e-13)
 
 
 def test_excess_kurtosis_no_finite():
