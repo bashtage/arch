@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot.cointegration - arch v9.0.1 (+87)</title>
+        <title>arch.unitroot.cointegration - arch v9.0.1 (+151)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -1976,7 +1976,10 @@
         <span class="c1"># K x K        K by 1</span>
         <span class="c1">#  K by 1</span>
         <span class="n">y_star</span> <span class="o">=</span> <span class="n">y</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">-</span> <span class="n">eta</span> <span class="o">@</span> <span class="p">(</span><span class="n">sigma_inv</span> <span class="o">@</span> <span class="n">lmbda2</span> <span class="o">@</span> <span class="n">beta</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="n">bias</span><span class="p">)</span>
-        <span class="n">z_star</span> <span class="o">=</span> <span class="n">add_trend</span><span class="p">(</span><span class="n">x_star</span><span class="p">,</span> <span class="n">trend</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">)</span>
+        <span class="c1"># Use the deterministic terms of the full sample without the first observation,</span>
+        <span class="c1"># as FMOLS and the residuals do, rather than a trend that restarts at 1</span>
+        <span class="n">trend_terms</span> <span class="o">=</span> <span class="n">add_trend</span><span class="p">(</span><span class="n">nobs</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">trend</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]</span>
+        <span class="n">z_star</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">x_star</span><span class="p">,</span> <span class="n">trend_terms</span><span class="p">])</span>
         <span class="c1"># The transformed data are not finite when the covariance of the residuals</span>
         <span class="c1"># is nearly singular, and some LAPACK builds never return from lstsq then</span>
         <span class="n">_check_finite_data</span><span class="p">(</span>
@@ -1989,7 +1992,7 @@
         <span class="n">scale</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">df_adjust</span> <span class="k">else</span> <span class="n">nobs</span> <span class="o">/</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">nvar</span><span class="p">)</span>
         <span class="n">omega_112</span> <span class="o">=</span> <span class="n">scale</span> <span class="o">*</span> <span class="p">(</span><span class="n">omega_11</span> <span class="o">-</span> <span class="n">omega_12</span> <span class="o">@</span> <span class="n">omega_22_inv</span> <span class="o">@</span> <span class="n">omega_12</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
         <span class="n">param_cov</span> <span class="o">=</span> <span class="n">omega_112</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">z_star</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">z_star</span><span class="p">)</span>
-        <span class="n">with_trend</span> <span class="o">=</span> <span class="n">add_trend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_x</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="mi">10</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">)</span>
+        <span class="n">with_trend</span> <span class="o">=</span> <span class="n">add_trend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_x</span><span class="p">,</span> <span class="n">trend</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">)</span>
         <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">with_trend</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span>
         <span class="n">cols</span> <span class="o">=</span> <span class="n">with_trend</span><span class="o">.</span><span class="n">columns</span>
         <span class="n">params</span> <span class="o">=</span> <span class="n">Series</span><span class="p">(</span><span class="n">params</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(),</span> <span class="n">index</span><span class="o">=</span><span class="n">cols</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"params"</span><span class="p">)</span>

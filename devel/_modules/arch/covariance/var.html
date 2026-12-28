@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.covariance.var - arch v9.0.1 (+87)</title>
+        <title>arch.covariance.var - arch v9.0.1 (+151)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -1004,7 +1004,7 @@
         <span class="c1"># Use rule-of-thumb is not provided</span>
         <span class="n">max_lag</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">nobs</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">3</span><span class="p">))</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lag</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lag</span>
         <span class="c1"># Ensure at least nvar obs left over and that the VAR can be estimated</span>
-        <span class="n">max_lag</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">max_lag</span><span class="p">,</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">nvar</span><span class="p">)</span> <span class="o">//</span> <span class="n">nvar</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_largest_lag</span><span class="p">())</span>
+        <span class="n">max_lag</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">max_lag</span><span class="p">,</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">-</span> <span class="n">nvar</span><span class="p">)</span> <span class="o">//</span> <span class="n">nvar</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_largest_lag</span><span class="p">()))</span>
         <span class="k">if</span> <span class="n">max_lag</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lag</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
                 <span class="s2">"The maximum number of lags is 0 since the number of time series "</span>

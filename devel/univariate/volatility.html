@@ -23,7 +23,7 @@
     
   
       
-        <title>Volatility Processes - arch v9.0.1 (+87)</title>
+        <title>Volatility Processes - arch v9.0.1 (+151)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -1867,14 +1867,16 @@ is named <code class="docutils literal notranslate"><span class="pre">&quot;FI</
 <p>The process can also be selected using <code class="docutils literal notranslate"><span class="pre">vol=&quot;fiaparch&quot;</span></code> in
 <a class="reference internal" href="introduction.html#arch.univariate.arch_model" title="arch.univariate.arch_model (Python function) — Initialize common ARCH model specifications."><code class="xref py py-func docutils literal notranslate"><span class="pre">arch_model()</span></code></a>, which estimates <span class="math notranslate nohighlight">\(\delta\)</span> and uses the
 default truncation. Analytic forecasts are only available for a horizon of 1.
-Longer horizons require <code class="docutils literal notranslate"><span class="pre">method=&quot;simulation&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">method=&quot;bootstrap&quot;</span></code>.</p>
+Longer horizons require <code class="docutils literal notranslate"><span class="pre">method=&quot;simulation&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">method=&quot;bootstrap&quot;</span></code>. To reproduce
+the forecasts, pass a seeded <code class="docutils literal notranslate"><span class="pre">rng</span></code> with the simulation or a seeded <code class="docutils literal notranslate"><span class="pre">random_state</span></code>
+with the bootstrap.</p>
 <div class="highlight-ipython notranslate"><div class="highlight"><pre><span></span><code><span class="gp">In [8]: </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="gp">In [9]: </span><span class="n">forecasts</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">forecast</span><span class="p">(</span>
 <span class="gp">   ...: </span>    <span class="n">horizon</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
 <span class="gp">   ...: </span>    <span class="n">method</span><span class="o">=</span><span class="s2">"simulation"</span><span class="p">,</span>
 <span class="gp">   ...: </span>    <span class="n">simulations</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
-<span class="gp">   ...: </span>    <span class="n">random_state</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">RandomState</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
+<span class="gp">   ...: </span>    <span class="n">rng</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">,</span>
 <span class="gp">   ...: </span><span class="p">)</span>
 <span class="gp">   ...: </span>
 
@@ -1882,7 +1884,7 @@ Longer horizons require <code class="docutils literal notranslate"><span class="
 <span class="gh">Out[10]: </span>
 <span class="go">                h.1       h.2       h.3</span>
 <span class="go">Date                                   </span>
-<span class="go">2018-12-31  3.64695  3.303618  3.053601</span>
+<span class="go">2018-12-31  3.64695  3.336345  3.055158</span>
 </code></pre></div>
 </div>
 <h2 id="nonlinear-asymmetric-garch">Nonlinear Asymmetric GARCH<a class="headerlink" href="#nonlinear-asymmetric-garch" title="Link to this heading">¶</a></h2>

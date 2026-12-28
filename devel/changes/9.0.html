@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+87)</title>
+        <title>Version 9 - arch v9.0.1 (+151)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -594,6 +594,75 @@ if <code class="docutils literal notranslate"><span class="pre">a</span></code> 
 the interval widens as its size increases. The acceleration is at most 1/6 in absolute
 value, and with 1000 replications the bias correction is at most 3.1, so intervals
 with a size of 0.99 or less are not affected (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1048">GH1048</a>).</p></li>
+<li><p><a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.CanonicalCointegratingReg.html#arch.unitroot.cointegration.CanonicalCointegratingReg" title="arch.unitroot.cointegration.CanonicalCointegratingReg (Python class) — Canonical Cointegrating Regression cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">CanonicalCointegratingReg</span></code></a> with <code class="docutils literal notranslate"><span class="pre">trend=&quot;ct&quot;</span></code> or
+<code class="docutils literal notranslate"><span class="pre">trend=&quot;ctt&quot;</span></code> uses the deterministic terms of the full sample, without the first
+observation, in its transformed regression, as
+<a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.FullyModifiedOLS.html#arch.unitroot.cointegration.FullyModifiedOLS" title="arch.unitroot.cointegration.FullyModifiedOLS (Python class) — Fully Modified OLS cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">FullyModifiedOLS</span></code></a> does. The trend restarted at 1
+in this regression, while the residuals were computed with the trend of the full
+sample, so the estimates and the residuals did not match. The constant and its
+standard error change, and so do the residuals and the statistics computed from them,
+such as R-squared and the residual variance. With <code class="docutils literal notranslate"><span class="pre">trend=&quot;ctt&quot;</span></code>, the coefficient of
+the linear trend and its standard error also change. The coefficients of <code class="docutils literal notranslate"><span class="pre">x</span></code> and
+their standard errors do not change. Contributed by QuantIntellect (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1052">GH1052</a>).</p></li>
+<li><p>Fixed <code class="docutils literal notranslate"><span class="pre">forecast</span></code> of <a class="reference internal" href="../univariate/generated/arch.univariate.base.ARCHModelResult.html#arch.univariate.base.ARCHModelResult" title="arch.univariate.base.ARCHModelResult (Python class) — Results from estimation of an ARCHModel model."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARCHModelResult</span></code></a> and the
+<code class="docutils literal notranslate"><span class="pre">forecast</span></code> method of mean models, which ignored a <code class="docutils literal notranslate"><span class="pre">backcast</span></code> passed to <code class="docutils literal notranslate"><span class="pre">fit</span></code> and
+used a default backcast. This affects users who pass <code class="docutils literal notranslate"><span class="pre">backcast</span></code> to <code class="docutils literal notranslate"><span class="pre">fit</span></code> and
+forecast from early in-sample origins, for example with <code class="docutils literal notranslate"><span class="pre">start=0</span></code>. These forecasts
+now continue the fitted variance process. The effect fades as the origin moves away
+from the start of the sample, and forecasts do not change when <code class="docutils literal notranslate"><span class="pre">fit</span></code> is called
+without <code class="docutils literal notranslate"><span class="pre">backcast</span></code>. Contributed by bycorekci (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1042">GH1042</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1053">GH1053</a>).</p></li>
+<li><p>Fixed underflow in simulations from <a class="reference internal" href="../univariate/generated/arch.univariate.GeneralizedError.html#arch.univariate.GeneralizedError" title="arch.univariate.GeneralizedError (Python class) — Generalized Error distribution for use with ARCH models."><code class="xref py py-class docutils literal notranslate"><span class="pre">GeneralizedError</span></code></a> at
+large shape parameters, which set some draws to exactly 0. The draws change at every
+shape parameter, so GED simulations and simulation-based forecasts with a fixed seed
+give different values from 9.0. Contributed by israelcervantes31416 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1058">GH1058</a>).</p></li>
+<li><p>Fixed <a class="reference internal" href="../bootstrap/generated/arch.bootstrap.optimal_block_length.html#arch.bootstrap.optimal_block_length" title="arch.bootstrap.optimal_block_length (Python function) — Estimate optimal window length for time-series bootstraps."><code class="xref py py-func docutils literal notranslate"><span class="pre">optimal_block_length()</span></code></a> to use the same paired
+observations in the lagged cross product and its normalization terms when
+estimating autocorrelations. The estimated block lengths change for some ordinary
+series, mostly short ones. Contributed by Fzufixer (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1059">GH1059</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1063">GH1063</a>).</p></li>
+<li><p>Fixed the <code class="docutils literal notranslate"><span class="pre">simulate</span></code> method of <a class="reference internal" href="../univariate/generated/arch.univariate.EWMAVariance.html#arch.univariate.EWMAVariance" title="arch.univariate.EWMAVariance (Python class) — Exponentially Weighted Moving-Average (RiskMetrics) Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">EWMAVariance</span></code></a> and
+<a class="reference internal" href="../univariate/generated/arch.univariate.RiskMetrics2006.html#arch.univariate.RiskMetrics2006" title="arch.univariate.RiskMetrics2006 (Python class) — RiskMetrics 2006 Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">RiskMetrics2006</span></code></a>, which did not multiply the first value by
+the first shock, so every path started with a return of one standard deviation. Since
+neither model has a constant, this first value sets the scale of the whole path, and
+results change even with the default <code class="docutils literal notranslate"><span class="pre">burn=500</span></code>. With <code class="docutils literal notranslate"><span class="pre">EWMAVariance</span></code> every
+simulated variance after the first is now <code class="docutils literal notranslate"><span class="pre">lam</span> <span class="pre">+</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">lam)</span> <span class="pre">*</span> <span class="pre">e[0]</span> <span class="pre">**</span> <span class="pre">2</span></code> times its
+previous value, where <code class="docutils literal notranslate"><span class="pre">e[0]</span></code> is the first shock, and a simulation matches one from
+<a class="reference internal" href="../univariate/generated/arch.univariate.GARCH.html#arch.univariate.GARCH" title="arch.univariate.GARCH (Python class) — GARCH and related model estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">GARCH</span></code></a> with parameters <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1</span> <span class="pre">-</span> <span class="pre">lam,</span> <span class="pre">lam]</span></code> and the same
+shocks. Contributed by imeerkhurram (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1065">GH1065</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1066">GH1066</a>).</p></li>
+<li><p>Fixed <a class="reference internal" href="../univariate/generated/arch.univariate.MAMean.html#arch.univariate.MAMean" title="arch.univariate.MAMean (Python class) — Moving average (MA) mean model, with optional constant."><code class="xref py py-class docutils literal notranslate"><span class="pre">MAMean</span></code></a> with a positive <code class="docutils literal notranslate"><span class="pre">hold_back</span></code>, which used the
+held back observations in <code class="docutils literal notranslate"><span class="pre">forecast(params)</span></code> and <code class="docutils literal notranslate"><span class="pre">resids(params)</span></code> until the model
+was used with <code class="docutils literal notranslate"><span class="pre">fit</span></code>, <code class="docutils literal notranslate"><span class="pre">fix</span></code> or <code class="docutils literal notranslate"><span class="pre">append</span></code>. The sample is now set when the model is
+created, as in the other mean models, so that forecasts are the same before and after
+<code class="docutils literal notranslate"><span class="pre">fix</span></code> with the same parameters. A <code class="docutils literal notranslate"><span class="pre">start</span></code> more than one observation before the
+first observation that is not held back now raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in a new model
+too. Estimates, forecasts from results and models with <code class="docutils literal notranslate"><span class="pre">hold_back</span></code> of None or 0 do
+not change. Contributed by israelcervantes31416 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1077">GH1077</a>).</p></li>
+<li><p>Fixed studentized bootstrap confidence intervals with <code class="docutils literal notranslate"><span class="pre">sampling=&quot;parametric&quot;</span></code> when
+<code class="docutils literal notranslate"><span class="pre">std_err_func</span></code> is not provided. The nested bootstrap that estimates the standard
+error of each replication simulated its data using the estimate from a resample of the
+original data, which was unrelated to the replication. It now uses the estimate of the
+replication. The change is large when the standard error depends on the parameters. In
+60 simulated samples of 20 normal observations, the median lower bound of a 95%
+interval for the variance was 10% of the exact bound, and is now 96% of it.
+Nonparametric and semiparametric intervals do not change. Contributed by
+louis75aubin-prog (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1079">GH1079</a>).</p></li>
+<li><p>The bounds of <code class="docutils literal notranslate"><span class="pre">omega</span></code> in <a class="reference internal" href="../univariate/generated/arch.univariate.EGARCH.html#arch.univariate.EGARCH" title="arch.univariate.EGARCH (Python class) — EGARCH model estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">EGARCH</span></code></a> with <code class="docutils literal notranslate"><span class="pre">q</span></code> of 1 or more
+now always include 0. When the mean squared residual was above 1e4, for example with
+returns in basis points, or below 1e-4, the bounds could exclude the optimum, and the
+fit stopped on a bound, often without a convergence warning. Estimates for such data
+can change, and estimates for other data do not. Contributed by louis75aubin-prog
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1080">GH1080</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">rsquared</span></code> and <code class="docutils literal notranslate"><span class="pre">rsquared_adj</span></code> of models with regressors and <code class="docutils literal notranslate"><span class="pre">constant=False</span></code> now
+use the correct total sum of squares when the regressors are linearly dependent, for
+example with two full sets of dummy variables. Previously such a model was treated as
+having an implicit constant when it had none, or the reverse. Contributed by
+yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1083">GH1083</a>).</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">compute_param_cov</span></code> method of a model now treats an explicit <code class="docutils literal notranslate"><span class="pre">backcast</span></code> as a
+variance, as <code class="docutils literal notranslate"><span class="pre">fit</span></code> does, and transforms it to the scale of the volatility process.
+The covariance changes for <a class="reference internal" href="../univariate/generated/arch.univariate.EGARCH.html#arch.univariate.EGARCH" title="arch.univariate.EGARCH (Python class) — EGARCH model estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">EGARCH</span></code></a>, and for
+<a class="reference internal" href="../univariate/generated/arch.univariate.GARCH.html#arch.univariate.GARCH" title="arch.univariate.GARCH (Python class) — GARCH and related model estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">GARCH</span></code></a> and <a class="reference internal" href="../univariate/generated/arch.univariate.FIGARCH.html#arch.univariate.FIGARCH" title="arch.univariate.FIGARCH (Python class) — FIGARCH model."><code class="xref py py-class docutils literal notranslate"><span class="pre">FIGARCH</span></code></a> with a <code class="docutils literal notranslate"><span class="pre">power</span></code>
+other than 2, when <code class="docutils literal notranslate"><span class="pre">backcast</span></code> is provided. A scalar <code class="docutils literal notranslate"><span class="pre">backcast</span></code> no longer raises an
+error with <a class="reference internal" href="../univariate/generated/arch.univariate.RiskMetrics2006.html#arch.univariate.RiskMetrics2006" title="arch.univariate.RiskMetrics2006 (Python class) — RiskMetrics 2006 Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">RiskMetrics2006</span></code></a>. <code class="docutils literal notranslate"><span class="pre">param_cov</span></code> and <code class="docutils literal notranslate"><span class="pre">std_err</span></code> of
+fitted models do not change. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1098">GH1098</a>).</p></li>
 </ul>
 <h3 id="bug-fixes">Bug fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -645,6 +714,45 @@ jackiectl2).</p></li>
 whose <code class="docutils literal notranslate"><span class="pre">func</span></code> raised an exception during the bootstrap. The replications of the
 previous function were reused for the function that raised, without a warning. A new
 bootstrap is now used (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1048">GH1048</a>).</p></li>
+<li><p><a class="reference internal" href="../univariate/generated/generated/arch.univariate.StudentsT.moment.html#arch.univariate.StudentsT.moment" title="arch.univariate.StudentsT.moment (Python method) — Compute the moment of order n."><code class="xref py py-meth docutils literal notranslate"><span class="pre">moment()</span></code></a> returns NaN for moments that do not exist,
+where the order <code class="docutils literal notranslate"><span class="pre">n</span></code> is at least the degrees of freedom <code class="docutils literal notranslate"><span class="pre">nu</span></code>, as
+<a class="reference internal" href="../univariate/generated/generated/arch.univariate.SkewStudent.moment.html#arch.univariate.SkewStudent.moment" title="arch.univariate.SkewStudent.moment (Python method) — Compute the moment of order n."><code class="xref py py-meth docutils literal notranslate"><span class="pre">moment()</span></code></a> with <code class="docutils literal notranslate"><span class="pre">lambda</span></code> of 0 and
+<a class="reference internal" href="../univariate/generated/generated/arch.univariate.StudentsT.partial_moment.html#arch.univariate.StudentsT.partial_moment" title="arch.univariate.StudentsT.partial_moment (Python method) — Compute the order n lower partial moment from -inf to z."><code class="xref py py-meth docutils literal notranslate"><span class="pre">partial_moment()</span></code></a> already did. Previously the
+numerical integration in SciPy returned a value for these orders, for example 9.64
+for <code class="docutils literal notranslate"><span class="pre">n=6</span></code> and <code class="docutils literal notranslate"><span class="pre">nu=3.2</span></code>. The fourth moment for 3 &lt; <code class="docutils literal notranslate"><span class="pre">nu</span></code> &lt;= 4 changes from inf
+to NaN. Contributed by leninworld (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1050">GH1050</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1051">GH1051</a>).</p></li>
+<li><p><a class="reference internal" href="../univariate/generated/arch.univariate.RiskMetrics2006.html#arch.univariate.RiskMetrics2006" title="arch.univariate.RiskMetrics2006 (Python class) — RiskMetrics 2006 Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">RiskMetrics2006</span></code></a> no longer raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in
+<code class="docutils literal notranslate"><span class="pre">backcast</span></code> and <code class="docutils literal notranslate"><span class="pre">fit</span></code> when the sample has fewer observations than the backcast
+window of a component, which with the default <code class="docutils literal notranslate"><span class="pre">kmax=14</span></code> is any series of 12 or
+fewer observations. The window is now capped at the number of observations, and
+backcasts of longer series do not change. Contributed by saanvimundra
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1074">GH1074</a>).</p></li>
+<li><p>Fixed <a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.CanonicalCointegratingReg.html#arch.unitroot.cointegration.CanonicalCointegratingReg" title="arch.unitroot.cointegration.CanonicalCointegratingReg (Python class) — Canonical Cointegrating Regression cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">CanonicalCointegratingReg</span></code></a> with a constant
+or trend, which raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when a column of <code class="docutils literal notranslate"><span class="pre">x</span></code> was constant and not 0
+in its first 10 observations. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1084">GH1084</a>).</p></li>
+<li><p><a class="reference internal" href="../covariance/generated/arch.covariance.var.PreWhitenedRecolored.html#arch.covariance.var.PreWhitenedRecolored" title="arch.covariance.var.PreWhitenedRecolored (Python class) — VAR-HAC and Pre-Whitened-Recolored Long-run covariance estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">PreWhitenedRecolored</span></code></a> no longer raises an error when
+<code class="docutils literal notranslate"><span class="pre">x</span></code> has more series than observations and <code class="docutils literal notranslate"><span class="pre">lags</span></code> is None. A VAR of order 0 is
+used. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1086">GH1086</a>).</p></li>
+<li><p><a class="reference internal" href="../multiple-comparison/generated/arch.bootstrap.MCS.html#arch.bootstrap.MCS" title="arch.bootstrap.MCS (Python class) — Model Confidence Set (MCS) of Hansen, Lunde and Nason."><code class="xref py py-class docutils literal notranslate"><span class="pre">MCS</span></code></a> accepts a loss <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code> with <code class="docutils literal notranslate"><span class="pre">MultiIndex</span></code> columns.
+<code class="docutils literal notranslate"><span class="pre">compute</span></code> raised <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>. Contributed by jackiectl2 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1087">GH1087</a>).</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">distribution_order</span></code> of <a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html#arch.unitroot.cointegration.phillips_ouliaris" title="arch.unitroot.cointegration.phillips_ouliaris (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code></a>
+with <code class="docutils literal notranslate"><span class="pre">test_type</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;za&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;zt&quot;</span></code> counted the trend terms, and was too large by
+1 to 3. The statistics, p-values and critical values were correct and do not change.
+Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1088">GH1088</a>).</p></li>
+<li><p>Fixed forecasts from <a class="reference internal" href="../univariate/generated/arch.univariate.HARCH.html#arch.univariate.HARCH" title="arch.univariate.HARCH (Python class) — Heterogeneous ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARCH</span></code></a> when the sample is shorter than
+the largest lag, for example with <code class="docutils literal notranslate"><span class="pre">first_obs=-10</span></code>. Most of these sample sizes raised
+a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1090">GH1090</a>).</p></li>
+<li><p>Fixed the simulator of <a class="reference internal" href="../univariate/generated/arch.univariate.SkewStudent.html#arch.univariate.SkewStudent" title="arch.univariate.SkewStudent (Python class) — Standardized Skewed Student's distribution for use with ARCH models."><code class="xref py py-class docutils literal notranslate"><span class="pre">SkewStudent</span></code></a>, which raised a
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for <code class="docutils literal notranslate"><span class="pre">eta</span></code> below 2.05 or above 300, although these are valid
+parameters, and an <code class="docutils literal notranslate"><span class="pre">AssertionError</span></code> for <code class="docutils literal notranslate"><span class="pre">size=()</span></code>. Contributed by yinbowen-dc
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1091">GH1091</a>).</p></li>
+<li><p>Fixed forecasts from <a class="reference internal" href="../univariate/generated/arch.univariate.MIDASHyperbolic.html#arch.univariate.MIDASHyperbolic" title="arch.univariate.MIDASHyperbolic (Python class) — MIDAS Hyperbolic ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">MIDASHyperbolic</span></code></a> when the sample is
+shorter than <code class="docutils literal notranslate"><span class="pre">m</span></code>, for example with <code class="docutils literal notranslate"><span class="pre">first_obs=-10</span></code>. Most of these sample sizes
+raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1104">GH1104</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hedgehog_plot</span></code> raised an <code class="docutils literal notranslate"><span class="pre">IndexError</span></code> or a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when no forecast of
+<code class="docutils literal notranslate"><span class="pre">horizon</span></code> steps ends inside the sample, for example with <code class="docutils literal notranslate"><span class="pre">start=-5</span></code> and the
+default <code class="docutils literal notranslate"><span class="pre">horizon</span></code> of 10. The data are now plotted without forecasts. Contributed by
+yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1108">GH1108</a>).</p></li>
 </ul>
 <h3 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -657,6 +765,23 @@ when <code class="docutils literal notranslate"><span class="pre">o</span></code
 model, a GJR-GARCH(1,1,1) model with Student’s t errors and a GJR-GARCH(0,1,1) model
 of 2,000 daily S&amp;P 500 returns, with standard errors, took 30% to 45% less time than
 in 9.0, and the estimates were identical. Contributed by Eoin-Houstoun.</p></li>
+<li><p><a class="reference internal" href="../multiple-comparison/generated/arch.bootstrap.MCS.html#arch.bootstrap.MCS" title="arch.bootstrap.MCS (Python class) — Model Confidence Set (MCS) of Hansen, Lunde and Nason."><code class="xref py py-class docutils literal notranslate"><span class="pre">MCS</span></code></a> with <code class="docutils literal notranslate"><span class="pre">method=&quot;r&quot;</span></code> standardizes the bootstrap loss
+differences in place and excludes each eliminated model from subsequent maxima
+without copying the remaining pairs at every step.
+Contributed by Chorispora (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1070">GH1070</a>).</p></li>
+<li><p><a class="reference internal" href="../multiple-comparison/generated/arch.bootstrap.SPA.html#arch.bootstrap.SPA" title="arch.bootstrap.SPA (Python class) — Test of Superior Predictive Ability (SPA) of White and Hansen."><code class="xref py py-class docutils literal notranslate"><span class="pre">SPA</span></code></a>, and so <a class="reference internal" href="../multiple-comparison/generated/arch.bootstrap.StepM.html#arch.bootstrap.StepM" title="arch.bootstrap.StepM (Python class) — StepM multiple comparison procedure of Romano and Wolf."><code class="xref py py-class docutils literal notranslate"><span class="pre">StepM</span></code></a>, take the maximum
+of the simulated statistics over the active models in place when computing p-values
+and critical values, and no longer copy the array of <code class="docutils literal notranslate"><span class="pre">k</span> <span class="pre">*</span> <span class="pre">reps</span> <span class="pre">*</span> <span class="pre">3</span></code> float64 values.
+The peak memory of <code class="docutils literal notranslate"><span class="pre">compute</span></code> falls by 27% to 38% with the default 1,000
+replications and by about half with 10,000. It does not change with <code class="docutils literal notranslate"><span class="pre">nested=True</span></code>.
+The values are the same. Contributed by atarutin (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1049">GH1049</a>).</p></li>
+</ul>
+<h3 id="documentation-and-maintenance">Documentation and maintenance<a class="headerlink" href="#documentation-and-maintenance" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Corrected the forecasting guide and examples, including forecast origins,
+output alignment and reindexing, and the use of exogenous regressors.
+Clarified the default origin after appending data and the earliest
+permitted origin. Contributed by israelcervantes31416 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1056">GH1056</a>).</p></li>
 </ul>
 <h2 id="release-9-0-november-11-2026">Release 9.0 (November 11, 2026)<a class="headerlink" href="#release-9-0-november-11-2026" title="Link to this heading">¶</a></h2>
 <h3 id="highlights">Highlights<a class="headerlink" href="#highlights" title="Link to this heading">¶</a></h3>
@@ -1877,7 +2002,7 @@ the contribution of the observed history once for each forecast origin and horiz
 and not once for each simulated path. Forecasting 100 origins 10 steps ahead using
 1000 paths and a truncation of 1000 is about 20 to 30 times faster (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/940">GH940</a>).</p></li>
 </ul>
-<h3 id="documentation-and-maintenance">Documentation and maintenance<a class="headerlink" href="#documentation-and-maintenance" title="Link to this heading">¶</a></h3>
+<h3 id="id5">Documentation and maintenance<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Added narrative sections for <a class="reference internal" href="../univariate/generated/arch.univariate.MAMean.html#arch.univariate.MAMean" title="arch.univariate.MAMean (Python class) — Moving average (MA) mean model, with optional constant."><code class="xref py py-class docutils literal notranslate"><span class="pre">MAMean</span></code></a> (Mean Models),
 <a class="reference internal" href="../univariate/generated/arch.univariate.FIAPARCH.html#arch.univariate.FIAPARCH" title="arch.univariate.FIAPARCH (Python class) — Fractionally Integrated Asymmetric Power ARCH (FIAPARCH) volatility process."><code class="xref py py-class docutils literal notranslate"><span class="pre">FIAPARCH</span></code></a> (Volatility Processes), the residual diagnostics

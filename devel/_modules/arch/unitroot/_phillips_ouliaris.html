@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot._phillips_ouliaris - arch v9.0.1 (+87)</title>
+        <title>arch.unitroot._phillips_ouliaris - arch v9.0.1 (+151)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -687,13 +687,12 @@
     <span class="n">cv</span> <span class="o">=</span> <span class="n">phillips_ouliaris_cv</span><span class="p">(</span><span class="n">test_type</span><span class="p">,</span> <span class="n">trend</span><span class="p">,</span> <span class="n">yx</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">yx</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
     <span class="n">pval</span> <span class="o">=</span> <span class="n">phillips_ouliaris_pval</span><span class="p">(</span><span class="n">test_stat</span><span class="p">,</span> <span class="n">test_type</span><span class="p">,</span> <span class="n">trend</span><span class="p">,</span> <span class="n">yx</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
     <span class="n">_check_finite_statistic</span><span class="p">(</span><span class="n">test_stat</span><span class="p">,</span> <span class="n">pval</span><span class="p">,</span> <span class="s2">"Phillips-Ouliaris"</span><span class="p">)</span>
-    <span class="n">x</span> <span class="o">=</span> <span class="n">xsection</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span>
     <span class="k">return</span> <span class="n">PhillipsOuliarisTestResults</span><span class="p">(</span>
         <span class="n">test_stat</span><span class="p">,</span>
         <span class="n">pval</span><span class="p">,</span>
         <span class="n">cv</span><span class="p">,</span>
         <span class="n">trend</span><span class="o">=</span><span class="n">trend</span><span class="p">,</span>
-        <span class="n">order</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">order</span><span class="o">=</span><span class="n">yx</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
         <span class="n">xsection</span><span class="o">=</span><span class="n">xsection</span><span class="p">,</span>
         <span class="n">test_type</span><span class="o">=</span><span class="n">test_type</span><span class="p">,</span>
         <span class="n">kernel_est</span><span class="o">=</span><span class="n">cov_est</span><span class="p">,</span>

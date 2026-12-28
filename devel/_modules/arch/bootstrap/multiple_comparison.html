@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.bootstrap.multiple_comparison - arch v9.0.1 (+87)</title>
+        <title>arch.bootstrap.multiple_comparison - arch v9.0.1 (+151)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -947,13 +947,12 @@
             <span class="n">mcs</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">max_pval</span>
         <span class="n">model_index</span> <span class="o">=</span> <span class="n">mcs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Model index"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">losses</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
-            <span class="c1"># Workaround for old pandas/numpy combination</span>
-            <span class="c1"># Preferred expression :</span>
-            <span class="n">model_index</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">losses</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="n">model_index</span><span class="p">])</span>
-            <span class="c1"># model_index = self.losses.iloc[:, model_index.to_numpy()].columns</span>
-            <span class="c1"># model_index = pd.Series(model_index)</span>
-            <span class="n">model_index</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="s2">"Model name"</span>
-        <span class="n">mcs</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">(</span><span class="n">model_index</span><span class="p">)</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">losses</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">model_index</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">MultiIndex</span><span class="p">):</span>
+                <span class="n">labels</span> <span class="o">=</span> <span class="n">labels</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="s2">"Model name"</span><span class="p">)</span>
+            <span class="n">mcs</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="n">labels</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">mcs</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">(</span><span class="n">model_index</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">mcs</span>
 
 <div class="viewcode-block" id="MCS.compute">
@@ -1002,8 +1001,9 @@
         <span class="n">variances</span> <span class="o">+=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">)</span>  <span class="c1"># Prevent division by 0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_variances</span> <span class="o">=</span> <span class="n">variances</span>
         <span class="c1"># Standardize everything</span>
-        <span class="n">std_loss_diffs</span> <span class="o">=</span> <span class="n">loss_diffs</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">variances</span><span class="p">)</span>
-        <span class="n">std_bs_mean_losses</span> <span class="o">=</span> <span class="n">bootstrapped_mean_losses</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">variances</span><span class="p">)</span>
+        <span class="n">std_devs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">variances</span><span class="p">)</span>
+        <span class="n">std_loss_diffs</span> <span class="o">=</span> <span class="n">loss_diffs</span> <span class="o">/</span> <span class="n">std_devs</span>
+        <span class="n">bootstrapped_mean_losses</span> <span class="o">/=</span> <span class="n">std_devs</span>
         <span class="c1"># 3. Using the models still in the set, compute the max (b,1)</span>
         <span class="c1"># Initialize the set</span>
         <span class="n">included</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">)</span>
@@ -1013,8 +1013,7 @@
             <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argwhere</span><span class="p">(</span><span class="n">included</span><span class="p">)</span>
             <span class="n">included_loss_diffs</span> <span class="o">=</span> <span class="n">std_loss_diffs</span><span class="p">[</span><span class="n">indices</span><span class="p">,</span> <span class="n">indices</span><span class="o">.</span><span class="n">T</span><span class="p">]</span>
             <span class="n">test_stat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">included_loss_diffs</span><span class="p">)</span>
-            <span class="n">included_bs_losses</span> <span class="o">=</span> <span class="n">std_bs_mean_losses</span><span class="p">[:,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">indices</span><span class="o">.</span><span class="n">T</span><span class="p">]</span>
-            <span class="n">simulated_test_stat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">included_bs_losses</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">simulated_test_stat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">bootstrapped_mean_losses</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
             <span class="n">pval</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">test_stat</span> <span class="o">&lt;</span> <span class="n">simulated_test_stat</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
             <span class="n">loc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argwhere</span><span class="p">(</span><span class="n">included_loss_diffs</span> <span class="o">==</span> <span class="n">test_stat</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">loc</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
@@ -1025,9 +1024,13 @@
             <span class="c1"># i is worse than j</span>
             <span class="c1"># Elimination is for</span>
             <span class="c1"># The first is used if several models are tied</span>
-            <span class="n">i</span> <span class="o">=</span> <span class="n">loc</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
-            <span class="n">eliminated</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">indices</span><span class="o">.</span><span class="n">flat</span><span class="p">[</span><span class="n">i</span><span class="p">]),</span> <span class="n">pval</span><span class="p">))</span>
-            <span class="n">included</span><span class="p">[</span><span class="n">indices</span><span class="o">.</span><span class="n">flat</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">dropped</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">indices</span><span class="o">.</span><span class="n">flat</span><span class="p">[</span><span class="n">loc</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]])</span>
+            <span class="n">eliminated</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">dropped</span><span class="p">,</span> <span class="n">pval</span><span class="p">))</span>
+            <span class="n">included</span><span class="p">[</span><span class="n">dropped</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="c1"># Neither direction of a pair involving this model can contribute</span>
+            <span class="c1"># again. Mask it once instead of copying the active pairs each step.</span>
+            <span class="n">bootstrapped_mean_losses</span><span class="p">[:,</span> <span class="n">dropped</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+            <span class="n">bootstrapped_mean_losses</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">dropped</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span>
         <span class="c1"># Add pval of 1 for model remaining</span>
         <span class="n">remaining_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argwhere</span><span class="p">(</span><span class="n">included</span><span class="p">)</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
         <span class="n">eliminated</span><span class="o">.</span><span class="n">extend</span><span class="p">([(</span><span class="nb">int</span><span class="p">(</span><span class="n">ind</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">ind</span> <span class="ow">in</span> <span class="n">remaining_indices</span><span class="p">])</span>
@@ -1625,8 +1628,7 @@
         <span class="n">simulated_vals</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulated_vals</span>
         <span class="c1"># Use subset if needed</span>
         <span class="k">assert</span> <span class="n">simulated_vals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="n">simulated_vals</span> <span class="o">=</span> <span class="n">simulated_vals</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_selector</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
-        <span class="n">max_simulated_vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">simulated_vals</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="n">max_simulated_vals</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_simulated</span><span class="p">(</span><span class="n">simulated_vals</span><span class="p">)</span>
         <span class="n">loss_diff_mean</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_studentized_mean</span><span class="p">()[</span><span class="bp">self</span><span class="o">.</span><span class="n">_selector</span><span class="p">]</span>
 
         <span class="n">max_loss_diff</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">loss_diff_mean</span><span class="p">)</span>
@@ -1637,6 +1639,19 @@
             <span class="s2">"upper"</span><span class="p">:</span> <span class="n">pvalues</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span>
         <span class="p">}</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_max_simulated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">simulated_vals</span><span class="p">:</span> <span class="n">Float64Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Maximum over the active models of the simulated statistics</span>
+
+<span class="sd">        Masked in the reduction, so the array of simulated statistics, which has</span>
+<span class="sd">        ``k * reps * 3`` elements, is not copied to select the active models.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span>
+            <span class="n">simulated_vals</span><span class="p">,</span>
+            <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+            <span class="n">where</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_selector</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+            <span class="n">initial</span><span class="o">=-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_simulate_values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_compute_variance</span><span class="p">()</span>
@@ -1801,8 +1816,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_compute</span><span class="p">()</span>
         <span class="c1"># Subset if needed</span>
         <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulated_vals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="n">simulated_values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_simulated_vals</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_selector</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
-        <span class="n">max_simulated_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">simulated_values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">max_simulated_values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_simulated</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_simulated_vals</span><span class="p">)</span>
         <span class="n">crit_vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">max_simulated_values</span><span class="p">,</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">pvalue</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">crit_vals</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pvalues</span><span class="o">.</span><span class="n">keys</span><span class="p">()))</span></div>
 

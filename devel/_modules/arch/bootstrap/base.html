@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.bootstrap.base - arch v9.0.1 (+87)</title>
+        <title>arch.bootstrap.base - arch v9.0.1 (+151)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -683,9 +683,11 @@
     <span class="n">abs_acorr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">m_max</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
     <span class="n">opt_m</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">m_max</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
-        <span class="n">v1</span> <span class="o">=</span> <span class="n">eps</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span> <span class="o">@</span> <span class="n">eps</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
-        <span class="n">v2</span> <span class="o">=</span> <span class="n">eps</span><span class="p">[:</span> <span class="o">-</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span> <span class="o">@</span> <span class="n">eps</span><span class="p">[:</span> <span class="o">-</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
-        <span class="n">cross_prod</span> <span class="o">=</span> <span class="n">eps</span><span class="p">[</span><span class="n">i</span><span class="p">:]</span> <span class="o">@</span> <span class="n">eps</span><span class="p">[:</span> <span class="n">nobs</span> <span class="o">-</span> <span class="n">i</span><span class="p">]</span>
+        <span class="n">current</span> <span class="o">=</span> <span class="n">eps</span><span class="p">[</span><span class="n">i</span><span class="p">:]</span>
+        <span class="n">lagged</span> <span class="o">=</span> <span class="n">eps</span><span class="p">[:</span> <span class="n">nobs</span> <span class="o">-</span> <span class="n">i</span><span class="p">]</span>
+        <span class="n">v1</span> <span class="o">=</span> <span class="n">current</span> <span class="o">@</span> <span class="n">current</span>
+        <span class="n">v2</span> <span class="o">=</span> <span class="n">lagged</span> <span class="o">@</span> <span class="n">lagged</span>
+        <span class="n">cross_prod</span> <span class="o">=</span> <span class="n">current</span> <span class="o">@</span> <span class="n">lagged</span>
         <span class="n">acv</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">cross_prod</span> <span class="o">/</span> <span class="n">nobs</span>
         <span class="n">abs_acorr</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">cross_prod</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">v1</span> <span class="o">*</span> <span class="n">v2</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">i</span> <span class="o">&gt;=</span> <span class="n">kn</span><span class="p">:</span>
@@ -1525,7 +1527,9 @@
 <span class="sd">        data are not passed to ``std_err_func``, which only receives the</span>
 <span class="sd">        data and ``extra_kwargs``.  The studentized bootstrap with a nested</span>
 <span class="sd">        bootstrap simulates the data in the nested bootstrap in the same way</span>
-<span class="sd">        as in the outer bootstrap.</span>
+<span class="sd">        as in the outer bootstrap.  When ``sampling`` is ``"parametric"``,</span>
+<span class="sd">        ``params`` in the nested bootstrap is the estimate of the outer</span>
+<span class="sd">        replication.</span>
 
 <span class="sd">        The bootstraps are:</span>
 
@@ -1752,8 +1756,12 @@
         <span class="n">norm_quantiles</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">alpha</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha</span><span class="p">]))</span>
 
         <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"norm"</span><span class="p">:</span>
-            <span class="n">lower</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">base</span> <span class="o">+</span> <span class="n">norm_quantiles</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">std_err</span><span class="p">)</span>
-            <span class="n">upper</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">base</span> <span class="o">+</span> <span class="n">norm_quantiles</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">std_err</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">std_err</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="n">lower</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+                <span class="n">upper</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">lower</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">base</span> <span class="o">+</span> <span class="n">norm_quantiles</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">std_err</span><span class="p">)</span>
+                <span class="n">upper</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">base</span> <span class="o">+</span> <span class="n">norm_quantiles</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">std_err</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">percentiles</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">alpha</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha</span><span class="p">])</span>
             <span class="k">if</span> <span class="n">method</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"bc"</span><span class="p">,</span> <span class="s2">"bca"</span><span class="p">):</span>
@@ -1808,6 +1816,8 @@
 <span class="sd">        The interval widens as its size increases, so a bisection finds the</span>
 <span class="sd">        smallest size. 60 steps find it to within 2**-60.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">null</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
         <span class="n">low</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="n">high</span> <span class="o">=</span> <span class="mf">1.0</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">60</span><span class="p">):</span>
@@ -1815,6 +1825,8 @@
             <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conf_int_parameter_from_estimates</span><span class="p">(</span>
                 <span class="n">size</span><span class="p">,</span> <span class="n">tail_name</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="n">bias</span><span class="p">,</span> <span class="n">acceleration</span>
             <span class="p">)</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">lower</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">upper</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
             <span class="c1"># The one-sided intervals have an infinite bound</span>
             <span class="k">if</span> <span class="n">lower</span> <span class="o">&lt;=</span> <span class="n">null</span> <span class="o">&lt;=</span> <span class="n">upper</span><span class="p">:</span>
                 <span class="n">high</span> <span class="o">=</span> <span class="n">size</span>
@@ -2223,9 +2235,18 @@
                 <span class="n">seed</span> <span class="o">=</span> <span class="n">_get_random_integers</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_generator</span><span class="p">,</span> <span class="mi">2</span><span class="o">**</span><span class="mi">31</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
                 <span class="c1"># Need new bootstrap of same type</span>
                 <span class="n">nested_bs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clone</span><span class="p">(</span><span class="o">*</span><span class="n">pos_data</span><span class="p">,</span> <span class="o">**</span><span class="n">kw_data</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+                <span class="c1"># func simulates the parametric draws and does not use pos_data, and so</span>
+                <span class="c1"># the nested draws are simulated using the estimate of the outer draw</span>
+                <span class="n">nested_base</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="k">if</span> <span class="n">parametric</span><span class="p">:</span>
+                    <span class="n">nested_base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="n">count</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
                 <span class="c1"># The nested draws are simulated like the outer draws</span>
                 <span class="n">cov</span> <span class="o">=</span> <span class="n">nested_bs</span><span class="o">.</span><span class="n">_bootstrap_cov</span><span class="p">(</span>
-                    <span class="n">func</span><span class="p">,</span> <span class="n">studentize_reps</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="o">=</span><span class="n">extra_kwargs</span><span class="p">,</span> <span class="n">sampling</span><span class="o">=</span><span class="n">sampling</span>
+                    <span class="n">func</span><span class="p">,</span>
+                    <span class="n">studentize_reps</span><span class="p">,</span>
+                    <span class="n">extra_kwargs</span><span class="o">=</span><span class="n">extra_kwargs</span><span class="p">,</span>
+                    <span class="n">sampling</span><span class="o">=</span><span class="n">sampling</span><span class="p">,</span>
+                    <span class="n">base</span><span class="o">=</span><span class="n">nested_base</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">std_err</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">cov</span><span class="p">))</span>
                 <span class="n">err</span> <span class="o">=</span> <span class="n">results</span><span class="p">[</span><span class="n">count</span><span class="p">]</span> <span class="o">-</span> <span class="n">base</span>
@@ -2339,8 +2360,11 @@
         <span class="n">sampling</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span>
             <span class="s2">"nonparametric"</span><span class="p">,</span> <span class="s2">"semi-parametric"</span><span class="p">,</span> <span class="s2">"semi"</span><span class="p">,</span> <span class="s2">"parametric"</span><span class="p">,</span> <span class="s2">"semiparametric"</span>
         <span class="p">]</span> <span class="o">=</span> <span class="s2">"nonparametric"</span><span class="p">,</span>
+        <span class="n">base</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_construct_bootstrap_estimates</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">reps</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">,</span> <span class="n">sampling</span><span class="o">=</span><span class="n">sampling</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_construct_bootstrap_estimates</span><span class="p">(</span>
+            <span class="n">func</span><span class="p">,</span> <span class="n">reps</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">,</span> <span class="n">sampling</span><span class="o">=</span><span class="n">sampling</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="n">base</span>
+        <span class="p">)</span>
         <span class="n">base</span><span class="p">,</span> <span class="n">results</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_results</span>
         <span class="k">assert</span> <span class="n">results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="k">assert</span> <span class="n">base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>

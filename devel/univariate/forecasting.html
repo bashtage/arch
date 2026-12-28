@@ -23,7 +23,7 @@
     
   
       
-        <title>Forecasting - arch v9.0.1 (+87)</title>
+        <title>Forecasting - arch v9.0.1 (+151)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -1295,27 +1295,19 @@
 <h1 id="forecasting">Forecasting<a class="headerlink" href="#forecasting" title="Link to this heading">¶</a></h1>
 <p>Multi-period forecasts can be easily produced for ARCH-type models using
 forward recursion, with some caveats.  In particular, models that are
-non-linear in the sense that they do not evolve using squares or residuals
+non-linear in the sense that they do not evolve using squared residuals
 do not normally have analytically tractable multi-period forecasts available.</p>
-<p>All models support three methods of forecasting:</p>
+<p>The available forecasting methods are:</p>
 <ul class="simple">
-<li><p>Analytical: analytical forecasts are always available for the 1-step ahead
-forecast due to the structure of ARCH-type models.  Multi-step analytical
-forecasts are only available for model which are linear in the square of
-the residual, such as GARCH or HARCH.</p></li>
-<li><p>Simulation: simulation-based forecasts are always available for any
-horizon, although they are only useful for horizons larger than 1 since
-the first out-of-sample forecast from an ARCH-type model is always fixed.
-Simulation-based forecasts make use of the structure of an ARCH-type model
-to forward simulate using the assumed distribution of residuals, e.g., a
-Normal or Student’s t.</p></li>
-<li><p>Bootstrap: bootstrap-based forecasts are similar to simulation based
-forecasts except that they make use of the standardized residuals
-from the actual data used in the estimation rather than assuming a
-specific distribution. Like simulation-base forecasts, bootstrap-based
-forecasts are only useful for horizons larger than 1. Additionally,
-the bootstrap forecasting method requires a minimal amount of in-sample
-data to use prior to producing the forecasts.</p></li>
+<li><p>Analytical: models that support forecasting provide one-step analytical
+forecasts. Many models that evolve in squared residuals, such as standard
+GARCH or HARCH, also support multi-step analytical forecasts.</p></li>
+<li><p>Simulation: simulation-based forecasts draw shocks from the model’s assumed
+distribution, such as Normal or Student’s t. Simulated paths are available at
+horizon 1, where the variance forecast is already known at the origin.</p></li>
+<li><p>Bootstrap: bootstrap-based forecasts draw shocks from historical standardized
+residuals available at the forecast origin. This method requires enough
+observations before the first forecast.</p></li>
 </ul>
 <p>This document will use a standard GARCH(1,1) with a constant mean to explain
 the choices available for forecasting.  The model can be described as</p>
@@ -1335,25 +1327,27 @@ the choices available for forecasting.  The model can be described as</p>
 <span class="n">am</span> <span class="o">=</span> <span class="n">arch_model</span><span class="p">(</span><span class="n">returns</span><span class="p">,</span> <span class="n">vol</span><span class="o">=</span><span class="s1">'garch'</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">o</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">q</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">dist</span><span class="o">=</span><span class="s1">'normal'</span><span class="p">)</span>
 </code></pre></div>
 </div>
-<p>The model will be estimated using the first 10 years to estimate parameters
-and then forecasts will be produced for the final 5.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">split_date</span> <span class="o">=</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2010</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="mi">1</span><span class="p">)</span>
-<span class="n">res</span> <span class="o">=</span> <span class="n">am</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">last_obs</span><span class="o">=</span><span class="n">split_date</span><span class="p">)</span>
+<p>The model is fitted to returns before the split date, and forecasts are
+produced over the remaining sample.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">split_date</span> <span class="o">=</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2010</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">res</span> <span class="o">=</span> <span class="n">am</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">last_obs</span><span class="o">=</span><span class="n">split_date</span><span class="p">,</span> <span class="n">disp</span><span class="o">=</span><span class="s1">'off'</span><span class="p">)</span>
 </code></pre></div>
 </div>
 <h2 id="analytical-forecasts">Analytical Forecasts<a class="headerlink" href="#analytical-forecasts" title="Link to this heading">¶</a></h2>
-<p>Analytical forecasts are available for most models that evolve in terms of
-the squares of the model residuals, e.g., GARCH, HARCH, etc. These forecasts
-exploit the relationship <span class="math notranslate nohighlight">\(E_t[\epsilon_{t+1}^2] = \sigma_{t+1}^2\)</span> to
-recursively compute forecasts.</p>
-<p>Variance forecasts are constructed for the conditional variances as</p>
+<p>Let <span class="math notranslate nohighlight">\(E_t[\cdot]\)</span> denote expectation conditional on the information
+available at forecast origin <span class="math notranslate nohighlight">\(t\)</span>. The standardized shocks in this model
+are independent of past information and have unit variance, so
+<span class="math notranslate nohighlight">\(E_t[\epsilon_{t+h}^2] = E_t[\sigma_{t+h}^2]\)</span> for <span class="math notranslate nohighlight">\(h \geq 1\)</span>.
+The one-step variance <span class="math notranslate nohighlight">\(\sigma_{t+1}^2\)</span> is determined at the origin.
+Beyond one step, future variances depend on shocks that have yet to be
+observed. Taking conditional expectations gives the forecast recursion</p>
 <div class="math notranslate nohighlight">
 \begin{eqnarray}
-   \sigma^2_{t+1} &amp; = &amp; \omega + \alpha \epsilon_t^2 + \beta \sigma^2_t \\
-   \sigma^2_{t+h} &amp; = &amp; \omega + \alpha  E_{t}[\epsilon_{t+h-1}^2] + \beta E_{t}[\sigma^2_{t+h-1}] \, h \geq 2 \\
-                  &amp; = &amp; \omega + \left(\alpha  + \beta\right) E_{t}[\sigma^2_{t+h-1}] \, h \geq 2
+   \sigma_{t+1}^2 &amp; = &amp; \omega + \alpha \epsilon_t^2 + \beta \sigma_t^2 \\
+   E_t[\sigma_{t+h}^2] &amp; = &amp; \omega + (\alpha + \beta) E_t[\sigma_{t+h-1}^2],
+                              \qquad h \geq 2.
 \end{eqnarray}</div><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">forecasts</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">forecast</span><span class="p">(</span><span class="n">horizon</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="n">split_date</span><span class="p">)</span>
-<span class="n">forecasts</span><span class="o">.</span><span class="n">variance</span><span class="p">[</span><span class="n">split_date</span><span class="p">:]</span><span class="o">.</span><span class="n">plot</span><span class="p">()</span>
+<span class="n">forecasts</span><span class="o">.</span><span class="n">variance</span><span class="o">.</span><span class="n">plot</span><span class="p">()</span>
 </code></pre></div>
 </div>
 <h2 id="simulation-forecasts">Simulation Forecasts<a class="headerlink" href="#simulation-forecasts" title="Link to this heading">¶</a></h2>
@@ -1375,54 +1369,71 @@ generated using</p>
 <span class="math notranslate nohighlight">\(e_{t+1, b}, e_{t+2, b},\ldots, e_{t+h, b}\)</span> where <span class="math notranslate nohighlight">\(b\)</span> is included
 to indicate that the simulations are independent across paths. Note that the
 first residual, <span class="math notranslate nohighlight">\(\epsilon_{t}\)</span>, is in-sample and so is not simulated.</p>
-<p>The final variance forecasts are then computed using the <span class="math notranslate nohighlight">\(B\)</span> simulations</p>
+<p>The mean across <span class="math notranslate nohighlight">\(B\)</span> paths is a Monte Carlo estimate of
+<span class="math notranslate nohighlight">\(E_t[\sigma_{t+h}^2]\)</span>.</p>
 <div class="math notranslate nohighlight">
 \begin{equation}
-     E_t[\epsilon^2_{t+h}] = \sigma^2_{t+h} = B^{-1}\sum_{b=1}^B \sigma^2_{t+h,b}.
-\end{equation}</div><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">forecasts</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">forecast</span><span class="p">(</span><span class="n">horizon</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="n">split_date</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'simulation'</span><span class="p">)</span>
+     \widehat{\sigma}_{t+h\mid t}^2 = \frac{1}{B}\sum_{b=1}^B \sigma_{t+h,b}^2.
+\end{equation}</div><p>At horizon one, every path starts at the same variance
+<span class="math notranslate nohighlight">\(\sigma_{t+1}^2\)</span>, so the estimate equals the analytical forecast.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">simulation_forecasts</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">forecast</span><span class="p">(</span><span class="n">horizon</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="n">split_date</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'simulation'</span><span class="p">)</span>
 </code></pre></div>
 </div>
 <h2 id="bootstrap-forecasts">Bootstrap Forecasts<a class="headerlink" href="#bootstrap-forecasts" title="Link to this heading">¶</a></h2>
-<p>Bootstrap-based forecasts are virtually identical to simulation-based forecasts
-except that the standardized residuals are generated by the model.  These
-standardized residuals are generated using the observed data and the
-estimated parameters as</p>
+<p>Bootstrap-based forecasts draw shocks from historical standardized residuals.
+These residuals are computed using the observed data and estimated parameters as</p>
 <div class="math notranslate nohighlight">
 \begin{equation}
      \hat{e}_t = \frac{r_t-\hat{\mu}}{\hat{\sigma}_t}
 \end{equation}</div><p>The generation scheme is identical to the simulation-based method except that
 the simulated shocks are drawn (i.i.d., with replacement) from
-<span class="math notranslate nohighlight">\(\hat{e}_{1}, \hat{e}_{2},\ldots, \hat{e}_{t}\)</span>.  so that only
+<span class="math notranslate nohighlight">\(\hat{e}_{1}, \hat{e}_{2},\ldots, \hat{e}_{t}\)</span>, so that only
 data available at time <span class="math notranslate nohighlight">\(t\)</span> are used to simulate the paths.</p>
 <h2 id="forecasting-options">Forecasting Options<a class="headerlink" href="#forecasting-options" title="Link to this heading">¶</a></h2>
-<p>The <a class="reference internal" href="generated/generated/arch.univariate.base.ARCHModelResult.forecast.html#arch.univariate.base.ARCHModelResult.forecast" title="arch.univariate.base.ARCHModelResult.forecast (Python method) — Construct forecasts from estimated model."><code class="xref py py-meth docutils literal notranslate"><span class="pre">forecast()</span></code></a>  method
-is attached to a model fit result.`</p>
-<ul class="simple">
+<p>The <a class="reference internal" href="generated/generated/arch.univariate.base.ARCHModelResult.forecast.html#arch.univariate.base.ARCHModelResult.forecast" title="arch.univariate.base.ARCHModelResult.forecast (Python method) — Construct forecasts from estimated model."><code class="xref py py-meth docutils literal notranslate"><span class="pre">forecast()</span></code></a> method is available
+on a model fit result.</p>
+<ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">params</span></code> - The model parameters used to forecast the mean and variance.
-If not specified, the parameters estimated during the call to <code class="docutils literal notranslate"><span class="pre">fit</span></code>
-the produced the result are used.</p></li>
+By default, the parameters from the fit are used.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">horizon</span></code> - A positive integer value indicating the maximum horizon to
 produce forecasts.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">start</span></code> - A positive integer or, if the input to the mode is a DataFrame,
-a date (string, datetime, datetime64 or Timestamp). Forecasts are produced
-from <code class="docutils literal notranslate"><span class="pre">start</span></code> until the end of the sample.  If not provided, <code class="docutils literal notranslate"><span class="pre">start</span></code> is
-set to the length of the input data minus 1 so that only 1 forecast is
-produced.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">align</span></code> - One of ‘origin’ (default) or ‘target’ that describes how the
-forecasts aligned in the output. Origin aligns forecasts to the last
-observation used in producing the forecast, while target aligns forecasts
-to the observation index that is being forecast.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">start</span></code> - The first forecast origin. An integer gives a zero-based
+position, with negative values counting from the end of the input data.
+For an increasing, unique <code class="docutils literal notranslate"><span class="pre">DatetimeIndex</span></code> or <code class="docutils literal notranslate"><span class="pre">PeriodIndex</span></code>, a date within
+the range of the index selects the first observation at or after that date.
+By default, forecasting starts at the last observation used in estimation
+and continues through the end of the input data. The <code class="docutils literal notranslate"><span class="pre">forecast</span></code> method of
+a model can have a different default, see <a class="reference internal" href="#forecasting-append"><span class="std std-ref">Forecasting After New Data Arrive</span></a>.</p>
+<p>The origin can be at most one observation before the first one used in
+estimation, which is at position <code class="docutils literal notranslate"><span class="pre">first_obs</span> <span class="pre">+</span> <span class="pre">hold_back</span></code>. The earliest
+origin is therefore <code class="docutils literal notranslate"><span class="pre">max(0,</span> <span class="pre">first_obs</span> <span class="pre">+</span> <span class="pre">hold_back</span> <span class="pre">-</span> <span class="pre">1)</span></code>, and an earlier
+<code class="docutils literal notranslate"><span class="pre">start</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. By default, <code class="docutils literal notranslate"><span class="pre">first_obs</span></code> is 0 and
+<code class="docutils literal notranslate"><span class="pre">hold_back</span></code> is the largest lag of the dependent variable in the mean, or 0
+if there are none. A larger <code class="docutils literal notranslate"><span class="pre">hold_back</span></code> can be set when creating the model.
+The volatility process does not affect this limit, but bootstrap forecasts
+can require a later origin.</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">align</span></code> - With <code class="docutils literal notranslate"><span class="pre">'origin'</span></code> (the default), row <span class="math notranslate nohighlight">\(t\)</span> contains forecasts
+made using data through observation <span class="math notranslate nohighlight">\(t\)</span>. With <code class="docutils literal notranslate"><span class="pre">'target'</span></code>, a forecast
+is placed in the row of the observation it predicts, if that row is in the
+output index. For example, a three-step forecast from row <span class="math notranslate nohighlight">\(t\)</span> appears
+in row <span class="math notranslate nohighlight">\(t+3\)</span>. Options are case insensitive, and <code class="docutils literal notranslate"><span class="pre">'horizon'</span></code> is an
+alias for <code class="docutils literal notranslate"><span class="pre">'target'</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">method</span></code> - One of ‘analytic’ (default), ‘simulation’ or ‘bootstrap’ that
 describes the method used to produce the forecasts.  Not all methods are
 available for all horizons.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">simulations</span></code> - A non-negative integer indicating the number of
-simulation to use when <code class="docutils literal notranslate"><span class="pre">method</span></code> is ‘simulation’ or ‘bootstrap’</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">simulations</span></code> - A positive integer giving the number of paths for
+<code class="docutils literal notranslate"><span class="pre">'simulation'</span></code> or <code class="docutils literal notranslate"><span class="pre">'bootstrap'</span></code> forecasts. This argument is also
+validated for <code class="docutils literal notranslate"><span class="pre">'analytic'</span></code> forecasts.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">reindex</span></code> - With the default <code class="docutils literal notranslate"><span class="pre">False</span></code>, the output index starts at
+<code class="docutils literal notranslate"><span class="pre">start</span></code>. Set <code class="docutils literal notranslate"><span class="pre">reindex=True</span></code> to use the full input index and fill the
+added rows with <code class="docutils literal notranslate"><span class="pre">NaN</span></code>.</p></li>
 </ul>
 <h2 id="understanding-forecast-output">Understanding Forecast Output<a class="headerlink" href="#understanding-forecast-output" title="Link to this heading">¶</a></h2>
 <p>Any call to <a class="reference internal" href="generated/generated/arch.univariate.base.ARCHModelResult.forecast.html#arch.univariate.base.ARCHModelResult.forecast" title="arch.univariate.base.ARCHModelResult.forecast (Python method) — Construct forecasts from estimated model."><code class="xref py py-meth docutils literal notranslate"><span class="pre">forecast()</span></code></a> returns a
-<a class="reference internal" href="generated/arch.univariate.base.ARCHModelForecast.html#arch.univariate.base.ARCHModelForecast" title="arch.univariate.base.ARCHModelForecast (Python class) — Container for forecasts from an ARCH Model."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARCHModelForecast</span></code></a> object with has 3 core
-attributes and 1 which may be useful when using simulation- or bootstrap-based
-forecasts.</p>
+<a class="reference internal" href="generated/arch.univariate.base.ARCHModelForecast.html#arch.univariate.base.ARCHModelForecast" title="arch.univariate.base.ARCHModelForecast (Python class) — Container for forecasts from an ARCH Model."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARCHModelForecast</span></code></a> object with three core
+attributes. The <code class="docutils literal notranslate"><span class="pre">simulations</span></code> attribute holds the simulated paths for
+simulation- and bootstrap-based forecasts.</p>
 <p>The three core attributes are</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">mean</span></code> - The forecast conditional mean.</p></li>
@@ -1450,10 +1461,12 @@ This will differ from <code class="docutils literal notranslate"><span class="pr
 is aligned so that the Date column is the final data used to generate the
 forecast, so that <code class="docutils literal notranslate"><span class="pre">h.1</span></code> in row <code class="docutils literal notranslate"><span class="pre">2013-12-31</span></code> is the one-step ahead forecast
 made using data <strong>up to and including</strong> December 31, 2013.</p>
-<p>By default forecasts are only produced for observations after the final
-observation used to estimate the model.</p>
+<p>In this example, <code class="docutils literal notranslate"><span class="pre">start=split_date</span></code> selects January 4, 2010, the first
+observation on or after the split date. With <code class="docutils literal notranslate"><span class="pre">reindex=True</span></code>, the earlier
+rows are included and filled with <code class="docutils literal notranslate"><span class="pre">NaN</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">day</span> <span class="o">=</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">forecasts</span><span class="o">.</span><span class="n">variance</span><span class="p">[</span><span class="n">split_date</span> <span class="o">-</span> <span class="mi">5</span> <span class="o">*</span> <span class="n">day</span><span class="p">:</span><span class="n">split_date</span> <span class="o">+</span> <span class="mi">5</span> <span class="o">*</span> <span class="n">day</span><span class="p">])</span>
+<span class="n">padded</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">forecast</span><span class="p">(</span><span class="n">horizon</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="n">split_date</span><span class="p">,</span> <span class="n">reindex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">padded</span><span class="o">.</span><span class="n">variance</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">split_date</span> <span class="o">-</span> <span class="mi">5</span> <span class="o">*</span> <span class="n">day</span><span class="p">:</span><span class="n">split_date</span> <span class="o">+</span> <span class="mi">5</span> <span class="o">*</span> <span class="n">day</span><span class="p">])</span>
 </code></pre></div>
 </div>
 <p>which produces</p>
@@ -1468,8 +1481,10 @@ observation used to estimate the model.</p>
 <span class="mi">2010</span><span class="o">-</span><span class="mi">01</span><span class="o">-</span><span class="mi">06</span>  <span class="mf">0.649343</span>  <span class="mf">0.655728</span>  <span class="mf">0.662070</span>  <span class="mf">0.668369</span>  <span class="mf">0.674625</span>
 </code></pre></div>
 </div>
-<p>The output will always have as many rows as the data input.  Values
-that are not forecast are <code class="docutils literal notranslate"><span class="pre">nan</span></code> filled.</p>
+<p>Each table has one column per forecast step. The row count depends on
+<code class="docutils literal notranslate"><span class="pre">start</span></code> and <code class="docutils literal notranslate"><span class="pre">reindex</span></code>. With target alignment, each column is shifted by
+its forecast horizon within the output index, leaving <code class="docutils literal notranslate"><span class="pre">NaN</span></code> wherever there
+is no forecast for that target and horizon.</p>
 <h2 id="forecasting-after-new-data-arrive"><span id="forecasting-append"></span>Forecasting After New Data Arrive<a class="headerlink" href="#forecasting-after-new-data-arrive" title="Link to this heading">¶</a></h2>
 <p>Models do not need to be re-estimated each time new data are available.
 <a class="reference internal" href="generated/generated/arch.univariate.HARX.append.html#arch.univariate.HARX.append" title="arch.univariate.HARX.append (Python method) — Append observations to the model in-place."><code class="xref py py-meth docutils literal notranslate"><span class="pre">append()</span></code></a> adds observations to a model
@@ -1483,6 +1498,12 @@ from the latest observation using parameters estimated previously.</p>
 <span class="n">forecasts</span> <span class="o">=</span> <span class="n">am</span><span class="o">.</span><span class="n">forecast</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">reindex</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
 </div>
+<p>Immediately after <code class="docutils literal notranslate"><span class="pre">fit</span></code>, <code class="docutils literal notranslate"><span class="pre">am.forecast</span></code> and <code class="docutils literal notranslate"><span class="pre">res.forecast</span></code> have the same
+default origin, the last observation used in estimation, even if <code class="docutils literal notranslate"><span class="pre">last_obs</span></code>
+excluded later observations. <code class="docutils literal notranslate"><span class="pre">append</span></code> resets the sample of the model to all of
+the data, so <code class="docutils literal notranslate"><span class="pre">am.forecast</span></code> then starts at the last observation added. <code class="docutils literal notranslate"><span class="pre">res</span></code>
+keeps the sample of its fit, and the default origin of <code class="docutils literal notranslate"><span class="pre">res.forecast</span></code> does not
+change.</p>
 <p>The type of the new data must be the same as the type used to construct the
 model. If the model was constructed using a pandas <code class="docutils literal notranslate"><span class="pre">Series</span></code>, the index of
 the new data must follow the index of the existing data. Individual

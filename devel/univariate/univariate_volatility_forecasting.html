@@ -23,7 +23,7 @@
     
   
       
-        <title>Volatility Forecasting - arch v9.0.1 (+87)</title>
+        <title>Volatility Forecasting - arch v9.0.1 (+151)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+87)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+87)
+            arch v9.0.1 (+151)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+87)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+87)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+87)
+    arch v9.0.1 (+151)
   </label>
   
     <div class="md-nav__source">
@@ -1491,7 +1491,7 @@
 <li><p>Simulation-based</p></li>
 <li><p>Bootstrap-based</p></li>
 </ul>
-<p>Be default forecasts will only be produced for the final observation in the sample so that they are out-of-sample.</p>
+<p>When the model is fitted to the full input series, the default forecast uses the final observation as the origin.</p>
 <p>Forecasts start with specifying the model and estimating parameters.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span><code>[3]:
@@ -1528,8 +1528,8 @@ Optimization terminated successfully    (Exit mode 0)
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">mean</span></code> - The forecast means</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">residual_variance</span></code> - The forecast residual variances, that is <span class="math notranslate nohighlight">\(E_t[\epsilon_{t+h}^2]\)</span></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">variance</span></code> - The forecast variance of the process, <span class="math notranslate nohighlight">\(E_t[r_{t+h}^2]\)</span>. The variance will differ from the residual variance whenever the model has mean dynamics, e.g., in an AR process.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">simulations</span></code> - An object that contains detailed information about the simulations used to generate forecasts. Only used if the forecast <code class="docutils literal notranslate"><span class="pre">method</span></code> is set to <code class="docutils literal notranslate"><span class="pre">'simulation'</span></code> or <code class="docutils literal notranslate"><span class="pre">'bootstrap'</span></code>. If using <code class="docutils literal notranslate"><span class="pre">'analytical'</span></code> (the default), this is <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">variance</span></code> - The forecast conditional variance of the process, <span class="math notranslate nohighlight">\(\operatorname{Var}_t(r_{t+h})\)</span>. It can differ from the residual variance at horizons greater than one when the mean model has dynamics, as in an AR process.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">simulations</span></code> - An object that contains the simulated paths for <code class="docutils literal notranslate"><span class="pre">method='simulation'</span></code> or <code class="docutils literal notranslate"><span class="pre">method='bootstrap'</span></code>. For <code class="docutils literal notranslate"><span class="pre">method='analytic'</span></code> (the default), the path arrays are <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
 </ul>
 <p>The three main outputs are all returned in <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>s with columns of the form <code class="docutils literal notranslate"><span class="pre">h.#</span></code> where <code class="docutils literal notranslate"><span class="pre">#</span></code> is the number of steps ahead. That is, <code class="docutils literal notranslate"><span class="pre">h.1</span></code> corresponds to one-step ahead forecasts while <code class="docutils literal notranslate"><span class="pre">h.10</span></code> corresponds to 10-steps ahead.</p>
 <p>The default forecast only produces 1-step ahead forecasts.</p>
@@ -1581,8 +1581,7 @@ Date
 </div>
 <h2 id="Alternative-Forecast-Generation-Schemes">Alternative Forecast Generation Schemes<a class="headerlink" href="#Alternative-Forecast-Generation-Schemes" title="Link to this heading">¶</a></h2>
 <h3 id="Fixed-Window-Forecasting">Fixed Window Forecasting<a class="headerlink" href="#Fixed-Window-Forecasting" title="Link to this heading">¶</a></h3>
-<p>Fixed-windows forecasting uses data up to a specified date to generate all forecasts after that date. This can be implemented by passing the entire data in when initializing the model and then using <code class="docutils literal notranslate"><span class="pre">last_obs</span></code> when calling <code class="docutils literal notranslate"><span class="pre">fit</span></code>. <code class="docutils literal notranslate"><span class="pre">forecast()</span></code> will, by default, produce forecasts after this final date.</p>
-<p><strong>Note</strong> <code class="docutils literal notranslate"><span class="pre">last_obs</span></code> follow Python sequence rules so that the actual date in <code class="docutils literal notranslate"><span class="pre">last_obs</span></code> is not in the sample.</p>
+<p>Fixed-window forecasting uses the same fitted parameters at every forecast origin. Pass the entire series when initializing the model and set <code class="docutils literal notranslate"><span class="pre">last_obs</span></code> in <code class="docutils literal notranslate"><span class="pre">fit</span></code> to mark the end of the estimation sample. The cutoff is exclusive, so the first default forecast origin is the final observation before <code class="docutils literal notranslate"><span class="pre">last_obs</span></code>.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span><code>[7]:
 </code></pre></div>
@@ -1776,13 +1775,13 @@ Date
 </div>
 <h2 id="TARCH">TARCH<a class="headerlink" href="#TARCH" title="Link to this heading">¶</a></h2>
 <h3 id="Analytical-Forecasts">Analytical Forecasts<a class="headerlink" href="#Analytical-Forecasts" title="Link to this heading">¶</a></h3>
-<p>All ARCH-type models have one-step analytical forecasts. Longer horizons only have closed forms for specific models. TARCH models do not have closed-form (analytical) forecasts for horizons larger than 1, and so simulation or bootstrapping is required. Attempting to produce forecasts for horizons larger than 1 using <code class="docutils literal notranslate"><span class="pre">method='analytical'</span></code> results in a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">o=1</span></code>, <code class="docutils literal notranslate"><span class="pre">power=1.0</span></code> specifies TARCH/ZARCH and <code class="docutils literal notranslate"><span class="pre">power=2.0</span></code> specifies GJR-GARCH in this example. TARCH supports one-step analytical forecasts. For TARCH, <code class="docutils literal notranslate"><span class="pre">method='analytic'</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when <code class="docutils literal notranslate"><span class="pre">horizon</span></code> is greater than one. Use simulation or bootstrap for those horizons.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span><code>[12]:
 </code></pre></div>
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># TARCH specification</span>
-<span class="n">am</span> <span class="o">=</span> <span class="n">arch_model</span><span class="p">(</span><span class="n">returns</span><span class="p">,</span> <span class="n">vol</span><span class="o">=</span><span class="s2">"garch"</span><span class="p">,</span> <span class="n">power</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">o</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">q</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">am</span> <span class="o">=</span> <span class="n">arch_model</span><span class="p">(</span><span class="n">returns</span><span class="p">,</span> <span class="n">vol</span><span class="o">=</span><span class="s2">"garch"</span><span class="p">,</span> <span class="n">power</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">o</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">q</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">res</span> <span class="o">=</span> <span class="n">am</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">update_freq</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 <span class="n">forecasts</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">forecast</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">forecasts</span><span class="o">.</span><span class="n">variance</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
@@ -1794,19 +1793,19 @@ Date
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-Iteration:      5,   Func. Count:     40,   Neg. LLF: 6846.49553591053
-Iteration:     10,   Func. Count:     75,   Neg. LLF: 6822.883180457694
+Iteration:      5,   Func. Count:     45,   Neg. LLF: 6829.0339539643355
+Iteration:     10,   Func. Count:     79,   Neg. LLF: 6799.178665789506
 Optimization terminated successfully    (Exit mode 0)
-            Current function value: 6822.882823410691
-            Iterations: 13
-            Function evaluations: 93
-            Gradient evaluations: 13
-h.1    3.010188
+            Current function value: 6799.178521117141
+            Iterations: 15
+            Function evaluations: 109
+            Gradient evaluations: 14
+h.1    3.129167
 Name: 2018-12-31 00:00:00, dtype: float64
 </pre></div></div>
 </div>
 <h3 id="Simulation-Forecasts">Simulation Forecasts<a class="headerlink" href="#Simulation-Forecasts" title="Link to this heading">¶</a></h3>
-<p>When using simulation- or bootstrap-based forecasts, an additional attribute of an <code class="docutils literal notranslate"><span class="pre">ARCHModelForecast</span></code> object is meaningful – <code class="docutils literal notranslate"><span class="pre">simulation</span></code>.</p>
+<p>Use the <code class="docutils literal notranslate"><span class="pre">simulations</span></code> attribute to inspect the paths behind a simulation-based forecast.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span><code>[13]:
 </code></pre></div>
@@ -1847,7 +1846,7 @@ Name: 2018-12-31 00:00:00, dtype: float64
 <span class="n">lines</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">sims</span><span class="o">.</span><span class="n">residual_variances</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">::</span><span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#9cb2d6"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
 <span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_label</span><span class="p">(</span><span class="s2">"Simulated path"</span><span class="p">)</span>
 <span class="n">line</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">forecasts</span><span class="o">.</span><span class="n">variance</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#002868"</span><span class="p">)</span>
-<span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_label</span><span class="p">(</span><span class="s2">"Expected variance"</span><span class="p">)</span>
+<span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_label</span><span class="p">(</span><span class="s2">"Estimated expected variance"</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span><span class="o">.</span><span class="n">set_xticks</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
 <span class="n">legend</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
@@ -1862,7 +1861,7 @@ Name: 2018-12-31 00:00:00, dtype: float64
 </div>
 </div>
 <h3 id="Bootstrap-Forecasts">Bootstrap Forecasts<a class="headerlink" href="#Bootstrap-Forecasts" title="Link to this heading">¶</a></h3>
-<p>Bootstrap-based forecasts are nearly identical to simulation-based forecasts except that the values used to simulate the process are computed from historical data rather than using the assumed distribution of the residuals. Forecasts produced using this method also return an <code class="docutils literal notranslate"><span class="pre">ARCHModelForecastSimulation</span></code> containing information about the simulated paths.</p>
+<p>Bootstrap forecasts draw from the standardized residuals available at each origin. For this constant-mean model, the first forecast origin must have at least 100 preceding residuals. The horizon must be strictly less than 20% of the number of residuals preceding that origin. Inspect the paths through the <code class="docutils literal notranslate"><span class="pre">simulations</span></code> attribute.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span><code>[15]:
 </code></pre></div>
@@ -1873,7 +1872,7 @@ Name: 2018-12-31 00:00:00, dtype: float64
 <span class="n">lines</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">sims</span><span class="o">.</span><span class="n">residual_variances</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">::</span><span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#9cb2d6"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
 <span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_label</span><span class="p">(</span><span class="s2">"Simulated path"</span><span class="p">)</span>
 <span class="n">line</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">forecasts</span><span class="o">.</span><span class="n">variance</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#002868"</span><span class="p">)</span>
-<span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_label</span><span class="p">(</span><span class="s2">"Expected variance"</span><span class="p">)</span>
+<span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_label</span><span class="p">(</span><span class="s2">"Estimated expected variance"</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span><span class="o">.</span><span class="n">set_xticks</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
 <span class="n">legend</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
