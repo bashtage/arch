@@ -2885,3 +2885,143 @@ def test_garch_starting_values_score_distinct_candidates(setup, p, o, q, expecte
     num_scored, num_distinct = len(scored), len(set(scored))
     assert num_scored == expected
     assert num_distinct == expected
+
+
+@pytest.mark.parametrize(
+    ("p", "o", "q", "t"),
+    [
+        (5, 0, 1, 3),
+        (1, 5, 1, 3),
+        (1, 0, 5, 3),
+        (4, 5, 6, 2),
+        (4, 0, 1, 1),
+        (4, 0, 1, 3),
+    ],
+)
+def test_egarch_simulation_forecast_short_sample(p, o, q, t):
+    egarch = EGARCH(p=p, o=o, q=q)
+    params = np.concatenate(
+        (
+            [0.05],
+            np.full(p, 0.1 / max(p, 1)),
+            np.full(o, -0.05 / max(o, 1)),
+            np.full(q, 0.7 / max(q, 1)),
+        )
+    )
+    resids = np.linspace(-0.5, 0.7, t)
+    backcast = egarch.backcast(resids)
+    var_bounds = egarch.variance_bounds(resids)
+
+    horizon = 3
+    simulations = 6
+    rng = np.random.default_rng(12345)
+    draws = rng.standard_normal((t, simulations, horizon))
+    call_idx = 0
+
+    def deterministic_rng(shape):
+        nonlocal call_idx
+        out = draws[call_idx]
+        assert out.shape == shape
+        call_idx += 1
+        return out
+
+    sim = egarch.forecast(
+        params,
+        resids,
+        backcast,
+        var_bounds,
+        start=0,
+        horizon=horizon,
+        method="simulation",
+        simulations=simulations,
+        rng=deterministic_rng,
+    )
+    analytic = egarch.forecast(
+        params, resids, backcast, var_bounds, start=0, horizon=1, method="analytic"
+    )
+
+    assert sim.forecasts.shape == (t, horizon)
+    assert sim.forecast_paths is not None
+    assert sim.shocks is not None
+    assert sim.forecast_paths.shape == (t, simulations, horizon)
+    assert sim.shocks.shape == (t, simulations, horizon)
+    assert np.all(np.isfinite(sim.forecast_paths))
+    assert np.all(sim.forecast_paths > 0.0)
+    assert_allclose(
+        sim.forecast_paths[:, :, 0],
+        np.tile(analytic.forecasts, (1, simulations)),
+        rtol=1e-12,
+    )
+
+    # Verify multi-step paths directly against the EGARCH recursion with
+    # backcast / unconditional initial values for pre-sample lags.
+    sigma2 = np.zeros(t)
+    egarch.compute_variance(params, resids, sigma2, backcast, var_bounds)
+    lnsigma2 = np.log(sigma2)
+    std_e = resids / np.sqrt(sigma2)
+    sqrt2pi = np.sqrt(2.0 / np.pi)
+
+    expected_paths = np.empty((t, simulations, horizon))
+    for origin in range(t):
+        for s in range(simulations):
+            hist_lnsigma2 = list(lnsigma2[: origin + 1])
+            hist_e = list(std_e[: origin + 1])
+            for h in range(horizon):
+                val = params[0]
+                loc = 1
+                for k in range(p):
+                    idx = origin + h - k
+                    abs_e_lag = abs(hist_e[idx]) if idx >= 0 else sqrt2pi
+                    val += params[loc] * (abs_e_lag - sqrt2pi)
+                    loc += 1
+                for k in range(o):
+                    idx = origin + h - k
+                    e_lag = hist_e[idx] if idx >= 0 else 0.0
+                    val += params[loc] * e_lag
+                    loc += 1
+                for k in range(q):
+                    idx = origin + h - k
+                    lns2_lag = hist_lnsigma2[idx] if idx >= 0 else backcast
+                    val += params[loc] * lns2_lag
+                    loc += 1
+                hist_lnsigma2.append(val)
+                hist_e.append(draws[origin, s, h])
+                expected_paths[origin, s, h] = np.exp(val)
+
+    assert_allclose(sim.forecast_paths, expected_paths, rtol=1e-12)
+    assert_allclose(sim.forecasts, expected_paths.mean(axis=1), rtol=1e-12)
+    assert_allclose(sim.shocks, np.sqrt(expected_paths) * draws, rtol=1e-12)
+
+
+def test_egarch_bootstrap_forecast_short_sample():
+    p, o, q = 105, 0, 1
+    t = 102
+    start = 100
+    egarch = EGARCH(p=p, o=o, q=q)
+    params = np.concatenate(([0.05], np.full(p, 0.1 / p), [0.7]))
+    resids = np.random.default_rng(42).standard_normal(t)
+    backcast = egarch.backcast(resids)
+    var_bounds = egarch.variance_bounds(resids)
+
+    boot = egarch.forecast(
+        params,
+        resids,
+        backcast,
+        var_bounds,
+        start=start,
+        horizon=1,
+        method="bootstrap",
+        simulations=5,
+        random_state=RandomState(0),
+    )
+    analytic = egarch.forecast(
+        params, resids, backcast, var_bounds, start=start, horizon=1, method="analytic"
+    )
+
+    assert boot.forecasts.shape == (t - start, 1)
+    assert boot.forecast_paths is not None
+    assert_allclose(
+        boot.forecast_paths[:, :, 0],
+        np.tile(analytic.forecasts, (1, 5)),
+        rtol=1e-12,
+    )

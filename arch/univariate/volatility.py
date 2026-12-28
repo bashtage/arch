@@ -3538,9 +3538,11 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         abs_e_mat = np.full((t, m), np.sqrt(2 / np.pi))
 
         for i in range(m):
-            lnsigma2_mat[m - i - 1 :, i] = lnsigma2[: (t - (m - 1) + i)]
-            e_mat[m - i - 1 :, i] = e[: (t - (m - 1) + i)]
-            abs_e_mat[m - i - 1 :, i] = np.absolute(e[: (t - (m - 1) + i)])
+            offset = m - i - 1
+            if offset < t:
+                lnsigma2_mat[offset:, i] = lnsigma2[: t - offset]
+                e_mat[offset:, i] = e[: t - offset]
+                abs_e_mat[offset:, i] = np.absolute(e[: t - offset])
 
         paths = np.empty((t - start, simulations, horizon))
         shocks = np.empty((t - start, simulations, horizon))
