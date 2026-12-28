@@ -97,6 +97,10 @@ Performance
   now continue the fitted variance process. The effect fades as the origin moves away
   from the start of the sample, and forecasts do not change when ``fit`` is called
   without ``backcast``. Contributed by bycorekci (:issue:`1042`, :issue:`1053`).
+- Fixed underflow in simulations from :class:`~arch.univariate.GeneralizedError` at
+  large shape parameters, which set some draws to exactly 0. The draws change at every
+  shape parameter, so GED simulations and simulation-based forecasts with a fixed seed
+  give different values from 9.0. Contributed by israelcervantes31416 (:issue:`1058`).
 
 Bug fixes
 ~~~~~~~~~
