@@ -1439,7 +1439,7 @@ class CanonicalCointegratingReg(FullyModifiedOLS):
         scale = 1.0 if not df_adjust else nobs / (nobs - nvar)
         omega_112 = scale * (omega_11 - omega_12 @ omega_22_inv @ omega_12.T)
         param_cov = omega_112 * np.linalg.inv(z_star.T @ z_star)
-        with_trend = add_trend(self._x.iloc[:10], self._trend)
+        with_trend = add_trend(self._x, trend=self._trend)
         assert isinstance(with_trend, pd.DataFrame)
         cols = with_trend.columns
         params = Series(params.squeeze(), index=cols, name="params")
