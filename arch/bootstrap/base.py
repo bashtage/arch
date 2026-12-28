@@ -2070,6 +2070,13 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         self._num_args = len(args)
         self._num_arg_items = [len(arg) for arg in args]
         self._num_kw_items = {key: len(kwargs[key]) for key in self._kwargs}
+        pos_indices: list[Int64Array1D] = [
+            np.arange(n, dtype=np.int64) for n in self._num_arg_items
+        ]
+        kw_indices: dict[str, Int64Array1D] = {
+            key: np.arange(n, dtype=np.int64) for key, n in self._num_kw_items.items()
+        }
+        self._index = pos_indices, kw_indices
 
     def update_indices(
         self,
@@ -2588,6 +2595,9 @@ class MovingBlockBootstrap(CircularBlockBootstrap):
         check_int("block_size", self._block_size, lower=1, upper=self._num_items)
 
     def update_indices(self) -> Int64Array1D:
+        if self.block_size > self._num_items:
+            # A direct call skips the check made when the iteration starts
+            self._check_sampling()
         num_blocks = self._num_items // self.block_size
         if num_blocks * self.block_size < self._num_items:
             num_blocks += 1

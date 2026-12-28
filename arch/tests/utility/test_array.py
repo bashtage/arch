@@ -298,6 +298,24 @@ def test_parse_dataframe():
     assert out[1].shape == (0,)
 
 
+@pytest.mark.parametrize(
+    ("x", "expected_index"),
+    [
+        (np.array([5.0]), np.array([0])),
+        (np.array([[5.0]]), np.array([0])),
+        (np.array(5.0), np.array([0])),
+        (np.array([]), np.array([], dtype=int)),
+        (np.empty((0, 2)), np.array([], dtype=int)),
+    ],
+    ids=["1d-single", "2d-single", "0d-scalar", "1d-empty", "2d-empty"],
+)
+def test_parse_dataframe_single_and_empty_arrays(x, expected_index):
+    names, index = parse_dataframe(x, "x")
+    assert names == ["x"]
+    assert isinstance(index, np.ndarray)
+    assert_equal(index, expected_index)
+
+
 def test_implicit_constant(rng):
     x = rng.standard_normal((1000, 2))
     assert not implicit_constant(x)
@@ -566,6 +584,43 @@ def test_find_index():
 
     idx = find_index(df, 1)
     assert idx == 1
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "2020-01-02",
+        Timestamp("2020-01-02"),
+        dt.datetime(2020, 1, 2),
+        np.datetime64("2020-01-02"),
+    ],
+)
+def test_find_index_duplicate_dates(query):
+    dup_index = DatetimeIndex(["2020-01-01", "2020-01-02", "2020-01-02", "2020-01-03"])
+    series = Series(np.arange(len(dup_index)), index=dup_index, name="test")
+    df = DataFrame(series)
+
+    msg = r"index must be a unique date in the index of s \(appears 2 times\); got "
+    with pytest.raises(ValueError, match=msg):
+        find_index(series, query)
+    with pytest.raises(ValueError, match=msg):
+        find_index(df, query)
+
+    assert find_index(series, "2020-01-01") == 0
+    assert find_index(series, "2020-01-03") == 3
+    assert find_index(df, "2020-01-03") == 3
+    assert find_index(series, 1) == 1
+    assert find_index(series, -1) == 3
+
+
+def test_find_index_duplicate_dates_non_adjacent():
+    dup_index = DatetimeIndex(
+        ["2020-01-01", "2020-01-02", "2020-01-03", "2020-01-02", "2020-01-02"]
+    )
+    series = Series(np.arange(len(dup_index)), index=dup_index)
+    msg = r"index must be a unique date in the index of s \(appears 3 times\); got "
+    with pytest.raises(ValueError, match=msg):
+        find_index(series, "2020-01-02")
 
 
 def test_date_to_index_ndarray():

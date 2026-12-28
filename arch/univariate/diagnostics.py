@@ -53,10 +53,13 @@ def excess_kurtosis(std_resid: Sequence[float] | ArrayLike1D) -> float:
     """
     resids = _clean_std_resid(std_resid)
     demeaned = resids - resids.mean()
-    variance = np.mean(demeaned**2.0)
-    if variance == 0.0:
+    max_abs = float(np.max(np.abs(demeaned)))
+    if max_abs == 0.0:
         return np.nan
-    return float(np.mean(demeaned**4.0) / variance**2.0 - 3.0)
+    _, exp = np.frexp(max_abs)
+    scaled = np.ldexp(demeaned, -int(exp))
+    variance = np.mean(scaled**2.0)
+    return float(np.mean(scaled**4.0) / variance**2.0 - 3.0)
 
 
 def hill_estimator(

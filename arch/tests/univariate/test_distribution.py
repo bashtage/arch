@@ -414,3 +414,34 @@ def test_starting_values_non_finite_std_resid(dist, expected):
     assert_array_equal(dist.starting_values(std_resid), expected)
     std_resid[:50] = np.inf
     assert_array_equal(dist.starting_values(std_resid), expected)
+
+
+@pytest.mark.parametrize("n", range(7))
+@pytest.mark.parametrize(
+    "z",
+    [-np.inf, -1e300, -1e150, -50.0, 50.0, 1e150, 1e300, np.inf],
+)
+def test_normal_partial_moment_extreme_bounds(n, z):
+    dist = Normal()
+    expected = dist.moment(n) if z > 0 else 0.0
+    with np.errstate(divide="raise", over="raise", invalid="raise"):
+        actual = dist.partial_moment(n, z)
+    assert_allclose(actual, expected, atol=1e-15, rtol=1e-15)
+
+
+@pytest.mark.parametrize("z", [-3.0, -1.5, 0.0, 1.5, 3.0])
+def test_normal_partial_moment_finite_bounds(z):
+    dist = Normal()
+    phi = stats.norm.pdf(z)
+    Phi = stats.norm.cdf(z)
+    expected = {
+        0: Phi,
+        1: -phi,
+        2: Phi - z * phi,
+        3: -(z**2 + 2) * phi,
+        4: 3 * Phi - (z**3 + 3 * z) * phi,
+        5: -(z**4 + 4 * z**2 + 8) * phi,
+        6: 15 * Phi - (z**5 + 5 * z**3 + 15 * z) * phi,
+    }
+    for n, ref in expected.items():
+        assert_allclose(dist.partial_moment(n, z), ref, atol=1e-14, rtol=1e-13)

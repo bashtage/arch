@@ -1451,6 +1451,48 @@ def test_rsquared_adj_zero_mean():
     assert res.rsquared_adj == 0.0
 
 
+@pytest.mark.parametrize("vol_cls", [EWMAVariance, RiskMetrics2006])
+def test_rsquared_adj_zero_df_resid(vol_cls):
+    # nobs == num_params yields df_resid == 0 when vol and dist have 0 params
+    y = np.array([1.0, 2.0])
+    x = np.array([[1.0], [2.0]])
+    mod = LS(y, x=x, volatility=vol_cls(), distribution=Normal(), rescale=False)
+    res = mod.fit(disp=DISPLAY, backcast=1.0)
+    assert res.nobs == res.model.num_params
+    assert np.isnan(res.rsquared_adj)
+    summary = str(res.summary())
+    assert "Adj. R-squared:" in summary
+    assert "Df Residuals:" in summary
+
+
+@pytest.mark.parametrize("constant", [True, False])
+def test_rsquared_adj_zero_df_resid_single_obs_and_uncentered(constant):
+    if constant:
+        mod = ConstantMean(
+            np.array([1.5]),
+            volatility=EWMAVariance(),
+            distribution=Normal(),
+        )
+        res = mod.fit(disp=DISPLAY, backcast=1.0, cov_type="classic")
+    else:
+        y = np.array([1.0, 2.0])
+        x = np.array([[1.0, 0.0], [0.0, 2.0]])
+        mod = LS(
+            y,
+            x=x,
+            constant=False,
+            volatility=FixedVariance(np.ones(2), unit_scale=True),
+            distribution=Normal(),
+            rescale=False,
+        )
+        res = mod.fit(disp=DISPLAY, cov_type="classic")
+    assert res.nobs == res.model.num_params
+    assert np.isnan(res.rsquared_adj)
+    summary = str(res.summary())
+    assert "Adj. R-squared:" in summary
+    assert "nan" in summary.lower()
+
+
 def test_r2_centered():
     y = np.random.RandomState(20261109).standard_normal(50)
     assert ConstantMean(y)._r2_centered
@@ -1774,3 +1816,25 @@ def test_fit_with_exact_constraint_jacobian(monkeypatch):
     ref = arch_model(y).fit(disp=False)
     assert_allclose(res.params, ref.params, rtol=1e-4)
     assert res.loglikelihood >= ref.loglikelihood - 1e-9 * abs(ref.loglikelihood)
+
+
+@pytest.mark.parametrize(
+    ("model_cls", "lags", "params"),
+    [
+        (HARX, [1, 5], [0.1, 0.2, 0.3, 1.0]),
+        (ARX, 4, [0.1, 0.2, 0.1, 0.05, 0.05, 1.0]),
+    ],
+    ids=["HARX", "ARX"],
+)
+@pytest.mark.parametrize(("nobs", "burn"), [(2, 0), (2, 1), (1, 2)])
+def test_simulate_short_path_vector_initial_value(model_cls, lags, params, nobs, burn):
+    mod = model_cls(lags=lags)
+    max_lag = int(np.max(mod._lags))
+    initial = np.arange(1.0, max_lag + 1.0)
+    sim = mod.simulate(params, nobs=nobs, burn=burn, initial_value=initial)
+    full = mod.simulate(params, nobs=max_lag + 2, burn=0, initial_value=initial)
+    assert sim.shape == (nobs, 3)
+    assert_allclose(sim["data"].to_numpy(), initial[burn : burn + nobs])
+    assert_allclose(
+        sim["data"].to_numpy(), full["data"].iloc[burn : burn + nobs].to_numpy()
+    )

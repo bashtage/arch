@@ -330,14 +330,16 @@ _QS_LAGS = r"""where :math:`z=\frac{h}{H}` for the lags :math:`h=0, 1, \ldots, T
     0 uses only lag 0."""
 
 
-def _bounded_lags(bandwidth: float) -> Float64Array:
+def _bounded_lags(bandwidth: float, nobs: int) -> Float64Array:
     """
     The lags h = 0, 1, ... with a positive weight in a kernel that is 0 beyond 1.
 
-    These are the lags smaller than bandwidth + 1, since the weight of lag h is
-    k(h / (bandwidth + 1)). A fractional bandwidth uses the lag floor(bandwidth) + 1.
+    These are the lags smaller than bandwidth + 1, capped at nobs since lags
+    at least nobs have no observation pairs. A fractional bandwidth uses the
+    lag floor(bandwidth) + 1.
     """
-    return np.arange(np.ceil(bandwidth + 1.0), dtype="double")
+    n_lags = int(min(float(np.ceil(bandwidth + 1.0)), nobs))
+    return np.arange(n_lags, dtype="double")
 
 
 def _kernel_substitution(
@@ -968,7 +970,8 @@ class Bartlett(CovarianceEstimator, metaclass=AbstractDocStringInheritor):
 
     def _weights(self) -> Float64Array:
         bw = self.bandwidth
-        return ((bw + 1 - _bounded_lags(bw)) / (bw + 1)).astype(float)
+        lags = _bounded_lags(bw, self._x.shape[0])
+        return ((bw + 1 - lags) / (bw + 1)).astype(float)
 
 
 _parzen_formula = """\
@@ -996,7 +999,7 @@ class Parzen(CovarianceEstimator, metaclass=AbstractDocStringInheritor):
 
     def _weights(self) -> Float64Array:
         bw = self.bandwidth
-        x = _bounded_lags(bw) / (bw + 1)
+        x = _bounded_lags(bw, self._x.shape[0]) / (bw + 1)
         w = np.empty_like(x)
         loc = x <= 0.5
         w[loc] = 1 - 6 * x[loc] ** 2 * (1 - x[loc])
@@ -1028,7 +1031,7 @@ class ParzenRiesz(CovarianceEstimator, metaclass=AbstractDocStringInheritor):
 
     def _weights(self) -> Float64Array:
         bw = self.bandwidth
-        x = _bounded_lags(bw) / (bw + 1)
+        x = _bounded_lags(bw, self._x.shape[0]) / (bw + 1)
         return 1 - x**2
 
 
@@ -1058,7 +1061,7 @@ class ParzenGeometric(CovarianceEstimator, metaclass=AbstractDocStringInheritor)
 
     def _weights(self) -> Float64Array:
         bw = self.bandwidth
-        x = _bounded_lags(bw) / (bw + 1)
+        x = _bounded_lags(bw, self._x.shape[0]) / (bw + 1)
         return 1 / (1 + x)
 
 
@@ -1086,7 +1089,7 @@ class ParzenCauchy(CovarianceEstimator, metaclass=AbstractDocStringInheritor):
 
     def _weights(self) -> Float64Array:
         bw = self.bandwidth
-        x = _bounded_lags(bw) / (bw + 1)
+        x = _bounded_lags(bw, self._x.shape[0]) / (bw + 1)
         return 1 / (1 + x**2)
 
 
@@ -1114,7 +1117,7 @@ class TukeyHamming(CovarianceEstimator, metaclass=AbstractDocStringInheritor):
 
     def _weights(self) -> Float64Array:
         bw = self.bandwidth
-        x = _bounded_lags(bw) / (bw + 1)
+        x = _bounded_lags(bw, self._x.shape[0]) / (bw + 1)
         return 0.54 + 0.46 * np.cos(np.pi * x)
 
 
@@ -1142,7 +1145,7 @@ class TukeyHanning(CovarianceEstimator, metaclass=AbstractDocStringInheritor):
 
     def _weights(self) -> Float64Array:
         bw = self.bandwidth
-        x = _bounded_lags(bw) / (bw + 1)
+        x = _bounded_lags(bw, self._x.shape[0]) / (bw + 1)
         return 0.5 + 0.5 * np.cos(np.pi * x)
 
 
@@ -1170,7 +1173,7 @@ class TukeyParzen(CovarianceEstimator, metaclass=AbstractDocStringInheritor):
 
     def _weights(self) -> Float64Array:
         bw = self.bandwidth
-        x = _bounded_lags(bw) / (bw + 1)
+        x = _bounded_lags(bw, self._x.shape[0]) / (bw + 1)
         return 0.436 + 0.564 * np.cos(np.pi * x)
 
 
@@ -1207,7 +1210,13 @@ class QuadraticSpectral(CovarianceEstimator, metaclass=AbstractDocStringInherito
         if bw > 0:
             x = np.arange(1, nobs) / bw
             z = 6 * np.pi * x / 5
-            w[1:] = 3 / z**2 * (np.sin(z) / z - np.cos(z))
+            # Near zero, sin(z) / z and cos(z) cancel. The first omitted
+            # Taylor term, z**8 / 1330560, is below 3e-17 for z < 0.05.
+            cut = np.searchsorted(z, 0.05)
+            z2 = z[:cut] ** 2
+            w[1 : cut + 1] = 1 - z2 * (1 / 10 - z2 * (1 / 280 - z2 / 15120))
+            z = z[cut:]
+            w[cut + 1 :] = 3 / z**2 * (np.sin(z) / z - np.cos(z))
         return w
 
 
