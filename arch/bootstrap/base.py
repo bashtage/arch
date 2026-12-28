@@ -1214,8 +1214,12 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         norm_quantiles = stats.norm.ppf(np.array([alpha, 1.0 - alpha]))
 
         if method == "norm":
-            lower = float(base + norm_quantiles[0] * std_err)
-            upper = float(base + norm_quantiles[1] * std_err)
+            if std_err == 0.0:
+                lower = float(base)
+                upper = float(base)
+            else:
+                lower = float(base + norm_quantiles[0] * std_err)
+                upper = float(base + norm_quantiles[1] * std_err)
         else:
             percentiles = np.array([alpha, 1.0 - alpha])
             if method in ("bc", "bca"):
@@ -1270,6 +1274,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         The interval widens as its size increases, so a bisection finds the
         smallest size. 60 steps find it to within 2**-60.
         """
+        if not np.isfinite(null):
+            return np.nan
         low = 0.0
         high = 1.0
         for _ in range(60):
@@ -1277,6 +1283,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             lower, upper = self._conf_int_parameter_from_estimates(
                 size, tail_name, method, param, bias, acceleration
             )
+            if np.isnan(lower) or np.isnan(upper):
+                return np.nan
             # The one-sided intervals have an infinite bound
             if lower <= null <= upper:
                 high = size
