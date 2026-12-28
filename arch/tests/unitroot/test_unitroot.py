@@ -896,9 +896,33 @@ def test_low_memory_singular():
     rng = np.random.default_rng(1234)
     x[:3] = rng.standard_normal()
     x[-3:] = rng.standard_normal()
-    match = "The maximum lag you are"
+    match = (
+        r"The maximum lag you are considering \(10\) results in an ADF regression "
+        r"with a\nsingular regressor matrix after including 3 lags"
+    )
     with pytest.raises(InfeasibleTestException, match=match):
         _ = ADF(x, max_lags=10, low_memory=True).stat
+
+
+def test_low_memory_singular_lag_count():
+    y = np.arange(1.0, 30.0)
+    match = (
+        r"The maximum lag you are considering \(3\) results in an ADF regression "
+        r"with a\nsingular regressor matrix after including 2 lags"
+    )
+    with pytest.raises(InfeasibleTestException, match=match):
+        _ = ADF(y, trend="n", max_lags=3, low_memory=True).stat
+    with pytest.raises(InfeasibleTestException, match=match):
+        _autolag_ols_low_memory(y, maxlag=3, trend="n", method="aic")
+
+    z = np.ones(20)
+    z[-1] = 2.0
+    match_lag1 = (
+        r"The maximum lag you are considering \(3\) results in an ADF regression "
+        r"with a\nsingular regressor matrix after including 1 lags"
+    )
+    with pytest.raises(InfeasibleTestException, match=match_lag1):
+        _ = ADF(z, trend="n", max_lags=3, low_memory=True).stat
 
 
 @pytest.mark.parametrize("method", ["aic", "bic", "t-stat", "maic"])

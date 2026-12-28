@@ -332,7 +332,7 @@ def _autolag_ols_low_memory(
             b = solve(xpx_sub, xpy[:i])
         except LinAlgError as exc:
             raise InfeasibleTestException(
-                singular_array_error.format(max_lags=maxlag, lag=m - i)
+                singular_array_error.format(max_lags=maxlag, lag=i - m)
             ) from exc
         sigma2[i - m] = squeeze(ypy - b.T @ xpx_sub @ b) / nobs
         if lower_method == "t-stat" and i > m:
