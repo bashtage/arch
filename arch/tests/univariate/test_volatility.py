@@ -677,7 +677,9 @@ def test_errors(setup):
     with pytest.raises(
         ValueError, match=r"tau0 must be a finite float greater than tau1 \(10\)"
     ):
-        RiskMetrics2006(tau0=1, tau1=10)
+        RiskMetrics2006(tau0=2, tau1=10)
+    with pytest.raises(ValueError, match=r"tau0 must be a finite float > 1; got 1"):
+        RiskMetrics2006(tau0=1, tau1=0.5, kmax=1)
     with pytest.raises(ValueError, match=r"tau1 must be a finite float > 0; got -10"):
         RiskMetrics2006(tau1=-10)
     with pytest.raises(
@@ -2581,3 +2583,62 @@ def test_garch_starting_values_score_distinct_candidates(setup, p, o, q, expecte
     num_scored, num_distinct = len(scored), len(set(scored))
     assert num_scored == expected
     assert num_distinct == expected
+
+
+@pytest.mark.parametrize(
+    ("tau0", "tau1", "kmax"),
+    [
+        (1.0, 0.5, 1),
+        (1, 0.5, 1),
+        (0.8, 0.4, 1),
+        (0.9, 0.2, 2),
+        (np.float64(1.0), 0.5, 1),
+    ],
+    ids=[
+        "float-one",
+        "int-one",
+        "lt-one-single",
+        "lt-one-multi",
+        "np-float64-one",
+    ],
+)
+def test_riskmetrics2006_rejects_tau0_le_one(tau0, tau1, kmax):
+    with pytest.raises(ValueError, match=r"tau0 must be a finite float > 1"):
+        RiskMetrics2006(tau0=tau0, tau1=tau1, kmax=kmax)
+
+
+@pytest.mark.parametrize(
+    ("tau0", "tau1", "kmax", "rho"),
+    [
+        (1.5, 0.5, 1, 1.4142135623730951),
+        (2.0, 0.5, 2, 1.5),
+    ],
+)
+def test_riskmetrics2006_valid_small_tau0(setup, tau0, tau1, kmax, rho):
+    rm = RiskMetrics2006(tau0=tau0, tau1=tau1, kmax=kmax, rho=rho)
+    weights = rm._ewma_combination_weights()
+    assert np.all(np.isfinite(weights))
+    assert np.all(weights >= 0.0)
+    assert weights[0] > 0.0
+    assert_allclose(weights.sum(), 1.0)
+    if kmax > 1:
+        assert np.all(np.diff(weights) <= 0.0)
+
+    parameters = np.array([])
+    backcast = rm.backcast(setup.resids)
+    var_bounds = rm.variance_bounds(setup.resids)
+    sigma2 = np.empty_like(setup.resids)
+    rm.compute_variance(parameters, setup.resids, sigma2, backcast, var_bounds)
+    assert np.all(np.isfinite(sigma2))
+    assert np.all(sigma2 > 0.0)
+
+    rng = Normal(seed=np.random.default_rng(12345))
+    sim_data, sim_var = rm.simulate(parameters, 50, rng.simulate([]))
+    assert np.all(np.isfinite(sim_data))
+    assert np.all(np.isfinite(sim_var))
+    assert np.all(sim_var > 0.0)
+
+    forecasts = rm.forecast(parameters, setup.resids, backcast, var_bounds, horizon=3)
+    assert forecasts.forecasts is not None
+    assert np.all(np.isfinite(forecasts.forecasts[-1]))
+    assert np.all(forecasts.forecasts[-1] > 0.0)

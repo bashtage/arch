@@ -155,19 +155,49 @@ add_good(EWMAVariance, "lam", [*FLOAT_GOOD, None, 0.94, np.float32(0.94), 0.001]
 
 # RiskMetrics2006
 TAU_GOOD = [2000, 2000.0, np.float32(2000.0), np.float64(2000.0), np.int64(2000)]
-add_bad(RiskMetrics2006, "tau0", [*FLOAT_BAD, (0.0, ValueError), (4.0, ValueError)])
+add_bad(
+    RiskMetrics2006,
+    "tau0",
+    [
+        *FLOAT_BAD,
+        (0.0, ValueError),
+        (0.5, ValueError),
+        (1.0, ValueError),
+        (4.0, ValueError),
+    ],
+)
 add_good(RiskMetrics2006, "tau0", TAU_GOOD)
 add_bad(RiskMetrics2006, "tau1", [*FLOAT_BAD, (0.0, ValueError), (-1.0, ValueError)])
-CONSTRUCTOR_ROWS.append(
-    Row(
-        "RiskMetrics2006",
-        make(RiskMetrics2006),
-        {"tau0": 1560, "tau1": 2000},
-        ValueError,
-        r"^tau0 must be a finite float greater than tau1 \(2000\); got 1560 \(int\)$",
-        id="RiskMetrics2006-tau0-not-above-tau1",
-        name="tau0",
-    )
+CONSTRUCTOR_ROWS.extend(
+    [
+        Row(
+            "RiskMetrics2006",
+            make(RiskMetrics2006),
+            {"tau0": 1560, "tau1": 2000},
+            ValueError,
+            r"^tau0 must be a finite float greater than tau1 \(2000\); got 1560 \(int\)$",
+            id="RiskMetrics2006-tau0-not-above-tau1",
+            name="tau0",
+        ),
+        Row(
+            "RiskMetrics2006",
+            make(RiskMetrics2006),
+            {"tau0": 1.0, "tau1": 0.5, "kmax": 1},
+            ValueError,
+            r"^tau0 must be a finite float > 1; got 1\.0 \(float\)$",
+            id="RiskMetrics2006-tau0-eq-one",
+            name="tau0",
+        ),
+        Row(
+            "RiskMetrics2006",
+            make(RiskMetrics2006),
+            {"tau0": 0.8, "tau1": 0.4, "kmax": 1},
+            ValueError,
+            r"^tau0 must be a finite float > 1; got 0\.8 \(float\)$",
+            id="RiskMetrics2006-tau0-lt-one",
+            name="tau0",
+        ),
+    ]
 )
 add_good(RiskMetrics2006, "tau1", [*FLOAT_GOOD, 1, 4.0])
 add_bad(RiskMetrics2006, "kmax", [*INT_BAD, *COUNT_BAD_1, (20, ValueError)])
