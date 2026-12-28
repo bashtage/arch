@@ -156,13 +156,12 @@ def _po_ztests(
     cv = phillips_ouliaris_cv(test_type, trend, yx.shape[1], yx.shape[0])
     pval = phillips_ouliaris_pval(test_stat, test_type, trend, yx.shape[1])
     _check_finite_statistic(test_stat, pval, "Phillips-Ouliaris")
-    x = xsection.model.exog
     return PhillipsOuliarisTestResults(
         test_stat,
         pval,
         cv,
         trend=trend,
-        order=x.shape[1] + 1,
+        order=yx.shape[1],
         xsection=xsection,
         test_type=test_type,
         kernel_est=cov_est,
