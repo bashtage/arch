@@ -101,6 +101,10 @@ Performance
   large shape parameters, which set some draws to exactly 0. The draws change at every
   shape parameter, so GED simulations and simulation-based forecasts with a fixed seed
   give different values from 9.0. Contributed by israelcervantes31416 (:issue:`1058`).
+- Fixed :func:`~arch.bootstrap.optimal_block_length` to use the same paired
+  observations in the lagged cross product and its normalization terms when
+  estimating autocorrelations. The estimated block lengths change for some ordinary
+  series, mostly short ones. Contributed by Fzufixer (:issue:`1059`, :issue:`1063`).
 
 Bug fixes
 ~~~~~~~~~
