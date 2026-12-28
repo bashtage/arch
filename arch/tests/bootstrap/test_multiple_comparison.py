@@ -1066,6 +1066,25 @@ def test_mcs_included_excluded_boundary(mcs_losses, method):
         assert sorted(mcs.included + mcs.excluded) == list(range(5))
 
 
+@pytest.mark.parametrize("method", ["r", "max"])
+def test_mcs_multiindex_columns(mcs_losses, method):
+    columns = pd.MultiIndex.from_tuples(
+        [("ar", 1), ("ar", 2), ("ma", 1), ("ma", 2), ("ma", 3)],
+        names=["model", "order"],
+    )
+    frame = pd.DataFrame(mcs_losses, columns=columns)
+    labeled = MCS(frame, 0.1, reps=100, seed=1, method=method)
+    labeled.compute()
+    reference = MCS(mcs_losses, 0.1, reps=100, seed=1, method=method)
+    reference.compute()
+
+    expected = reference.pvalues.copy()
+    expected.index = columns.take(expected.index)
+    assert_frame_equal(labeled.pvalues, expected)
+    assert labeled.included == sorted(columns[i] for i in reference.included)
+    assert labeled.excluded == sorted(columns[i] for i in reference.excluded)
+
+
 def test_mcs_included_excluded_boundary_frame(mcs_losses):
     losses = pd.DataFrame(mcs_losses, columns=list("abcde"))
     mcs = MCS(losses, 0.1, reps=100, seed=1)

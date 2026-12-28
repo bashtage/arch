@@ -417,13 +417,12 @@ class MCS(MultipleComparison):
             mcs.iloc[i, 1] = max_pval
         model_index = mcs.pop("Model index")
         if isinstance(self.losses, pd.DataFrame):
-            # Workaround for old pandas/numpy combination
-            # Preferred expression :
-            model_index = pd.Series(self.losses.columns[model_index])
-            # model_index = self.losses.iloc[:, model_index.to_numpy()].columns
-            # model_index = pd.Series(model_index)
-            model_index.name = "Model name"
-        mcs.index = pd.Index(model_index)
+            labels = self.losses.columns.take(model_index.to_numpy())
+            if not isinstance(labels, pd.MultiIndex):
+                labels = labels.rename("Model name")
+            mcs.index = labels
+        else:
+            mcs.index = pd.Index(model_index)
         return mcs
 
     def compute(self) -> None:
