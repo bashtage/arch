@@ -1438,7 +1438,7 @@ class ARCHModel(metaclass=ABCMeta):
         backcast: float | Float64Array1D | None = None,
         robust: bool = True,
     ) -> Float64Array:
-        """
+        r"""
         Compute parameter covariances using numerical derivatives.
 
         Parameters
@@ -1447,10 +1447,12 @@ class ARCHModel(metaclass=ABCMeta):
             Model parameters. Must have one finite element for each parameter of
             the model.
         backcast : float or array_like, optional
-            Value to use for pre-sample observations.  If not provided, the
-            backcast stored in the model is used and, if the model has none, it
-            is computed from the residuals. A float must be positive, and an
-            array must contain finite values.
+            Value to use for pre-sample observations. Should measure
+            :math:`\sigma^2_0` since model-specific non-linear transformations
+            are applied to the value before computing the variance recursions.
+            If not provided, the backcast stored in the model is used and, if
+            the model has none, it is computed from the residuals. A float must
+            be positive, and an array must contain finite values.
         robust : bool, optional
             Flag indicating whether to use robust standard errors (True) or
             classic MLE (False).
@@ -1483,6 +1485,8 @@ class ARCHModel(metaclass=ABCMeta):
             self._backcast = backcast
         elif backcast is None:
             backcast = self._backcast
+        else:
+            backcast = self.volatility.backcast_transform(backcast)
 
         kwargs = {
             "sigma2": np.zeros(resids.shape[0], dtype=float),

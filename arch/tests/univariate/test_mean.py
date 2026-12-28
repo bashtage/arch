@@ -1535,6 +1535,49 @@ def test_param_cov():
     assert cov.shape == (k, k)
 
 
+@pytest.mark.parametrize(
+    "volatility",
+    [
+        GARCH(p=1, o=0, q=1, power=1.0),
+        EGARCH(p=1, o=0, q=1),
+        RiskMetrics2006(),
+        FIGARCH(p=1, q=1, power=1.0),
+    ],
+    ids=["GARCH-power-1", "EGARCH", "RiskMetrics2006", "FIGARCH-power-1"],
+)
+@pytest.mark.parametrize("cov_type", ["robust", "classic"])
+def test_param_cov_backcast_transform(volatility, cov_type):
+    data = SP500.iloc[:400]
+    backcast = 4.0
+    mod = ConstantMean(data, volatility=volatility)
+    res = mod.fit(disp="off", cov_type=cov_type, backcast=backcast)
+    robust = cov_type == "robust"
+    cov = res.model.compute_param_cov(res.params, backcast=backcast, robust=robust)
+    assert_allclose(cov, res.param_cov.to_numpy())
+
+    # Passing an explicit backcast must also work when _backcast is unset
+    # without mutating _backcast.
+    res.model._backcast = None
+    cov_unset = res.model.compute_param_cov(
+        res.params, backcast=backcast, robust=robust
+    )
+    assert_allclose(cov_unset, res.param_cov.to_numpy())
+    assert res.model._backcast is None
+
+
+def test_param_cov_riskmetrics_backcast_array():
+    data = SP500.iloc[:400]
+    vol = RiskMetrics2006()
+    mod = ConstantMean(data, volatility=vol)
+    bc_vec = np.linspace(1.0, 4.0, vol.kmax)
+    res = mod.fit(disp="off", backcast=bc_vec)
+    cov = res.model.compute_param_cov(res.params, backcast=bc_vec)
+    assert_allclose(cov, res.param_cov.to_numpy())
+
+    with pytest.raises(ValueError, match=r"User backcast must be either"):
+        res.model.compute_param_cov(res.params, backcast=np.ones(vol.kmax + 1))
+
+
 @pytest.mark.skipif(not HAS_MATPLOTLIB, reason="matplotlib not installed")
 def test_plot_bad_index(agg_backend):
     import matplotlib.pyplot as plt  # noqa: PLC0415
