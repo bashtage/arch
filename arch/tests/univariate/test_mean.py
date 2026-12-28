@@ -1457,6 +1457,9 @@ def test_r2_centered():
     assert not ZeroMean(y)._r2_centered
     # An implicit constant in x also centers the r-squared
     assert LS(y, x=np.ones((50, 1)), constant=False)._r2_centered
+    assert not LS(y, x=np.zeros((50, 1)), constant=False)._r2_centered
+    x_collinear_const = np.column_stack([np.arange(50.0), np.arange(50.0), np.ones(50)])
+    assert LS(y, x=x_collinear_const, constant=False)._r2_centered
 
 
 def test_backcast_restricted(simulated_data):
