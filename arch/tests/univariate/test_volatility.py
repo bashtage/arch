@@ -1376,6 +1376,119 @@ def test_midas_asymmetric(setup):
         midas.simulate(parameters, setup.t, rng.simulate([]))
 
 
+@pytest.mark.parametrize("asym", [False, True])
+@pytest.mark.parametrize("nobs", [1, 5, 10, 21])
+def test_midas_forecast_short_sample_analytic(asym, nobs):
+    rng = RandomState(20250101 + nobs + int(asym))
+    resids = rng.standard_normal(nobs)
+    midas = MIDASHyperbolic(m=22, asym=asym)
+    params = np.array([0.1, 0.3, 0.6, 0.4]) if asym else np.array([0.1, 0.9, 0.4])
+    backcast = midas.backcast(resids)
+    var_bounds = midas.variance_bounds(resids)
+    horizon = 5
+
+    fcast = midas.forecast(
+        params, resids, backcast, var_bounds, horizon=horizon, start=0
+    )
+
+    weights = midas._weights(params)
+    arch = GARCH(p=22, o=22 if asym else 0, q=0)
+    arch_params = (
+        np.r_[params[0], params[1] * weights, params[2] * weights]
+        if asym
+        else np.r_[params[0], params[1] * weights]
+    )
+    expected = arch.forecast(
+        arch_params, resids, backcast, var_bounds, horizon=horizon, start=0
+    )
+    assert_allclose(fcast.forecasts, expected.forecasts, rtol=1e-12)
+
+    sigma2 = np.empty(nobs + 1)
+    midas.compute_variance(
+        params,
+        np.append(resids, 0.0),
+        sigma2,
+        backcast,
+        np.vstack([var_bounds, [[0.0, np.inf]]]),
+    )
+    assert_allclose(fcast.forecasts[:, 0], sigma2[1:], rtol=1e-12)
+
+    last_fcast = midas.forecast(
+        params, resids, backcast, var_bounds, horizon=horizon, start=nobs - 1
+    )
+    assert_allclose(last_fcast.forecasts, fcast.forecasts[-1:], rtol=1e-12)
+
+
+@pytest.mark.parametrize("asym", [False, True])
+@pytest.mark.parametrize("nobs", [1, 5, 10, 21])
+def test_midas_forecast_short_sample_simulation(asym, nobs):
+    data_rng = RandomState(20250202 + nobs + int(asym))
+    resids = data_rng.standard_normal(nobs)
+    midas = MIDASHyperbolic(m=22, asym=asym)
+    params = np.array([0.1, 0.3, 0.6, 0.4]) if asym else np.array([0.1, 0.9, 0.4])
+    backcast = midas.backcast(resids)
+    var_bounds = midas.variance_bounds(resids)
+    horizon = 5
+    simulations = 20
+
+    rng_midas = Normal(seed=RandomState(99)).simulate([])
+    fcast = midas.forecast(
+        params,
+        resids,
+        backcast,
+        var_bounds,
+        horizon=horizon,
+        start=0,
+        method="simulation",
+        simulations=simulations,
+        rng=rng_midas,
+    )
+
+    weights = midas._weights(params)
+    arch = GARCH(p=22, o=22 if asym else 0, q=0)
+    arch_params = (
+        np.r_[params[0], params[1] * weights, params[2] * weights]
+        if asym
+        else np.r_[params[0], params[1] * weights]
+    )
+    rng_arch = Normal(seed=RandomState(99)).simulate([])
+    expected = arch.forecast(
+        arch_params,
+        resids,
+        backcast,
+        var_bounds,
+        horizon=horizon,
+        start=0,
+        method="simulation",
+        simulations=simulations,
+        rng=rng_arch,
+    )
+    assert_allclose(fcast.forecasts, expected.forecasts, rtol=1e-12)
+    assert_allclose(fcast.forecast_paths, expected.forecast_paths, rtol=1e-12)
+    assert_allclose(fcast.shocks, expected.shocks, rtol=1e-12)
+
+
+@pytest.mark.parametrize("asym", [False, True])
+@pytest.mark.parametrize("method", ["analytic", "simulation"])
+def test_midas_model_forecast_short_sample(asym, method):
+    y = RandomState(20250303).standard_normal(10)
+    vol = MIDASHyperbolic(m=22, asym=asym)
+    params = (
+        np.array([0.05, 0.1, 0.3, 0.6, 0.4])
+        if asym
+        else np.array([0.05, 0.1, 0.9, 0.4])
+    )
+    res = ConstantMean(y, volatility=vol, distribution=Normal(seed=RandomState(7))).fix(
+        params
+    )
+    fcast = res.forecast(
+        horizon=4, start=0, method=method, simulations=20, reindex=False
+    )
+    assert fcast.variance.shape == (10, 4)
+    assert np.all(np.isfinite(fcast.variance.to_numpy()))
+    assert np.all(fcast.variance.to_numpy() > 0)
+
+
 @pytest.mark.parametrize("initial_value", [None, 1.0])
 def test_figarch(setup, initial_value):
     trunc_lag = 750

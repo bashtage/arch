@@ -2551,8 +2551,10 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         indicator[:m, :m] = 0.5
         sq_resids = resids**2.0
         for i in range(m):
-            resids2[m - i - 1 :, i] = sq_resids[: (t - (m - i - 1))]
-            indicator[m - i - 1 :, i] = resids[: (t - (m - i - 1))] < 0
+            offset = m - i - 1
+            if offset < t:
+                resids2[offset:, i] = sq_resids[: t - offset]
+                indicator[offset:, i] = resids[: t - offset] < 0
 
         return omega, aw, gw, resids2, indicator
 
