@@ -747,10 +747,13 @@ class Normal(Distribution, metaclass=AbstractDocStringInheritor):
             return nan
         elif n == 0:
             return stats.norm.cdf(z)
-        elif n == 1:
-            return -stats.norm.pdf(z)
-        # The term in the density is 0 at -inf and inf, and inf * 0 would be nan
-        boundary = -(z ** (n - 1)) * stats.norm.pdf(z) if np.isfinite(z) else 0.0
+        with np.errstate(over="ignore"):
+            pdf = stats.norm.pdf(z)
+        if n == 1:
+            return -pdf
+        # The density is 0 at +/-inf and underflows to 0 for |z| > 39; short-circuit
+        # to avoid inf * 0 (nan) and OverflowError from z ** (n - 1) for huge finite z.
+        boundary = 0.0 if pdf == 0.0 else -(z ** (n - 1)) * pdf
         return boundary + (n - 1) * Normal._normal_partial_moment(n - 2, z)
 
 
