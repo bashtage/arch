@@ -45,6 +45,29 @@ def test_hill_estimator_default_k():
     assert_allclose(hill_estimator(x), expected)
 
 
+def test_hill_estimator_default_k_with_zeros():
+    # Previously int(sqrt(nobs)) exceeded positive - 1 and raised ValueError
+    x = np.array([0.0] * 10 + [1.0, 2.0, 4.0])
+    expected = 1.0 / (np.log(4.0) - np.log(2.0))
+    assert_allclose(hill_estimator(x), expected)
+    assert_allclose(hill_estimator(x), hill_estimator(x, k=1))
+
+    # Minimal positive count (positive=2) padded with zeros so int(sqrt(nobs)) >= 2
+    x_min = np.array([0.0, 0.0, 1.0, 2.0])
+    assert_allclose(hill_estimator(x_min), 1.0 / (np.log(2.0) - np.log(1.0)))
+    assert_allclose(hill_estimator(x_min), hill_estimator(x_min, k=1))
+
+    # Leading/trailing zeros do not change default k when non-zero count is unchanged
+    nonzero = np.arange(1.0, 10.0)
+    padded = np.concatenate([np.zeros(20), nonzero])
+    assert_allclose(hill_estimator(padded), hill_estimator(nonzero))
+
+    # Verify the result method path as well
+    mod = ZeroMean(x, volatility=ConstantVariance(), distribution=Normal())
+    res = mod.fix(np.array([1.0]))
+    assert_allclose(res.hill_estimator(), hill_estimator(res.std_resid))
+
+
 def test_hill_estimator_invalid_k():
     x = np.arange(1.0, 10.0)
     with pytest.raises(ValueError, match=r"k must be an integer >= 1 or None; got 0"):

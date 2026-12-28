@@ -1919,9 +1919,9 @@ class ARCHModelFixedResult(_SummaryRepr):
         ----------
         k : int, optional
             Number of upper order statistics to use. If not provided, uses
-            ``int(sqrt(n))`` where ``n`` is the number of finite standardized
-            residuals. Must be at least 1 and less than the number of non-zero
-            finite standardized residuals.
+            ``int(sqrt(n))`` where ``n`` is the number of non-zero finite
+            standardized residuals. Must be at least 1 and less than the number
+            of non-zero finite standardized residuals.
 
         Returns
         -------
