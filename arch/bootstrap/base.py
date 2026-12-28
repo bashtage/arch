@@ -2046,6 +2046,13 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         self._num_args = len(args)
         self._num_arg_items = [len(arg) for arg in args]
         self._num_kw_items = {key: len(kwargs[key]) for key in self._kwargs}
+        pos_indices: list[Int64Array1D] = [
+            np.arange(n, dtype=np.int64) for n in self._num_arg_items
+        ]
+        kw_indices: dict[str, Int64Array1D] = {
+            key: np.arange(n, dtype=np.int64) for key, n in self._num_kw_items.items()
+        }
+        self._index = pos_indices, kw_indices
 
     def update_indices(
         self,

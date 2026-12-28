@@ -1513,6 +1513,62 @@ def test_unequal_reset():
     assert_equal(state[1], orig_state[1])
 
 
+def test_independent_samples_initial_index():
+    x = np.arange(5, dtype=float)
+    y = pd.Series(np.arange(3, dtype=float), index=["a", "b", "c"])
+    z = np.arange(8, dtype=float).reshape(4, 2)
+    w = pd.DataFrame({"c1": np.arange(2, dtype=float), "c2": [10.0, 20.0]})
+
+    bs = IndependentSamplesBootstrap(x, y, z=z, w=w, seed=0)
+    assert isinstance(bs.index, tuple)
+    pos_indices, kw_indices = bs.index
+    assert isinstance(pos_indices, list)
+    assert isinstance(kw_indices, dict)
+    assert len(pos_indices) == 2
+    assert list(kw_indices.keys()) == ["z", "w"]
+    assert_equal(pos_indices[0], np.arange(5, dtype=np.int64))
+    assert_equal(pos_indices[1], np.arange(3, dtype=np.int64))
+    assert_equal(kw_indices["z"], np.arange(4, dtype=np.int64))
+    assert_equal(kw_indices["w"], np.arange(2, dtype=np.int64))
+    assert pos_indices[0].dtype == np.int64
+    assert kw_indices["z"].dtype == np.int64
+
+    pos_data, kw_data = bs._resample()
+    assert_equal(pos_data[0], x)
+    assert_series_equal(pos_data[1], y)
+    assert_equal(kw_data["z"], z)
+    assert_frame_equal(kw_data["w"], w)
+
+    bs.reset()
+    reset_pos, reset_kw = bs.index
+    assert_equal(reset_pos[0], pos_indices[0])
+    assert_equal(reset_pos[1], pos_indices[1])
+    assert_equal(reset_kw["z"], kw_indices["z"])
+    assert_equal(reset_kw["w"], kw_indices["w"])
+
+    bs_pos = IndependentSamplesBootstrap(x, z, seed=0)
+    pos_only, kw_empty = bs_pos.index
+    assert len(pos_only) == 2
+    assert kw_empty == {}
+    assert_equal(pos_only[0], np.arange(5, dtype=np.int64))
+    assert_equal(pos_only[1], np.arange(4, dtype=np.int64))
+    pos_data, kw_data = bs_pos._resample()
+    assert_equal(pos_data[0], x)
+    assert_equal(pos_data[1], z)
+    assert kw_data == {}
+
+    bs_kw = IndependentSamplesBootstrap(x=x, y=y, seed=0)
+    pos_empty, kw_only = bs_kw.index
+    assert pos_empty == []
+    assert list(kw_only.keys()) == ["x", "y"]
+    assert_equal(kw_only["x"], np.arange(5, dtype=np.int64))
+    assert_equal(kw_only["y"], np.arange(3, dtype=np.int64))
+    pos_data, kw_data = bs_kw._resample()
+    assert pos_data == ()
+    assert_equal(kw_data["x"], x)
+    assert_series_equal(kw_data["y"], y)
+
+
 def test_studentization_error():
     def f(x):
         return np.array([x.mean(), 3])
