@@ -1000,8 +1000,8 @@ def find_index(s: AnyPandas, index: int | DateLike) -> int:
         or a date-like value.
     ValueError
         If index is an integer that is not between -nobs and nobs, is a str
-        that cannot be converted to a date, or is a
-        date that is not in the index of s.
+        that cannot be converted to a date, is a date that is not in the index
+        of s, or appears multiple times in the index of s.
     """
     # Imported here because the validation module imports this module
     from arch.utility._validation import (  # noqa: PLC0415
@@ -1032,10 +1032,17 @@ def find_index(s: AnyPandas, index: int | DateLike) -> int:
             "a value that can be converted to a date",
             _describe(index),
         )
-    loc = np.argwhere(s.index == date_index).squeeze()
-    if loc.size == 0:
+    locs = np.argwhere(s.index == date_index).squeeze()
+    if locs.size == 0:
         _fail(ValueError, "index", "a date in the index of s", _describe(index))
-    return int(loc)
+    if locs.size > 1:
+        _fail(
+            ValueError,
+            "index",
+            f"a unique date in the index of s (appears {locs.size} times)",
+            _describe(index),
+        )
+    return int(locs)
 
 
 def _is_real_scalar(value: Any) -> bool:
