@@ -586,6 +586,43 @@ def test_find_index():
     assert idx == 1
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "2020-01-02",
+        Timestamp("2020-01-02"),
+        dt.datetime(2020, 1, 2),
+        np.datetime64("2020-01-02"),
+    ],
+)
+def test_find_index_duplicate_dates(query):
+    dup_index = DatetimeIndex(["2020-01-01", "2020-01-02", "2020-01-02", "2020-01-03"])
+    series = Series(np.arange(len(dup_index)), index=dup_index, name="test")
+    df = DataFrame(series)
+
+    msg = r"index must be a unique date in the index of s \(appears 2 times\); got "
+    with pytest.raises(ValueError, match=msg):
+        find_index(series, query)
+    with pytest.raises(ValueError, match=msg):
+        find_index(df, query)
+
+    assert find_index(series, "2020-01-01") == 0
+    assert find_index(series, "2020-01-03") == 3
+    assert find_index(df, "2020-01-03") == 3
+    assert find_index(series, 1) == 1
+    assert find_index(series, -1) == 3
+
+
+def test_find_index_duplicate_dates_non_adjacent():
+    dup_index = DatetimeIndex(
+        ["2020-01-01", "2020-01-02", "2020-01-03", "2020-01-02", "2020-01-02"]
+    )
+    series = Series(np.arange(len(dup_index)), index=dup_index)
+    msg = r"index must be a unique date in the index of s \(appears 3 times\); got "
+    with pytest.raises(ValueError, match=msg):
+        find_index(series, "2020-01-02")
+
+
 def test_date_to_index_ndarray():
     dr = date_range("20000101", periods=3000, freq="W")
     y = Series(np.arange(3000.0), index=dr)
