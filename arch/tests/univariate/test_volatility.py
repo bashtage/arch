@@ -1061,6 +1061,8 @@ def test_riskmetrics_simulate(burn):
 
     assert_allclose(data, expected_data[burn:])
     assert_allclose(sigma2, expected_sigma2[burn:])
+
+
 @pytest.mark.parametrize("nobs", [2, 5, 12, 13, 50])
 def test_riskmetrics_backcast_short_sample(nobs):
     rng = np.random.default_rng(nobs)
@@ -1081,6 +1083,8 @@ def test_riskmetrics_backcast_short_sample(nobs):
     mod = ConstantMean(resids, volatility=rm06)
     res = mod.fit(disp=False)
     assert np.all(np.isfinite(res.conditional_volatility))
+
+
 @pytest.mark.parametrize("scale", [1e-4, 1e-2, 1.0, 1e2, 1e4])
 @pytest.mark.parametrize("q", [0, 1, 2])
 def test_egarch_omega_bounds(setup, scale, q):

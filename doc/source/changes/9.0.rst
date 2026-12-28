@@ -82,14 +82,6 @@ Changes that alter results
   such as R-squared and the residual variance. With ``trend="ctt"``, the coefficient of
   the linear trend and its standard error also change. The coefficients of ``x`` and
   their standard errors do not change. Contributed by QuantIntellect (:issue:`1052`).
-
-Performance
-~~~~~~~~~~~
-- :class:`~arch.bootstrap.SPA`, and so :class:`~arch.bootstrap.StepM`, no longer copy the
-  array of simulated statistics, ``k * reps * 3`` float64 values, to select the active
-  models when computing p-values and critical values. The maximum is taken over the
-  active models in place, which halves the memory of ``compute`` and gives the same
-  values.
 - Fixed ``forecast`` of :class:`~arch.univariate.base.ARCHModelResult` and the
   ``forecast`` method of mean models, which ignored a ``backcast`` passed to ``fit`` and
   used a default backcast. This affects users who pass ``backcast`` to ``fit`` and
@@ -122,6 +114,33 @@ Performance
   first observation that is not held back now raises a ``ValueError`` in a new model
   too. Estimates, forecasts from results and models with ``hold_back`` of None or 0 do
   not change. Contributed by israelcervantes31416 (:issue:`1077`).
+- Fixed studentized bootstrap confidence intervals with ``sampling="parametric"`` when
+  ``std_err_func`` is not provided. The nested bootstrap that estimates the standard
+  error of each replication simulated its data using the estimate from a resample of the
+  original data, which was unrelated to the replication. It now uses the estimate of the
+  replication. The change is large when the standard error depends on the parameters. In
+  60 simulated samples of 20 normal observations, the median lower bound of a 95%
+  interval for the variance was 10% of the exact bound, and is now 96% of it.
+  Nonparametric and semiparametric intervals do not change. Contributed by
+  louis75aubin-prog (:issue:`1079`).
+- The bounds of ``omega`` in :class:`~arch.univariate.EGARCH` with ``q`` of 1 or more
+  now always include 0. When the mean squared residual was above 1e4, for example with
+  returns in basis points, or below 1e-4, the bounds could exclude the optimum, and the
+  fit stopped on a bound, often without a convergence warning. Estimates for such data
+  can change, and estimates for other data do not. Contributed by louis75aubin-prog
+  (:issue:`1080`).
+- ``rsquared`` and ``rsquared_adj`` of models with regressors and ``constant=False`` now
+  use the correct total sum of squares when the regressors are linearly dependent, for
+  example with two full sets of dummy variables. Previously such a model was treated as
+  having an implicit constant when it had none, or the reverse. Contributed by
+  yinbowen-dc (:issue:`1083`).
+- The ``compute_param_cov`` method of a model now treats an explicit ``backcast`` as a
+  variance, as ``fit`` does, and transforms it to the scale of the volatility process.
+  The covariance changes for :class:`~arch.univariate.EGARCH`, and for
+  :class:`~arch.univariate.GARCH` and :class:`~arch.univariate.FIGARCH` with a ``power``
+  other than 2, when ``backcast`` is provided. A scalar ``backcast`` no longer raises an
+  error with :class:`~arch.univariate.RiskMetrics2006`. ``param_cov`` and ``std_err`` of
+  fitted models do not change. Contributed by yinbowen-dc (:issue:`1098`).
 
 Bug fixes
 ~~~~~~~~~
@@ -186,6 +205,32 @@ Bug fixes
   fewer observations. The window is now capped at the number of observations, and
   backcasts of longer series do not change. Contributed by saanvimundra
   (:issue:`1074`).
+- Fixed :class:`~arch.unitroot.cointegration.CanonicalCointegratingReg` with a constant
+  or trend, which raised a ``ValueError`` when a column of ``x`` was constant and not 0
+  in its first 10 observations. Contributed by yinbowen-dc (:issue:`1084`).
+- :class:`~arch.covariance.var.PreWhitenedRecolored` no longer raises an error when
+  ``x`` has more series than observations and ``lags`` is None. A VAR of order 0 is
+  used. Contributed by yinbowen-dc (:issue:`1086`).
+- :class:`~arch.bootstrap.MCS` accepts a loss ``DataFrame`` with ``MultiIndex`` columns.
+  ``compute`` raised ``NotImplementedError``. Contributed by jackiectl2 (:issue:`1087`).
+- The ``distribution_order`` of :func:`~arch.unitroot.cointegration.phillips_ouliaris`
+  with ``test_type`` ``"za"`` or ``"zt"`` counted the trend terms, and was too large by
+  1 to 3. The statistics, p-values and critical values were correct and do not change.
+  Contributed by yinbowen-dc (:issue:`1088`).
+- Fixed forecasts from :class:`~arch.univariate.HARCH` when the sample is shorter than
+  the largest lag, for example with ``first_obs=-10``. Most of these sample sizes raised
+  a ``ValueError``. Contributed by yinbowen-dc (:issue:`1090`).
+- Fixed the simulator of :class:`~arch.univariate.SkewStudent`, which raised a
+  ``ValueError`` for ``eta`` below 2.05 or above 300, although these are valid
+  parameters, and an ``AssertionError`` for ``size=()``. Contributed by yinbowen-dc
+  (:issue:`1091`).
+- Fixed forecasts from :class:`~arch.univariate.MIDASHyperbolic` when the sample is
+  shorter than ``m``, for example with ``first_obs=-10``. Most of these sample sizes
+  raised a ``ValueError``. Contributed by yinbowen-dc (:issue:`1104`).
+- ``hedgehog_plot`` raised an ``IndexError`` or a ``ValueError`` when no forecast of
+  ``horizon`` steps ends inside the sample, for example with ``start=-5`` and the
+  default ``horizon`` of 10. The data are now plotted without forecasts. Contributed by
+  yinbowen-dc (:issue:`1108`).
 
 Performance
 ~~~~~~~~~~~
@@ -202,13 +247,19 @@ Performance
   differences in place and excludes each eliminated model from subsequent maxima
   without copying the remaining pairs at every step.
   Contributed by Chorispora (:issue:`1070`).
+- :class:`~arch.bootstrap.SPA`, and so :class:`~arch.bootstrap.StepM`, take the maximum
+  of the simulated statistics over the active models in place when computing p-values
+  and critical values, and no longer copy the array of ``k * reps * 3`` float64 values.
+  The peak memory of ``compute`` falls by 27% to 38% with the default 1,000
+  replications and by about half with 10,000. It does not change with ``nested=True``.
+  The values are the same. Contributed by atarutin (:issue:`1049`).
 
 Documentation and maintenance
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 - Corrected the forecasting guide and examples, including forecast origins,
   output alignment and reindexing, and the use of exogenous regressors.
   Clarified the default origin after appending data and the earliest
-  permitted origin. Contributed by israelcervantes31416 (:issue:`1056`)
+  permitted origin. Contributed by israelcervantes31416 (:issue:`1056`).
 
 Release 9.0 (November 11, 2026)
 ===============================
