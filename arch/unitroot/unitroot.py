@@ -1236,7 +1236,7 @@ class DFGLS(UnitRootTest, metaclass=AbstractDocStringInheritor):
             return min(nobs - 3 - trend_order, (nobs - 3) // 2)
 
         self._check_nobs("DFGLS", limit)
-        _check_max_lags(self._max_lags, self._lags, self._nobs, (self._nobs - 3) // 2)
+        _check_max_lags(self._max_lags, self._lags, self._nobs, limit(self._nobs))
 
     def _compute_statistic(self) -> None:
         """Core routine to estimate DF-GLS test statistic"""
