@@ -2376,25 +2376,28 @@ class ARCHModelFixedResult(_SummaryRepr):
             y_values = np.asarray(self.conditional_volatility)
 
         plot_fn(x_values, y_values, linestyle="-", marker="")
-        first_obs = np.min(np.where(np.logical_not(np.isnan(forecasts.mean)))[0])
+        valid_obs = np.where(np.logical_not(np.isnan(forecasts.mean)))[0]
         spines = []
-        t = forecasts.mean.shape[0]
-        for i in range(first_obs, t, step):
-            if i + horizon + 1 > x_values.shape[0]:
-                continue
-            temp_x = x_values[i : i + horizon + 1]
-            if plot_mean:
-                spine_data = np.asarray(forecasts.mean.iloc[i], dtype=float)
-            else:
-                spine_data = np.asarray(
-                    np.sqrt(forecasts.variance.iloc[i]), dtype=float
-                )
-            temp_y = np.hstack([y_values[i], spine_data])
-            line = plot_fn(temp_x, temp_y, linewidth=3, linestyle="-", marker="")
-            spines.append(line)
-        color = spines[0][0].get_color()
-        for spine in spines[1:]:
-            spine[0].set_color(color)
+        if valid_obs.size > 0:
+            first_obs = int(np.min(valid_obs))
+            t = forecasts.mean.shape[0]
+            for i in range(first_obs, t, step):
+                if i + horizon + 1 > x_values.shape[0]:
+                    continue
+                temp_x = x_values[i : i + horizon + 1]
+                if plot_mean:
+                    spine_data = np.asarray(forecasts.mean.iloc[i], dtype=float)
+                else:
+                    spine_data = np.asarray(
+                        np.sqrt(forecasts.variance.iloc[i]), dtype=float
+                    )
+                temp_y = np.hstack([y_values[i], spine_data])
+                line = plot_fn(temp_x, temp_y, linewidth=3, linestyle="-", marker="")
+                spines.append(line)
+        if spines:
+            color = spines[0][0].get_color()
+            for spine in spines[1:]:
+                spine[0].set_color(color)
         plot_title = "Mean" if plot_mean else "Volatility"
         ax.set_title(self._dep_name + " " + plot_title + " Forecast Hedgehog Plot")
 
