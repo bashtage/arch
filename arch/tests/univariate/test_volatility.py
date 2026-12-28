@@ -392,6 +392,74 @@ def test_harch_simulate_vector_initial_value():
     )
 
 
+@pytest.mark.parametrize("nobs", [1, 2, 5, 10, 21, 22])
+def test_harch_forecast_short_sample(nobs):
+    harch = HARCH(lags=[1, 5, 22])
+    m = 22
+    params = np.array([0.1, 0.2, 0.3, 0.2])
+    resids = np.arange(1, nobs + 1, dtype=float)
+    backcast = 1.5
+    horizon = 4
+    var_bounds = np.column_stack([np.zeros(nobs), np.full(nobs, 1e12)])
+
+    const, arch, resids2 = harch._common_forecast_components(
+        params, resids, backcast, horizon
+    )
+    expected_hist = np.full((nobs, m), backcast)
+    for row in range(nobs):
+        for i in range(m):
+            offset = m - i - 1
+            if row >= offset:
+                expected_hist[row, i] = resids[row - offset] ** 2.0
+    assert_allclose(resids2[:, :m], expected_hist)
+
+    analytic = harch.forecast(
+        params, resids, backcast, var_bounds, start=0, horizon=horizon
+    )
+    extended_resids = np.append(resids, 0.0)
+    extended_bounds = np.column_stack([np.zeros(nobs + 1), np.full(nobs + 1, 1e12)])
+    sigma2 = np.empty(nobs + 1)
+    harch.compute_variance(params, extended_resids, sigma2, backcast, extended_bounds)
+    assert_allclose(analytic.forecasts[:, 0], sigma2[1:])
+
+    expected_fcast = np.empty((nobs, horizon))
+    arch_rev = arch[::-1]
+    state = expected_hist.copy()
+    for step in range(horizon):
+        nxt = const + state.dot(arch_rev)
+        expected_fcast[:, step] = nxt
+        state = np.column_stack([state[:, 1:], nxt])
+    assert_allclose(analytic.forecasts, expected_fcast)
+
+    rng = Normal(seed=RandomState(0)).simulate([])
+    sim = harch.forecast(
+        params,
+        resids,
+        backcast,
+        var_bounds,
+        start=0,
+        horizon=horizon,
+        method="simulation",
+        simulations=5,
+        rng=rng,
+    )
+    assert sim.forecast_paths is not None
+    assert sim.forecast_paths.shape == (nobs, 5, horizon)
+    assert_allclose(
+        sim.forecast_paths[:, :, 0], np.tile(analytic.forecasts[:, :1], (1, 5))
+    )
+
+
+def test_harch_model_forecast_short_sample():
+    resids = np.arange(1, 11, dtype=float)
+    params = np.array([0.1, 0.2, 0.3, 0.2])
+    mod = ZeroMean(resids, volatility=HARCH(lags=[1, 5, 22]), rescale=False)
+    res = mod.fix(params)
+    fcast = res.forecast(horizon=3, start=0, reindex=False)
+    assert fcast.variance.shape == (10, 3)
+    assert np.all(np.isfinite(fcast.variance.to_numpy()))
+
+
 def test_constant_variance(setup):
     cv = ConstantVariance()
 
