@@ -2559,8 +2559,9 @@ def auto_bandwidth(
     TypeError
         If `y` cannot be converted to numbers or `kernel` is not a str.
     ValueError
-        If `y` is not 1-d, has fewer than 2 observations or contains NaN or inf, or
-        `kernel` is not one of the options.
+        If `y` is not 1-d, has fewer than 2 observations or contains NaN or inf,
+        `kernel` is not one of the options, or the zero-frequency variance
+        estimate is zero (for example when `y` is all zeros).
     """
     y_arr = to_array_1d(check_array("y", y, ndim=1, min_length=2))
 
@@ -2578,6 +2579,15 @@ def auto_bandwidth(
             "andrews": "qs",
         },
     )
+    largest = float(np.max(np.abs(y_arr)))
+    if largest == 0.0:
+        raise ValueError(
+            "auto_bandwidth cannot estimate the bandwidth because y is all zeros"
+        )
+    # Scaling by a power of 2 is exact so normal-scale inputs keep identical ratios,
+    # while very large or very small scales avoid overflow or underflow when squared.
+    y_arr = np.ldexp(y_arr, -int(np.frexp(largest)[1]))
+
     n_power = {"ba": 2 / 9, "pa": 4 / 25, "qs": 2 / 25}[kernel]
 
     n = int(4 * ((len(y_arr) / 100) ** n_power))
@@ -2585,6 +2595,11 @@ def auto_bandwidth(
 
     sigma_m1 = sig[1 : len(sig)]  # sigma without the 1st element
     s0 = sig[0] + 2 * sum(sigma_m1)
+    if s0 == 0.0:
+        raise ValueError(
+            "auto_bandwidth cannot estimate the bandwidth because the "
+            "long-run variance denominator is zero"
+        )
 
     if kernel == "ba":
         s1 = 0.0
