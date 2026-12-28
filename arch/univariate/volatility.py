@@ -3021,7 +3021,7 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         backcast = np.zeros(mus.shape[0])
         for k in range(int(self.kmax)):
             mu = mus[k]
-            end_point = int(max(min(np.floor(np.log(0.01) / np.log(mu)), nobs), k))
+            end_point = int(min(max(np.floor(np.log(0.01) / np.log(mu)), k), nobs))
             weights = mu ** np.arange(end_point)
             weights = weights / weights.sum()
             backcast[k] = weights.dot(resids2[:end_point])

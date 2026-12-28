@@ -172,6 +172,12 @@ Bug fixes
   numerical integration in SciPy returned a value for these orders, for example 9.64
   for ``n=6`` and ``nu=3.2``. The fourth moment for 3 < ``nu`` <= 4 changes from inf
   to NaN. Contributed by leninworld (:issue:`1050`, :issue:`1051`).
+- :class:`~arch.univariate.RiskMetrics2006` no longer raises a ``ValueError`` in
+  ``backcast`` and ``fit`` when the sample has fewer observations than the backcast
+  window of a component, which with the default ``kmax=14`` is any series of 12 or
+  fewer observations. The window is now capped at the number of observations, and
+  backcasts of longer series do not change. Contributed by saanvimundra
+  (:issue:`1074`).
 
 Performance
 ~~~~~~~~~~~
