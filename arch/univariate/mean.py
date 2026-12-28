@@ -1519,7 +1519,9 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         #####################################
         # Back cast should use only the sample used in fitting
         resids = self.resids(mp)
-        backcast = self._volatility.backcast(resids)
+        backcast = self._fit_backcast
+        if backcast is None:
+            backcast = self._volatility.backcast(resids)
         full_resids = to_array_1d(
             self.resids(
                 mp,
@@ -2769,6 +2771,10 @@ class MAMean(ARCHModel, metaclass=AbstractDocStringInheritor):
         self.constant: bool = constant
         self._r2_centered = constant
         self._name = "MA"
+        if self._y.shape[0] > self._hold_back:
+            # Use the complete sample, subject to hold_back, as fit does by
+            # default, so that the model can be used before it is fit
+            self._adjust_sample(None, None)
 
     def _model_description(self, include_lags: bool = True) -> dict[str, str]:
         """Generates the model description for use by __str__ and related
@@ -2898,7 +2904,7 @@ class MAMean(ARCHModel, metaclass=AbstractDocStringInheritor):
         self.volatility.start, self.volatility.stop = self._fit_indices
 
     def _scale_changed(self) -> None:
-        # Nothing is computed from the data when the model is created
+        # Only the sample depends on the scale, and fit sets it after this call
         pass
 
     def append(
@@ -3088,7 +3094,9 @@ class MAMean(ARCHModel, metaclass=AbstractDocStringInheritor):
         #####################################
         # Back cast should use only the sample used in fitting
         resids = self.resids(mp)
-        backcast = self._volatility.backcast(resids)
+        backcast = self._fit_backcast
+        if backcast is None:
+            backcast = self._volatility.backcast(resids)
         # The innovations start at 0 in the first observation of the fit sample
         full_resids = to_array_1d(
             self.resids(mp, cast("Float64Array1D", self._y[earliest:]))

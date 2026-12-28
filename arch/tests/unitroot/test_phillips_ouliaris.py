@@ -251,3 +251,19 @@ def test_all_kernels(trivariate_data, kernel):
     res = phillips_ouliaris(y, x, kernel=kernel)
     # The names of the kernels are the names of the classes
     assert res.kernel == kernel
+
+
+@pytest.mark.parametrize("trend", ["n", "c", "ct", "ctt"])
+@pytest.mark.parametrize("test_type", ["za", "zt", "pu", "pz"])
+def test_distribution_order(trivariate_data, trend, test_type):
+    y, x = trivariate_data
+    res = phillips_ouliaris(y, x, trend=trend, test_type=test_type, bandwidth=5)
+    assert res.distribution_order == 3
+    assert "Distribution Order: 3" in str(res)
+    assert "Distribution Order: 3" in res.summary().as_text()
+
+    x_1d = x.iloc[:, 0] if hasattr(x, "iloc") else x[:, 0]
+    res_biv = phillips_ouliaris(y, x_1d, trend=trend, test_type=test_type, bandwidth=5)
+    assert res_biv.distribution_order == 2
+    assert "Distribution Order: 2" in str(res_biv)
+    assert "Distribution Order: 2" in res_biv.summary().as_text()

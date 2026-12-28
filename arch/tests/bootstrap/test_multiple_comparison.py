@@ -686,6 +686,35 @@ def test_single_model(spa_data):
     spa.compute()
 
 
+@pytest.mark.parametrize("selected", ["all", "some", "one"])
+def test_selection_does_not_change_pvalues_and_critical_values(spa_data, selected):
+    spa = SPA(
+        spa_data.benchmark,
+        spa_data.models[:, :50],
+        block_size=10,
+        reps=100,
+        seed=23456,
+    )
+    spa.compute()
+    selector = np.zeros(spa.k, dtype=bool)
+    if selected == "all":
+        selector[:] = True
+    elif selected == "some":
+        selector[::3] = True
+    else:
+        selector[7] = True
+    spa.subset(selector)
+    spa.compute()
+    assert spa._simulated_vals is not None
+    # The maximum over the active models taken from a copy of their simulated values
+    expected = np.max(spa._simulated_vals[selector], axis=0)
+    max_loss_diff = np.max(spa._studentized_mean()[selector])
+    expected_pvalues = (expected > max_loss_diff).mean(axis=0)
+    assert_equal(spa.pvalues.to_numpy(), expected_pvalues)
+    expected_crit = np.percentile(expected, 95.0, axis=0)
+    assert_equal(spa.critical_values(0.05).to_numpy(), expected_crit)
+
+
 class TestStepM:
     @classmethod
     def setup_class(cls):
@@ -857,7 +886,7 @@ class TestMCS:
         assert mcs._store_index
         assert mcs._bootstrap_indices == []
         mcs.compute()
-        m = 5  # Number of direct
+        m = losses.shape[1] - 1  # Check every elimination against the active pairs
         pvals = np.zeros(m) * np.nan
         indices = np.zeros(m) * np.nan
         for i in range(m):
@@ -1035,6 +1064,25 @@ def test_mcs_included_excluded_boundary(mcs_losses, method):
         assert (pvals == size).any()
         assert set(pvals.index[pvals == size]) <= set(mcs.included)
         assert sorted(mcs.included + mcs.excluded) == list(range(5))
+
+
+@pytest.mark.parametrize("method", ["r", "max"])
+def test_mcs_multiindex_columns(mcs_losses, method):
+    columns = pd.MultiIndex.from_tuples(
+        [("ar", 1), ("ar", 2), ("ma", 1), ("ma", 2), ("ma", 3)],
+        names=["model", "order"],
+    )
+    frame = pd.DataFrame(mcs_losses, columns=columns)
+    labeled = MCS(frame, 0.1, reps=100, seed=1, method=method)
+    labeled.compute()
+    reference = MCS(mcs_losses, 0.1, reps=100, seed=1, method=method)
+    reference.compute()
+
+    expected = reference.pvalues.copy()
+    expected.index = columns.take(expected.index)
+    assert_frame_equal(labeled.pvalues, expected)
+    assert labeled.included == sorted(columns[i] for i in reference.included)
+    assert labeled.excluded == sorted(columns[i] for i in reference.excluded)
 
 
 def test_mcs_included_excluded_boundary_frame(mcs_losses):

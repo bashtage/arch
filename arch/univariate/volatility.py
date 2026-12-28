@@ -2200,7 +2200,9 @@ class HARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         resids2[:m, :m] = backcast
         sq_resids = resids**2.0
         for i in range(m):
-            resids2[m - i - 1 :, i] = sq_resids[: (t - (m - i - 1))]
+            offset = m - i - 1
+            if offset < t:
+                resids2[offset:, i] = sq_resids[: t - offset]
         const = arch_params[0]
         arch = arch_params[1:]
 
@@ -2551,8 +2553,10 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         indicator[:m, :m] = 0.5
         sq_resids = resids**2.0
         for i in range(m):
-            resids2[m - i - 1 :, i] = sq_resids[: (t - (m - i - 1))]
-            indicator[m - i - 1 :, i] = resids[: (t - (m - i - 1))] < 0
+            offset = m - i - 1
+            if offset < t:
+                resids2[offset:, i] = sq_resids[: t - offset]
+                indicator[offset:, i] = resids[: t - offset] < 0
 
         return omega, aw, gw, resids2, indicator
 
@@ -2813,7 +2817,7 @@ class EWMAVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         data = np.zeros(nobs + burn)
 
         sigma2[0] = initial_value
-        data[0] = np.sqrt(sigma2[0])
+        data[0] = np.sqrt(sigma2[0]) * errors[0]
         if self._estimate_lam:
             lam = parameters[0]
         else:
@@ -3021,7 +3025,7 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         backcast = np.zeros(mus.shape[0])
         for k in range(int(self.kmax)):
             mu = mus[k]
-            end_point = int(max(min(np.floor(np.log(0.01) / np.log(mu)), nobs), k))
+            end_point = int(min(max(np.floor(np.log(0.01) / np.log(mu)), k), nobs))
             weights = mu ** np.arange(end_point)
             weights = weights / weights.sum()
             backcast[k] = weights.dot(resids2[:end_point])
@@ -3114,8 +3118,8 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         sigma2s[0, :] = initial_value
         sigma2 = np.zeros(nobs + burn)
         data = np.zeros(nobs + burn)
-        data[0] = np.sqrt(initial_value)
         sigma2[0] = w.dot(sigma2s[0])
+        data[0] = np.sqrt(sigma2[0]) * errors[0]
         for t in range(1, nobs + burn):
             sigma2s[t] = mus * sigma2s[t - 1] + (1 - mus) * data[t - 1] ** 2.0
             sigma2[t] = w.dot(sigma2s[t])
@@ -3317,7 +3321,12 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         v = np.mean(resids**2.0)
         log_const = np.log(10000.0)
         lnv = np.log(v)
-        bounds = [(lnv - log_const, lnv + log_const)]
+        lower, upper = lnv - log_const, lnv + log_const
+        if self.q > 0:
+            # These bound the mean of the log variance. omega is the mean multiplied by
+            # 1 - sum(beta), which is close to 0 when the variance is persistent
+            lower, upper = min(lower, 0.0), max(upper, 0.0)
+        bounds = [(lower, upper)]
         bounds.extend([(-np.inf, np.inf)] * (self.p + self.o))
         bounds.extend([(0.0, float(self.q))] * self.q)
 

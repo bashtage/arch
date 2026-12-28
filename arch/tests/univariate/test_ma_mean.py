@@ -891,6 +891,48 @@ def test_forecast_uses_fit_sample_start(garch_ma2, sample):
             res.forecast(horizon=3, start=earliest - 1)
 
 
+@pytest.mark.parametrize("hold_back", [None, 0, 5])
+@pytest.mark.parametrize("constant", [True, False])
+@pytest.mark.parametrize("lags", [1, 2])
+def test_forecast_before_fix(garch_ma2, lags, constant, hold_back):
+    # A new model uses the same sample as fix, which excludes hold_back observations
+    y = garch_ma2[:50]
+    mu, theta = 0.1 if constant else 0.0, [0.6, 0.2][:lags]
+    params = np.r_[[mu] if constant else [], theta, GARCH_PARAMS]
+    model = MAMean(
+        y, lags=lags, constant=constant, hold_back=hold_back, volatility=GARCH()
+    )
+    first = hold_back or 0
+    start = max(0, first - 1)
+    before = model.forecast(params, horizon=3, start=start)
+    expected = reference_mean_forecasts(np.asarray(y), mu, theta, 3, first, start)
+    assert_allclose(before.mean, expected, atol=1e-10)
+    for origin in range(start):
+        with pytest.raises(ValueError, match="start cannot be less than the index"):
+            model.forecast(params, start=origin)
+
+    model.fix(params)
+    after = model.forecast(params, horizon=3, start=start)
+    pd.testing.assert_frame_equal(before.mean, after.mean)
+    pd.testing.assert_frame_equal(before.variance, after.variance)
+
+
+@pytest.mark.parametrize("nobs", [4, 5])
+def test_hold_back_not_smaller_than_nobs(garch_ma2, nobs):
+    # The model can be created, and used after appending enough observations
+    head, tail = split(garch_ma2[:50], nobs)
+    params = np.r_[MA2_PARAMS, GARCH_PARAMS]
+    model = MAMean(head, lags=2, hold_back=5, volatility=GARCH())
+    with pytest.raises(ValueError, match="hold_back must be smaller than the number"):
+        model.fix(params)
+    model.append(tail)
+    full = MAMean(garch_ma2[:50], lags=2, hold_back=5, volatility=GARCH())
+    appended = model.forecast(params, horizon=3, start=4)
+    expected = full.forecast(params, horizon=3, start=4)
+    pd.testing.assert_frame_equal(appended.mean, expected.mean)
+    pd.testing.assert_frame_equal(appended.variance, expected.variance)
+
+
 def test_forecast_start_and_alignment(garch_ma2):
     model = MAMean(garch_ma2, lags=2, volatility=GARCH())
     res = model.fit(disp="off")

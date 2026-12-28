@@ -187,6 +187,41 @@ class TestDistributions:
         assert dist.parameter_names() == ["nu"]
 
 
+@pytest.mark.parametrize("rng", [default_rng, RandomState])
+def test_ged_simulation_ordinary_shape(rng):
+    nu = 1.5
+    dist = GeneralizedError(seed=rng(233))
+    sample = dist.simulate(nu)(100_000)
+    cutoffs = np.array([-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0])
+    expected = GeneralizedError().cdf(cutoffs, [nu])
+    empirical = (sample[:, None] <= cutoffs).mean(axis=0)
+    # The DKW bound at 0.01 is below 5e-9. A scale of sqrt(3), the limit for
+    # large shapes, changes the CDF by 0.085 at -1 and 1.
+    assert_allclose(empirical, expected, rtol=0, atol=0.01)
+
+
+@pytest.mark.parametrize("rng", [default_rng, RandomState])
+def test_ged_simulation_large_shape(rng):
+    dist = GeneralizedError(seed=rng(233))
+    sample = dist.simulate(500.0)((300, 100))
+    assert sample.shape == (300, 100)
+    cutoffs = np.array([-1.0, -0.31, 0.0, 0.31, 1.0])
+    # Quadrature of the standardized density, which is flat to float64
+    # precision over these cutoffs. The DKW bound at 0.018 is below 8e-9.
+    expected = 0.5 + 0.2886779726625274 * cutoffs
+    empirical = (sample.ravel()[:, None] <= cutoffs).mean(axis=0)
+    assert_allclose(empirical, expected, rtol=0, atol=0.018)
+    assert not np.any(sample == 0)
+
+
+def test_ged_simulation_maximum_shape():
+    dist = GeneralizedError(seed=233)
+    with np.errstate(divide="raise", invalid="raise", over="raise"):
+        draw = dist.simulate(np.finfo(float).max)(())
+    assert isinstance(draw, np.float64)
+    assert -np.sqrt(3.0) <= draw <= np.sqrt(3.0)
+
+
 def test_bad_input():
     with pytest.raises(TypeError, match=r"Normal.__init__\(\) got an unexpected"):
         Normal(random_state="random_state")
@@ -291,6 +326,50 @@ def test_skew_student_cdf_near_boundary_roundtrip(skew):
         actual = dist.cdf(dist.ppf(probabilities, parameters), parameters)
     # The round trip includes the numerical error of SciPy's t quantile.
     assert_allclose(actual, probabilities, atol=1e-10, rtol=0)
+
+
+@pytest.mark.parametrize("eta", [2.01, 400.0])
+@pytest.mark.parametrize("skew", [-1.0, -0.3, 0.0, 0.3, 1.0])
+def test_skew_student_simulate_full_eta_domain(eta, skew):
+    dist = SkewStudent(seed=default_rng(12345))
+    draws = dist.simulate([eta, skew])(10)
+    assert isinstance(draws, np.ndarray)
+    assert draws.shape == (10,)
+    assert draws.dtype == np.float64
+    assert np.all(np.isfinite(draws))
+
+    if skew == 0.0:
+        uniforms = default_rng(12345).random(size=10)
+        expected = stats.t(eta, scale=np.sqrt((eta - 2.0) / eta)).ppf(uniforms)
+        assert_allclose(draws, expected, rtol=1e-12)
+
+    with pytest.raises(
+        ValueError, match=r"parameters\[0\] \(eta\) must be a finite float in"
+    ):
+        dist.ppf(0.5, [eta, skew])
+
+
+@pytest.mark.parametrize("rng_cls", [default_rng, RandomState])
+@pytest.mark.parametrize(
+    ("eta", "skew"),
+    [(10.0, 0.0), (10.0, -1.0), (10.0, 1.0), (2.01, -0.5), (400.0, 0.5)],
+)
+def test_skew_student_simulate_zero_dim(rng_cls, eta, skew):
+    dist = SkewStudent(seed=rng_cls(12345))
+    draw = dist.simulate([eta, skew])(())
+    assert isinstance(draw, np.ndarray)
+    assert draw.shape == ()
+    assert draw.dtype == np.float64
+    assert np.isfinite(draw)
+
+    if 2.05 <= eta <= 300.0:
+        rng = rng_cls(12345)
+        u = (
+            rng.random(size=())
+            if rng_cls is default_rng
+            else rng.random_sample(size=())
+        )
+        assert_allclose(draw, dist.ppf(u, [eta, skew]), rtol=1e-12)
 
 
 def test_invalid_params():

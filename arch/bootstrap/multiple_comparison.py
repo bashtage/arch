@@ -417,13 +417,12 @@ class MCS(MultipleComparison):
             mcs.iloc[i, 1] = max_pval
         model_index = mcs.pop("Model index")
         if isinstance(self.losses, pd.DataFrame):
-            # Workaround for old pandas/numpy combination
-            # Preferred expression :
-            model_index = pd.Series(self.losses.columns[model_index])
-            # model_index = self.losses.iloc[:, model_index.to_numpy()].columns
-            # model_index = pd.Series(model_index)
-            model_index.name = "Model name"
-        mcs.index = pd.Index(model_index)
+            labels = self.losses.columns.take(model_index.to_numpy())
+            if not isinstance(labels, pd.MultiIndex):
+                labels = labels.rename("Model name")
+            mcs.index = labels
+        else:
+            mcs.index = pd.Index(model_index)
         return mcs
 
     def compute(self) -> None:
@@ -469,8 +468,9 @@ class MCS(MultipleComparison):
         variances += np.eye(self.k)  # Prevent division by 0
         self._variances = variances
         # Standardize everything
-        std_loss_diffs = loss_diffs / np.sqrt(variances)
-        std_bs_mean_losses = bootstrapped_mean_losses / np.sqrt(variances)
+        std_devs = np.sqrt(variances)
+        std_loss_diffs = loss_diffs / std_devs
+        bootstrapped_mean_losses /= std_devs
         # 3. Using the models still in the set, compute the max (b,1)
         # Initialize the set
         included = np.ones(self.k, dtype=np.bool_)
@@ -480,8 +480,7 @@ class MCS(MultipleComparison):
             indices = np.argwhere(included)
             included_loss_diffs = std_loss_diffs[indices, indices.T]
             test_stat = np.max(included_loss_diffs)
-            included_bs_losses = std_bs_mean_losses[:, indices, indices.T]
-            simulated_test_stat = np.max(np.max(included_bs_losses, 2), 1)
+            simulated_test_stat = np.max(bootstrapped_mean_losses, axis=(1, 2))
             pval = float((test_stat < simulated_test_stat).mean())
             loc = np.argwhere(included_loss_diffs == test_stat)
             if loc.shape[0] == 0:
@@ -492,9 +491,13 @@ class MCS(MultipleComparison):
             # i is worse than j
             # Elimination is for
             # The first is used if several models are tied
-            i = loc[0, 0]
-            eliminated.append((int(indices.flat[i]), pval))
-            included[indices.flat[i]] = False
+            dropped = int(indices.flat[loc[0, 0]])
+            eliminated.append((dropped, pval))
+            included[dropped] = False
+            # Neither direction of a pair involving this model can contribute
+            # again. Mask it once instead of copying the active pairs each step.
+            bootstrapped_mean_losses[:, dropped, :] = -np.inf
+            bootstrapped_mean_losses[:, :, dropped] = -np.inf
         # Add pval of 1 for model remaining
         remaining_indices = np.argwhere(included).flatten()
         eliminated.extend([(int(ind), 1.0) for ind in remaining_indices])
@@ -1075,8 +1078,7 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
         simulated_vals = self._simulated_vals
         # Use subset if needed
         assert simulated_vals is not None
-        simulated_vals = simulated_vals[self._selector, :, :]
-        max_simulated_vals = np.max(simulated_vals, 0)
+        max_simulated_vals = self._max_simulated(simulated_vals)
         loss_diff_mean = self._studentized_mean()[self._selector]
 
         max_loss_diff = np.max(loss_diff_mean)
@@ -1086,6 +1088,19 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
             "consistent": pvalues[1],
             "upper": pvalues[2],
         }
+
+    def _max_simulated(self, simulated_vals: Float64Array) -> Float64Array:
+        """Maximum over the active models of the simulated statistics
+
+        Masked in the reduction, so the array of simulated statistics, which has
+        ``k * reps * 3`` elements, is not copied to select the active models.
+        """
+        return np.max(
+            simulated_vals,
+            axis=0,
+            where=self._selector[:, None, None],
+            initial=-np.inf,
+        )
 
     def _simulate_values(self) -> None:
         self._compute_variance()
@@ -1248,8 +1263,7 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
         self._check_compute()
         # Subset if needed
         assert self._simulated_vals is not None
-        simulated_values = self._simulated_vals[self._selector, :, :]
-        max_simulated_values = np.max(simulated_values, axis=0)
+        max_simulated_values = self._max_simulated(self._simulated_vals)
         crit_vals = np.percentile(max_simulated_values, 100.0 * (1 - pvalue), axis=0)
         return pd.Series(crit_vals, index=list(self._pvalues.keys()))
 

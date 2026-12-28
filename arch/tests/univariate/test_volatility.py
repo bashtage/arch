@@ -15,7 +15,8 @@ import pandas as pd
 import pytest
 from scipy.special import binom, gamma, gammaln
 
-from arch.univariate import ConstantMean, ZeroMean
+from arch.data import sp500
+from arch.univariate import ConstantMean, ZeroMean, arch_model
 from arch.univariate.distribution import Normal, SkewStudent, StudentsT
 import arch.univariate.recursions_python as recpy
 from arch.univariate.volatility import (
@@ -389,6 +390,74 @@ def test_harch_simulate_vector_initial_value():
     assert_allclose(
         sigma2[3], params[0] + params[1] * expected_lag1 + params[2] * expected_lag3
     )
+
+
+@pytest.mark.parametrize("nobs", [1, 2, 5, 10, 21, 22])
+def test_harch_forecast_short_sample(nobs):
+    harch = HARCH(lags=[1, 5, 22])
+    m = 22
+    params = np.array([0.1, 0.2, 0.3, 0.2])
+    resids = np.arange(1, nobs + 1, dtype=float)
+    backcast = 1.5
+    horizon = 4
+    var_bounds = np.column_stack([np.zeros(nobs), np.full(nobs, 1e12)])
+
+    const, arch, resids2 = harch._common_forecast_components(
+        params, resids, backcast, horizon
+    )
+    expected_hist = np.full((nobs, m), backcast)
+    for row in range(nobs):
+        for i in range(m):
+            offset = m - i - 1
+            if row >= offset:
+                expected_hist[row, i] = resids[row - offset] ** 2.0
+    assert_allclose(resids2[:, :m], expected_hist)
+
+    analytic = harch.forecast(
+        params, resids, backcast, var_bounds, start=0, horizon=horizon
+    )
+    extended_resids = np.append(resids, 0.0)
+    extended_bounds = np.column_stack([np.zeros(nobs + 1), np.full(nobs + 1, 1e12)])
+    sigma2 = np.empty(nobs + 1)
+    harch.compute_variance(params, extended_resids, sigma2, backcast, extended_bounds)
+    assert_allclose(analytic.forecasts[:, 0], sigma2[1:])
+
+    expected_fcast = np.empty((nobs, horizon))
+    arch_rev = arch[::-1]
+    state = expected_hist.copy()
+    for step in range(horizon):
+        nxt = const + state.dot(arch_rev)
+        expected_fcast[:, step] = nxt
+        state = np.column_stack([state[:, 1:], nxt])
+    assert_allclose(analytic.forecasts, expected_fcast)
+
+    rng = Normal(seed=RandomState(0)).simulate([])
+    sim = harch.forecast(
+        params,
+        resids,
+        backcast,
+        var_bounds,
+        start=0,
+        horizon=horizon,
+        method="simulation",
+        simulations=5,
+        rng=rng,
+    )
+    assert sim.forecast_paths is not None
+    assert sim.forecast_paths.shape == (nobs, 5, horizon)
+    assert_allclose(
+        sim.forecast_paths[:, :, 0], np.tile(analytic.forecasts[:, :1], (1, 5))
+    )
+
+
+def test_harch_model_forecast_short_sample():
+    resids = np.arange(1, 11, dtype=float)
+    params = np.array([0.1, 0.2, 0.3, 0.2])
+    mod = ZeroMean(resids, volatility=HARCH(lags=[1, 5, 22]), rescale=False)
+    res = mod.fix(params)
+    fcast = res.forecast(horizon=3, start=0, reindex=False)
+    assert fcast.variance.shape == (10, 3)
+    assert np.all(np.isfinite(fcast.variance.to_numpy()))
 
 
 def test_constant_variance(setup):
@@ -797,7 +866,7 @@ def test_ewma(setup):
     sigma2 = np.zeros(setup.t + 500)
     data = np.zeros(setup.t + 500)
     sigma2[0] = initial_value
-    data[0] = np.sqrt(initial_value)
+    data[0] = e[0] * np.sqrt(initial_value)
     for t in range(1, setup.t + 500):
         sigma2[t] = 0.94 * sigma2[t - 1] + 0.06 * data[t - 1] ** 2.0
         data[t] = e[t] * np.sqrt(sigma2[t])
@@ -884,7 +953,7 @@ def test_ewma_estimated(setup, initial_value):
     sigma2 = np.zeros(setup.t + 500)
     data = np.zeros(setup.t + 500)
     sigma2[0] = initial_value
-    data[0] = np.sqrt(initial_value)
+    data[0] = e[0] * np.sqrt(initial_value)
     for t in range(1, setup.t + 500):
         sigma2[t] = lam * sigma2[t - 1] + (1 - lam) * data[t - 1] ** 2.0
         data[t] = e[t] * np.sqrt(sigma2[t])
@@ -937,6 +1006,128 @@ def test_riskmetrics(setup, initial_value):
 
     assert_equal(rm06.num_params, 0)
     assert_equal(rm06.name, "RiskMetrics2006")
+
+
+@pytest.mark.parametrize("burn", [0, 2])
+@pytest.mark.parametrize("lam", [0.94, None])
+def test_ewma_simulate_matches_garch(lam, burn):
+    shocks = np.array([-2.5, 0.5, 1.0, -1.0, 0.3, 1.7, -0.2])
+    nobs = shocks.shape[0] - burn
+    initial_value = 0.01**2
+    ewma = EWMAVariance(lam=lam)
+    parameters = [] if lam is not None else [0.94]
+    data, sigma2 = ewma.simulate(
+        parameters,
+        nobs,
+        lambda n: shocks[:n].copy(),
+        burn=burn,
+        initial_value=initial_value,
+    )
+    garch_data, garch_sigma2 = GARCH().simulate(
+        [0.0, 0.06, 0.94],
+        nobs,
+        lambda n: shocks[:n].copy(),
+        burn=burn,
+        initial_value=initial_value,
+    )
+    assert_allclose(data, garch_data)
+    assert_allclose(sigma2, garch_sigma2)
+
+
+@pytest.mark.parametrize("burn", [0, 2])
+def test_riskmetrics_simulate(burn):
+    shocks = np.array([-2.5, 0.5, 1.0, -1.0, 0.3, 1.7, -0.2])
+    nobs = shocks.shape[0] - burn
+    initial_value = 0.01**2
+    rm06 = RiskMetrics2006(tau0=1560, tau1=4, kmax=14, rho=np.sqrt(2))
+    data, sigma2 = rm06.simulate(
+        [], nobs, lambda n: shocks[:n].copy(), burn=burn, initial_value=initial_value
+    )
+
+    taus = 4 * np.sqrt(2) ** np.arange(14)
+    w = 1 - np.log(taus) / np.log(1560)
+    w = w / w.sum()
+    mus = np.exp(-1.0 / taus)
+    component_sigma2 = np.full(14, initial_value)
+    expected_sigma2 = np.zeros_like(shocks)
+    expected_data = np.zeros_like(shocks)
+    for t in range(shocks.shape[0]):
+        if t > 0:
+            component_sigma2 = (
+                mus * component_sigma2 + (1 - mus) * expected_data[t - 1] ** 2.0
+            )
+        expected_sigma2[t] = w @ component_sigma2
+        expected_data[t] = np.sqrt(expected_sigma2[t]) * shocks[t]
+
+    assert_allclose(data, expected_data[burn:])
+    assert_allclose(sigma2, expected_sigma2[burn:])
+
+
+@pytest.mark.parametrize("nobs", [2, 5, 12, 13, 50])
+def test_riskmetrics_backcast_short_sample(nobs):
+    rng = np.random.default_rng(nobs)
+    resids = rng.standard_normal(nobs)
+    rm06 = RiskMetrics2006()
+    backcast = rm06.backcast(resids)
+    assert backcast.shape[0] == rm06.kmax
+    assert np.all(np.isfinite(backcast))
+
+    taus = rm06.tau1 * rm06.rho ** np.arange(rm06.kmax)
+    expected = np.empty(rm06.kmax)
+    for k, mu in enumerate(np.exp(-1.0 / taus)):
+        end = min(max(int(np.floor(np.log(0.01) / np.log(mu))), k), nobs)
+        w = mu ** np.arange(end)
+        expected[k] = w @ resids[:end] ** 2 / w.sum()
+    assert_allclose(backcast, expected)
+
+    mod = ConstantMean(resids, volatility=rm06)
+    res = mod.fit(disp=False)
+    assert np.all(np.isfinite(res.conditional_volatility))
+
+
+@pytest.mark.parametrize("scale", [1e-4, 1e-2, 1.0, 1e2, 1e4])
+@pytest.mark.parametrize("q", [0, 1, 2])
+def test_egarch_omega_bounds(setup, scale, q):
+    resids = scale * setup.resids / np.sqrt(np.mean(setup.resids**2))
+    egarch = EGARCH(p=1, o=1, q=q)
+    lower, upper = egarch.bounds(resids)[0]
+    const = np.log(10000.0)
+    lnv = 2 * np.log(scale)
+    if q == 0:
+        # omega is the mean of the log variance
+        assert_allclose((lower, upper), (lnv - const, lnv + const), atol=1e-10)
+        return
+    expected = min(lnv - const, 0.0), max(lnv + const, 0.0)
+    assert_allclose((lower, upper), expected, atol=1e-10)
+    for persistence in (0.0, 0.5, 0.9, 0.99, 1.0):
+        assert lower <= (1 - persistence) * lnv <= upper
+    assert lower <= egarch.starting_values(resids)[0] <= upper
+
+
+@pytest.mark.parametrize(
+    ("scale", "distribution"),
+    [(0.01, "normal"), (300, "normal"), (300, "t")],
+    ids=["decimal", "large", "large-t"],
+)
+def test_egarch_fit_scale(scale, distribution):
+    # Rescaling the data only changes mu and omega
+    returns = 100 * sp500.load()["Adj Close"].pct_change().dropna()
+    returns = returns["2012":"2017"]
+
+    def fit(y):
+        mod = arch_model(
+            y, vol="EGARCH", p=1, o=1, q=1, dist=distribution, rescale=False
+        )
+        return mod.fit(disp="off")
+
+    base = fit(returns)
+    res = fit(scale * returns)
+    expected = base.params.copy()
+    expected["mu"] *= scale
+    expected["omega"] += (1 - expected["beta[1]"]) * 2 * np.log(scale)
+    assert_allclose(res.params, expected, rtol=1e-2)
+    llf = res.loglikelihood + returns.shape[0] * np.log(scale)
+    assert_allclose(llf, base.loglikelihood, atol=1e-2)
 
 
 @pytest.mark.parametrize("initial_value", [None, 2.0])
@@ -1374,6 +1565,119 @@ def test_midas_asymmetric(setup):
         match=r"Parameters are not consistent with a stationary mode",
     ):
         midas.simulate(parameters, setup.t, rng.simulate([]))
+
+
+@pytest.mark.parametrize("asym", [False, True])
+@pytest.mark.parametrize("nobs", [1, 5, 10, 21])
+def test_midas_forecast_short_sample_analytic(asym, nobs):
+    rng = RandomState(20250101 + nobs + int(asym))
+    resids = rng.standard_normal(nobs)
+    midas = MIDASHyperbolic(m=22, asym=asym)
+    params = np.array([0.1, 0.3, 0.6, 0.4]) if asym else np.array([0.1, 0.9, 0.4])
+    backcast = midas.backcast(resids)
+    var_bounds = midas.variance_bounds(resids)
+    horizon = 5
+
+    fcast = midas.forecast(
+        params, resids, backcast, var_bounds, horizon=horizon, start=0
+    )
+
+    weights = midas._weights(params)
+    arch = GARCH(p=22, o=22 if asym else 0, q=0)
+    arch_params = (
+        np.r_[params[0], params[1] * weights, params[2] * weights]
+        if asym
+        else np.r_[params[0], params[1] * weights]
+    )
+    expected = arch.forecast(
+        arch_params, resids, backcast, var_bounds, horizon=horizon, start=0
+    )
+    assert_allclose(fcast.forecasts, expected.forecasts, rtol=1e-12)
+
+    sigma2 = np.empty(nobs + 1)
+    midas.compute_variance(
+        params,
+        np.append(resids, 0.0),
+        sigma2,
+        backcast,
+        np.vstack([var_bounds, [[0.0, np.inf]]]),
+    )
+    assert_allclose(fcast.forecasts[:, 0], sigma2[1:], rtol=1e-12)
+
+    last_fcast = midas.forecast(
+        params, resids, backcast, var_bounds, horizon=horizon, start=nobs - 1
+    )
+    assert_allclose(last_fcast.forecasts, fcast.forecasts[-1:], rtol=1e-12)
+
+
+@pytest.mark.parametrize("asym", [False, True])
+@pytest.mark.parametrize("nobs", [1, 5, 10, 21])
+def test_midas_forecast_short_sample_simulation(asym, nobs):
+    data_rng = RandomState(20250202 + nobs + int(asym))
+    resids = data_rng.standard_normal(nobs)
+    midas = MIDASHyperbolic(m=22, asym=asym)
+    params = np.array([0.1, 0.3, 0.6, 0.4]) if asym else np.array([0.1, 0.9, 0.4])
+    backcast = midas.backcast(resids)
+    var_bounds = midas.variance_bounds(resids)
+    horizon = 5
+    simulations = 20
+
+    rng_midas = Normal(seed=RandomState(99)).simulate([])
+    fcast = midas.forecast(
+        params,
+        resids,
+        backcast,
+        var_bounds,
+        horizon=horizon,
+        start=0,
+        method="simulation",
+        simulations=simulations,
+        rng=rng_midas,
+    )
+
+    weights = midas._weights(params)
+    arch = GARCH(p=22, o=22 if asym else 0, q=0)
+    arch_params = (
+        np.r_[params[0], params[1] * weights, params[2] * weights]
+        if asym
+        else np.r_[params[0], params[1] * weights]
+    )
+    rng_arch = Normal(seed=RandomState(99)).simulate([])
+    expected = arch.forecast(
+        arch_params,
+        resids,
+        backcast,
+        var_bounds,
+        horizon=horizon,
+        start=0,
+        method="simulation",
+        simulations=simulations,
+        rng=rng_arch,
+    )
+    assert_allclose(fcast.forecasts, expected.forecasts, rtol=1e-12)
+    assert_allclose(fcast.forecast_paths, expected.forecast_paths, rtol=1e-12)
+    assert_allclose(fcast.shocks, expected.shocks, rtol=1e-12)
+
+
+@pytest.mark.parametrize("asym", [False, True])
+@pytest.mark.parametrize("method", ["analytic", "simulation"])
+def test_midas_model_forecast_short_sample(asym, method):
+    y = RandomState(20250303).standard_normal(10)
+    vol = MIDASHyperbolic(m=22, asym=asym)
+    params = (
+        np.array([0.05, 0.1, 0.3, 0.6, 0.4])
+        if asym
+        else np.array([0.05, 0.1, 0.9, 0.4])
+    )
+    res = ConstantMean(y, volatility=vol, distribution=Normal(seed=RandomState(7))).fix(
+        params
+    )
+    fcast = res.forecast(
+        horizon=4, start=0, method=method, simulations=20, reindex=False
+    )
+    assert fcast.variance.shape == (10, 4)
+    assert np.all(np.isfinite(fcast.variance.to_numpy()))
+    assert np.all(fcast.variance.to_numpy() > 0)
 
 
 @pytest.mark.parametrize("initial_value", [None, 1.0])
