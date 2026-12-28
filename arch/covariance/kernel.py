@@ -685,9 +685,19 @@ class CovarianceEstimator(ABC):
     def _alpha_q(self) -> float:
         q = self.bandwidth_scale
         v = _power_of_two_scaled(self._x @ self._x_weights)
+        if not np.any(v):
+            # The weighted sum of the columns is 0, which happens when every
+            # column of x is constant and x is centered
+            raise ValueError(
+                'bandwidth_method="newey-west" cannot estimate the bandwidth since '
+                "the weighted sum of the columns of x is 0, which happens when every "
+                "column of x is constant"
+            )
         nobs = v.shape[0]
-        # The integer part, as in Newey and West (1994, eq. 2-2) and auto_bandwidth
-        n = int(4 * ((nobs / 100) ** self.rate))
+        # The integer part, as in Newey and West (1994, eq. 2-2) and auto_bandwidth,
+        # capped at nobs - 2 because summing all lags up to nobs - 1 for a zero-mean
+        # series yields (sum_t v_t)^2 / nobs == 0 identically.
+        n = min(int(4 * ((nobs / 100) ** self.rate)), nobs - 2)
         f_0s = 0.0
         f_qs = 0.0
         # The autocovariance of a complex series is v_t times the conjugate of v_{t-j},
@@ -700,13 +710,7 @@ class CovarianceEstimator(ABC):
             f_0s += scale * sig_j
             f_qs += scale * j**q * sig_j
         if f_0s == 0.0:
-            # The weighted sum of the columns is 0, which happens when every
-            # column of x is constant and x is centered
-            raise ValueError(
-                'bandwidth_method="newey-west" cannot estimate the bandwidth since '
-                "the weighted sum of the columns of x is 0, which happens when every "
-                "column of x is constant"
-            )
+            return 0.0 if f_qs == 0.0 else float("inf")
         return (f_qs / f_0s) ** 2
 
     def _andrews_alpha_q(self) -> float:
@@ -808,9 +812,9 @@ class CovarianceEstimator(ABC):
         combined using ``weights``, which is the real part of the autocovariance
         :math:`T^{-1}\sum_t v_t\bar{v}_{t-j}` of the combined series :math:`v_t`
         if x is complex, and
-        :math:`n = \lfloor 4 \left(T / 100\right)^{r} \rfloor`. The rate r is
-        2/9 for the Bartlett kernel, 4/25 for the Parzen kernel and 2/25 for
-        the quadratic-spectral kernel, as in [2]_.
+        :math:`n = \min(\lfloor 4 \left(T / 100\right)^{r} \rfloor, T - 2)`.
+        The rate r is 2/9 for the Bartlett kernel, 4/25 for the Parzen kernel
+        and 2/25 for the quadratic-spectral kernel, as in [2]_.
 
         When ``bandwidth_method`` is "andrews",
         :math:`\hat{\alpha}\left(q\right)` is the AR(1) plug-in estimate of

@@ -397,3 +397,58 @@ SANDWICH_NW_BANDWIDTHS = {
 def test_opt_bandwidth_matches_sandwich(data: ArrayLike, kernel):
     expected = SANDWICH_NW_BANDWIDTHS[(data.ndim, kernel.__name__)]
     assert_allclose(kernel(data).opt_bandwidth, expected, rtol=1e-11)
+
+
+@pytest.mark.parametrize("force_int", [False, True])
+def test_newey_west_two_obs_centered(
+    estimator: type[CovarianceEstimator], force_int: bool
+):
+    # Centered 2-row non-constant data has nobs == 2 (min_length=2); capping the
+    # pilot lag at nobs - 2 avoids identically zero f_0s from summing all lags
+    x = np.array([[1.0], [3.0]])
+    est = estimator(x, force_int=force_int)
+    assert est.opt_bandwidth == 0.0
+    assert est.bandwidth == 0.0
+    assert_allclose(est.cov.short_run, np.array([[1.0]]))
+    assert_allclose(est.cov.long_run, est.cov.short_run)
+
+    # Multivariate and complex 2-row non-constant centered series
+    x_multi = np.array([[1.0, 2.0], [3.0, 6.0]])
+    est_multi = estimator(x_multi, force_int=force_int)
+    assert est_multi.opt_bandwidth == 0.0
+    assert_allclose(est_multi.cov.long_run, est_multi.cov.short_run)
+
+    x_cplx = np.array([[1.0 + 1.0j], [3.0 + 5.0j]])
+    est_cplx = estimator(x_cplx, force_int=force_int)
+    assert est_cplx.opt_bandwidth == 0.0
+    assert_allclose(est_cplx.cov.long_run, est_cplx.cov.short_run)
+
+
+@pytest.mark.parametrize("nobs", [2, 3, 4])
+def test_newey_west_small_sample_centered(
+    estimator: type[CovarianceEstimator], nobs: int
+):
+    # For nobs in (2, 3, 4), the uncapped pilot lag int(4 * (nobs / 100)**rate)
+    # reaches nobs - 1 for Bartlett (2), Parzen/Tukey (2, 3) and QS (2, 3, 4)
+    x = np.arange(float(nobs))[:, None] ** 2
+    est = estimator(x)
+    assert 0.0 <= est.opt_bandwidth <= nobs - 1.0
+    assert np.isfinite(est.bandwidth)
+    assert np.all(np.isfinite(est.cov.long_run))
+
+
+def test_newey_west_zero_f0s_non_constant():
+    # Centered 4-row series with n = 1 <= nobs - 2 where sig_0 + 2 * sig_1 == 0
+    # exactly despite non-constant data; opt_bandwidth saturates at nobs - 1
+    x = np.array([[2.0], [-1.0], [1.0], [-2.0]])
+    est = Bartlett(x)
+    assert est.opt_bandwidth == 3.0
+    assert est.bandwidth == 2.0
+    assert np.all(np.isfinite(est.cov.long_run))
+
+    # Constant 2-row centered data and zero weighted sum still raise ValueError
+    match = r'bandwidth_method="newey-west" cannot estimate the bandwidth'
+    with pytest.raises(ValueError, match=match):
+        _ = Bartlett(np.ones((2, 1))).opt_bandwidth
+    with pytest.raises(ValueError, match=match):
+        _ = Bartlett(np.array([[1.0, 2.0], [2.0, 1.0]])).opt_bandwidth
