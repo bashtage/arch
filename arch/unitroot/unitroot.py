@@ -2159,22 +2159,36 @@ class VarianceRatio(UnitRootTest, metaclass=AbstractDocStringInheritor):
         # The observations dropped from the end of y are not used
         self._nobs = nobs
         if trend == "n":
-            mu = 0
+            mu = 0.0
         else:
             mu = (y[-1] - y[0]) / (nobs - 1)
 
         delta_y = diff(y)
         nq = delta_y.shape[0]
-        sigma2_1 = sum((delta_y - mu) ** 2.0) / nq
+        centered_1 = delta_y - mu
 
         if not overlap:
             delta_y_q = y[q::q] - y[0:-q:q]
-            sigma2_q = sum((delta_y_q - q * mu) ** 2.0) / nq
             self._summary_text = ["Computed with non-overlapping blocks"]
         else:
             delta_y_q = y[q:] - y[:-q]
-            sigma2_q = sum((delta_y_q - q * mu) ** 2.0) / (nq * q)
             self._summary_text = ["Computed with overlapping blocks"]
+        centered_q = delta_y_q - q * mu
+
+        # Rescale increments by an exact power of 2 before forming squares and
+        # fourth powers so scale-invariant ratios avoid overflow/underflow
+        # without introducing rounding error at ordinary scales.
+        largest = float(amax(abs(centered_1)))
+        if np.isfinite(largest) and largest > 0.0:
+            exponent = -int(np.frexp(largest)[1])
+            centered_1 = np.ldexp(centered_1, exponent)
+            centered_q = np.ldexp(centered_q, exponent)
+
+        sigma2_1 = sum(centered_1**2.0) / nq
+        if not overlap:
+            sigma2_q = sum(centered_q**2.0) / nq
+        else:
+            sigma2_q = sum(centered_q**2.0) / (nq * q)
 
         if debiased and overlap:
             if trend == "n":
@@ -2195,7 +2209,7 @@ class VarianceRatio(UnitRootTest, metaclass=AbstractDocStringInheritor):
             # GH 286, CLM 2.4.39
             self._stat_variance = (2 * (2 * q - 1) * (q - 1)) / (3 * q)
         else:
-            z2 = (delta_y - mu) ** 2.0
+            z2 = centered_1**2.0
             scale = sum(z2) ** 2.0
             theta = 0.0
             for k in range(1, q):
