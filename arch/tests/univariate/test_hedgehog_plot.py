@@ -266,3 +266,43 @@ def test_hedgehog_type_keyword_removed(data, agg_backend):
     res = arch_model(data, mean="AR", lags=2).fit(disp="off", show_warning=False)
     with pytest.raises(TypeError, match="unexpected keyword argument 'type'"):
         res.hedgehog_plot(type="mean")
+
+
+@pytest.mark.parametrize("plot_type", ["volatility", "mean"])
+@pytest.mark.parametrize(
+    ("horizon", "start"),
+    [
+        pytest.param(10, -3, id="negative-within-horizon"),
+        pytest.param(1, -1, id="last-observation"),
+        pytest.param(10, NOBS - 10, id="exact-empty-boundary"),
+        pytest.param(10, NOBS, id="start-at-nobs"),
+        pytest.param(NOBS, None, id="horizon-equals-nobs"),
+    ],
+)
+def test_hedgehog_empty_spines(data, plot_type, horizon, start, agg_backend):
+    res = arch_model(data).fit(disp="off", show_warning=False)
+    fig = res.hedgehog_plot(horizon=horizon, start=start, plot_type=plot_type)
+    lines = hedgehog_lines(fig)
+    assert len(lines) == 1
+    expected_y = (
+        np.asarray(data)
+        if plot_type == "mean"
+        else np.asarray(res.conditional_volatility)
+    )
+    assert_allclose(lines[0][:, 1], expected_y)
+    expected_title = "Mean" if plot_type == "mean" else "Volatility"
+    assert fig.axes[0].get_title().endswith(f"{expected_title} Forecast Hedgehog Plot")
+
+
+def test_hedgehog_empty_spines_date_and_boundary(data, agg_backend):
+    res = arch_model(data).fit(disp="off", show_warning=False)
+    horizon = 10
+
+    fig_date = res.hedgehog_plot(horizon=horizon, start=data.index[-3])
+    assert len(hedgehog_lines(fig_date)) == 1
+
+    fig_one_spine = res.hedgehog_plot(horizon=horizon, start=NOBS - horizon - 1)
+    assert len(hedgehog_lines(fig_one_spine)) == 2
+
+    fig_no_spine = res.hedgehog_plot(horizon=horizon, start=NOBS - horizon)
+    assert len(hedgehog_lines(fig_no_spine)) == 1
