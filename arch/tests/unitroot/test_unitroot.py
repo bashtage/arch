@@ -773,6 +773,38 @@ def test_bw_selection_scale_invariant(kernel, expected):
     assert_allclose(auto_bandwidth(scaled, kernel=kernel), expected, rtol=1e-6)
 
 
+@pytest.mark.parametrize("kernel", ["ba", "pa", "qs"])
+def test_bw_selection_extreme_scale(kernel):
+    y = np.asarray(REAL_TIME_SERIES, dtype=float)
+    expected = auto_bandwidth(y, kernel=kernel)
+    scales = (1e-200, 1e-150, 1e-100, 1e100, 1e150, 1e200, 2.0**-600, 2.0**600)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for scale in scales:
+            bw = auto_bandwidth(scale * y, kernel=kernel)
+            assert np.isfinite(bw)
+            assert_allclose(bw, expected, rtol=1e-13)
+        for power_of_two in (2.0**-600, 2.0**600):
+            assert auto_bandwidth(power_of_two * y, kernel=kernel) == expected
+
+
+@pytest.mark.parametrize("kernel", ["ba", "pa", "qs"])
+def test_bw_selection_zero_series_raises(kernel):
+    with pytest.raises(ValueError, match=r"auto_bandwidth cannot estimate"):
+        auto_bandwidth(np.zeros(20), kernel=kernel)
+    with pytest.raises(ValueError, match=r"auto_bandwidth cannot estimate"):
+        auto_bandwidth(np.zeros(2), kernel=kernel)
+
+
+@pytest.mark.parametrize("kernel", ["ba", "pa", "qs"])
+def test_bw_selection_zero_denominator_raises(kernel):
+    # sig[0] = 2, sig[1] = -1, sig[2] = 0 -> s0 = 2 + 2 * (-1) = 0
+    y = np.array([1.0, -1.0])
+    for scale in (1.0, 1e-200, 1e200):
+        with pytest.raises(ValueError, match=r"auto_bandwidth cannot estimate"):
+            auto_bandwidth(scale * y, kernel=kernel)
+
+
 def test_invalid_trend():
     with pytest.raises(ValueError, match=r"trend must be one of "):
         ADF(np.random.default_rng(1234).standard_normal(100), trend="unknown")
