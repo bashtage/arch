@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.volatility - arch v9.0.1 (+151)</title>
+        <title>arch.univariate.volatility - arch v9.0.1 (+188)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+188)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+188)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+151)
+            arch v9.0.1 (+188)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+188)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+188)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+151)
+    arch v9.0.1 (+188)
   </label>
   
     <div class="md-nav__source">
@@ -834,6 +834,15 @@
         <span class="n">rule</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">" with </span><span class="si">{</span><span class="mi">1</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="sa">f</span><span class="s1">'1 or </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s1">'</span><span class="si">}</span><span class="s2"> elements"</span>
         <span class="n">_fail</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="s2">"initial_value"</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">initial_value</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">values</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_initial_value_for_path</span><span class="p">(</span>
+    <span class="n">initial_value</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">,</span> <span class="n">length</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Use only the initial values that fit in the simulated path, including burn-in."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">initial_value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">initial_value</span><span class="p">[:</span><span class="n">length</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">initial_value</span>
 
 
 <div class="viewcode-block" id="VarianceForecast">
@@ -2318,6 +2327,7 @@
         <span class="n">fdata</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
 
         <span class="n">max_lag</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">([</span><span class="n">p</span><span class="p">,</span> <span class="n">o</span><span class="p">,</span> <span class="n">q</span><span class="p">])</span>
+        <span class="n">initial_value</span> <span class="o">=</span> <span class="n">_initial_value_for_path</span><span class="p">(</span><span class="n">initial_value</span><span class="p">,</span> <span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">fsigma</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">initial_value</span>
         <span class="n">sigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">initial_value</span> <span class="o">**</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="n">power</span><span class="p">)</span>
         <span class="n">data</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">sigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">])</span> <span class="o">*</span> <span class="n">errors</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span>
@@ -2778,6 +2788,7 @@
         <span class="n">sigma2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">max_lag</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">lags</span><span class="p">))</span>
+        <span class="n">initial_value</span> <span class="o">=</span> <span class="n">_initial_value_for_path</span><span class="p">(</span><span class="n">initial_value</span><span class="p">,</span> <span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">sigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">initial_value</span>
         <span class="n">data</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">initial_value</span><span class="p">)</span>
         <span class="c1"># The squared data, to avoid squaring it once for each term of each sum</span>
@@ -4169,6 +4180,7 @@
 
         <span class="n">norm_const</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">2</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
         <span class="n">max_lag</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">([</span><span class="n">p</span><span class="p">,</span> <span class="n">o</span><span class="p">,</span> <span class="n">q</span><span class="p">])</span>
+        <span class="n">initial_value</span> <span class="o">=</span> <span class="n">_initial_value_for_path</span><span class="p">(</span><span class="n">initial_value</span><span class="p">,</span> <span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">lnsigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">initial_value</span>
         <span class="n">sigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">initial_value</span><span class="p">)</span>
         <span class="n">data</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">errors</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">sigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">])</span>
@@ -4278,9 +4290,11 @@
         <span class="n">abs_e_mat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">t</span><span class="p">,</span> <span class="n">m</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">2</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">))</span>
 
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>
-            <span class="n">lnsigma2_mat</span><span class="p">[</span><span class="n">m</span> <span class="o">-</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span> <span class="p">:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">lnsigma2</span><span class="p">[:</span> <span class="p">(</span><span class="n">t</span> <span class="o">-</span> <span class="p">(</span><span class="n">m</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">i</span><span class="p">)]</span>
-            <span class="n">e_mat</span><span class="p">[</span><span class="n">m</span> <span class="o">-</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span> <span class="p">:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">e</span><span class="p">[:</span> <span class="p">(</span><span class="n">t</span> <span class="o">-</span> <span class="p">(</span><span class="n">m</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">i</span><span class="p">)]</span>
-            <span class="n">abs_e_mat</span><span class="p">[</span><span class="n">m</span> <span class="o">-</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span> <span class="p">:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span><span class="n">e</span><span class="p">[:</span> <span class="p">(</span><span class="n">t</span> <span class="o">-</span> <span class="p">(</span><span class="n">m</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">i</span><span class="p">)])</span>
+            <span class="n">offset</span> <span class="o">=</span> <span class="n">m</span> <span class="o">-</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">offset</span> <span class="o">&lt;</span> <span class="n">t</span><span class="p">:</span>
+                <span class="n">lnsigma2_mat</span><span class="p">[</span><span class="n">offset</span><span class="p">:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">lnsigma2</span><span class="p">[:</span> <span class="n">t</span> <span class="o">-</span> <span class="n">offset</span><span class="p">]</span>
+                <span class="n">e_mat</span><span class="p">[</span><span class="n">offset</span><span class="p">:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">e</span><span class="p">[:</span> <span class="n">t</span> <span class="o">-</span> <span class="n">offset</span><span class="p">]</span>
+                <span class="n">abs_e_mat</span><span class="p">[</span><span class="n">offset</span><span class="p">:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">absolute</span><span class="p">(</span><span class="n">e</span><span class="p">[:</span> <span class="n">t</span> <span class="o">-</span> <span class="n">offset</span><span class="p">])</span>
 
         <span class="n">paths</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">t</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="n">simulations</span><span class="p">,</span> <span class="n">horizon</span><span class="p">))</span>
         <span class="n">shocks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">t</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="n">simulations</span><span class="p">,</span> <span class="n">horizon</span><span class="p">))</span>
@@ -5819,6 +5833,7 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">warn</span><span class="p">(</span><span class="n">initial_value_warning</span><span class="p">,</span> <span class="n">InitialValueWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
                 <span class="n">initial_value</span> <span class="o">=</span> <span class="n">params</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">initial_value</span> <span class="o">=</span> <span class="n">_initial_value_for_path</span><span class="p">(</span><span class="n">initial_value</span><span class="p">,</span> <span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">sigma_delta</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">initial_value</span>
         <span class="n">sigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">initial_value</span> <span class="o">**</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="n">delta</span><span class="p">)</span>
 
@@ -6220,6 +6235,7 @@
         <span class="n">sigma2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">max_lag</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span>
+        <span class="n">initial_value</span> <span class="o">=</span> <span class="n">_initial_value_for_path</span><span class="p">(</span><span class="n">initial_value</span><span class="p">,</span> <span class="n">nobs</span> <span class="o">+</span> <span class="n">burn</span><span class="p">)</span>
         <span class="n">sigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">initial_value</span>
         <span class="n">data</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">sigma2</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">])</span> <span class="o">*</span> <span class="n">errors</span><span class="p">[:</span><span class="n">max_lag</span><span class="p">]</span>
 

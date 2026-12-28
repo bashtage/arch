@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+151)</title>
+        <title>Change Logs - arch v9.0.1 (+188)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+151)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+188)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+188)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+151)
+            arch v9.0.1 (+188)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+151)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+151)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+188)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+188)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+151)
+    arch v9.0.1 (+188)
   </label>
   
     <div class="md-nav__source">
@@ -1549,6 +1549,10 @@ The covariance changes for <a class="reference internal" href="univariate/genera
 other than 2, when <code class="docutils literal notranslate"><span class="pre">backcast</span></code> is provided. A scalar <code class="docutils literal notranslate"><span class="pre">backcast</span></code> no longer raises an
 error with <a class="reference internal" href="univariate/generated/arch.univariate.RiskMetrics2006.html#arch.univariate.RiskMetrics2006" title="arch.univariate.RiskMetrics2006 (Python class) — RiskMetrics 2006 Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">RiskMetrics2006</span></code></a>. <code class="docutils literal notranslate"><span class="pre">param_cov</span></code> and <code class="docutils literal notranslate"><span class="pre">std_err</span></code> of
 fitted models do not change. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1098">GH1098</a>).</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">kernel_weights</span></code> of the kernels in <code class="docutils literal notranslate"><span class="pre">arch.covariance.kernel</span></code> that are 0 beyond
+1 have at most <code class="docutils literal notranslate"><span class="pre">nobs</span></code> elements when <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> is larger than <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">-</span> <span class="pre">1</span></code>. The
+covariance estimates do not change, and a very large <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> no longer raises a
+<code class="docutils literal notranslate"><span class="pre">MemoryError</span></code>. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1094">GH1094</a>).</p></li>
 </ul>
 <h4 id="bug-fixes">Bug fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h4>
 <ul class="simple">
@@ -1639,6 +1643,54 @@ raised a <code class="docutils literal notranslate"><span class="pre">ValueError
 <code class="docutils literal notranslate"><span class="pre">horizon</span></code> steps ends inside the sample, for example with <code class="docutils literal notranslate"><span class="pre">start=-5</span></code> and the
 default <code class="docutils literal notranslate"><span class="pre">horizon</span></code> of 10. The data are now plotted without forecasts. Contributed by
 yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1108">GH1108</a>).</p></li>
+<li><p>Fixed <code class="docutils literal notranslate"><span class="pre">simulate</span></code> with a vector <code class="docutils literal notranslate"><span class="pre">initial_value</span></code> in ARCH, GARCH, EGARCH, HARCH,
+APARCH and NGARCH. When <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">+</span> <span class="pre">burn</span></code> was smaller than the largest lag, assigning
+the full vector to the shorter path raised a broadcasting error. The simulation now
+uses the first <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">+</span> <span class="pre">burn</span></code> initial values. Contributed by cgn2shs (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1071">GH1071</a>).</p></li>
+<li><p>Improved the accuracy of the weights of
+<a class="reference internal" href="covariance/generated/arch.covariance.kernel.QuadraticSpectral.html#arch.covariance.kernel.QuadraticSpectral" title="arch.covariance.kernel.QuadraticSpectral (Python class) — Quadratic-Spectral (Andrews') kernel covariance estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">QuadraticSpectral</span></code></a> when <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> is very large,
+about 1,000,000 or more. Contributed by Chorispora (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1069">GH1069</a>).</p></li>
+<li><p>Mean models with regressors accept a one-element NumPy array for <code class="docutils literal notranslate"><span class="pre">x</span></code> when <code class="docutils literal notranslate"><span class="pre">y</span></code> has
+one observation. An <code class="docutils literal notranslate"><span class="pre">IndexError</span></code> was raised. Contributed by yinbowen-dc
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1081">GH1081</a>).</p></li>
+<li><p>Passing a date to <code class="docutils literal notranslate"><span class="pre">fit</span></code>, <code class="docutils literal notranslate"><span class="pre">fix</span></code> or <code class="docutils literal notranslate"><span class="pre">forecast</span></code> of a model whose data has a date
+index and no observations raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and not an <code class="docutils literal notranslate"><span class="pre">IndexError</span></code>.
+Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1085">GH1085</a>).</p></li>
+<li><p>Fixed <code class="docutils literal notranslate"><span class="pre">simulate</span></code> with a vector <code class="docutils literal notranslate"><span class="pre">initial_value</span></code> in <a class="reference internal" href="univariate/generated/arch.univariate.ARX.html#arch.univariate.ARX" title="arch.univariate.ARX (Python class) — Autoregressive model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARX</span></code></a>,
+<a class="reference internal" href="univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> and <a class="reference internal" href="univariate/generated/arch.univariate.ARCHInMean.html#arch.univariate.ARCHInMean" title="arch.univariate.ARCHInMean (Python class) — (G)ARCH-in-mean model and simulation."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARCHInMean</span></code></a>, which raised
+an error when <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">+</span> <span class="pre">burn</span></code> was smaller than the largest lag. Contributed by
+yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1093">GH1093</a>).</p></li>
+<li><p>Fixed <a class="reference internal" href="unitroot/generated/arch.unitroot.VarianceRatio.html#arch.unitroot.VarianceRatio" title="arch.unitroot.VarianceRatio (Python class) — Variance Ratio test of a random walk."><code class="xref py py-class docutils literal notranslate"><span class="pre">VarianceRatio</span></code></a> for data with changes larger than about
+1e75 or smaller than about 1e-79, which raised an <code class="docutils literal notranslate"><span class="pre">InfeasibleTestException</span></code>.
+Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1095">GH1095</a>).</p></li>
+<li><p>Fixed <a class="reference internal" href="univariate/generated/generated/arch.univariate.Normal.partial_moment.html#arch.univariate.Normal.partial_moment" title="arch.univariate.Normal.partial_moment (Python method) — Compute the order n lower partial moment from -inf to z."><code class="xref py py-meth docutils literal notranslate"><span class="pre">partial_moment()</span></code></a>, which raised an
+<code class="docutils literal notranslate"><span class="pre">OverflowError</span></code> for very large finite bounds. Contributed by yinbowen-dc
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1096">GH1096</a>).</p></li>
+<li><p>Fixed <a class="reference internal" href="univariate/generated/arch.univariate.excess_kurtosis.html#arch.univariate.excess_kurtosis" title="arch.univariate.excess_kurtosis (Python function) — Sample excess kurtosis of standardized residuals."><code class="xref py py-func docutils literal notranslate"><span class="pre">excess_kurtosis()</span></code></a>, which returned NaN for data with very
+large or very small magnitudes. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1097">GH1097</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">arch.utility.array.find_index</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and not a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> when
+the date appears more than once in the index. Contributed by yinbowen-dc
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1100">GH1100</a>).</p></li>
+<li><p>Fixed <a class="reference internal" href="unitroot/generated/arch.unitroot.auto_bandwidth.html#arch.unitroot.auto_bandwidth" title="arch.unitroot.auto_bandwidth (Python function) — Automatic bandwidth selection of Andrews (1991) and Newey &amp; West (1994)."><code class="xref py py-func docutils literal notranslate"><span class="pre">auto_bandwidth()</span></code></a> for data with very large or very small
+magnitudes, which returned NaN or a wrong bandwidth. A <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and not a
+<code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code> is raised when the bandwidth cannot be estimated, for example
+when <code class="docutils literal notranslate"><span class="pre">y</span></code> is all zeros. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1101">GH1101</a>).</p></li>
+<li><p>Calling <code class="docutils literal notranslate"><span class="pre">update_indices</span></code> of <a class="reference internal" href="bootstrap/generated/arch.bootstrap.MovingBlockBootstrap.html#arch.bootstrap.MovingBlockBootstrap" title="arch.bootstrap.MovingBlockBootstrap (Python class) — Bootstrap using blocks of the same length without wrap around."><code class="xref py py-class docutils literal notranslate"><span class="pre">MovingBlockBootstrap</span></code></a> directly
+with a <code class="docutils literal notranslate"><span class="pre">block_size</span></code> larger than the number of observations raises the same error as
+the other methods. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1103">GH1103</a>).</p></li>
+<li><p>Fixed simulation-based forecasts from <a class="reference internal" href="univariate/generated/arch.univariate.EGARCH.html#arch.univariate.EGARCH" title="arch.univariate.EGARCH (Python class) — EGARCH model estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">EGARCH</span></code></a> when the sample
+is shorter than the largest lag, which raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for orders of 5 or
+more. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1105">GH1105</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">index</span></code> of <a class="reference internal" href="bootstrap/generated/arch.bootstrap.IndependentSamplesBootstrap.html#arch.bootstrap.IndependentSamplesBootstrap" title="arch.bootstrap.IndependentSamplesBootstrap (Python class) — Bootstrap where each input is independently resampled."><code class="xref py py-class docutils literal notranslate"><span class="pre">IndependentSamplesBootstrap</span></code></a> is a tuple of a list
+and a dict before the first replication, as documented, and not a 1-d array.
+Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1109">GH1109</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">rsquared_adj</span></code> is NaN, and <code class="docutils literal notranslate"><span class="pre">summary</span></code> works, when a model has as many parameters as
+observations. A <code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code> was raised. Contributed by yinbowen-dc
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1110">GH1110</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">add_trend</span></code> with a constant accepts data without rows. A <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> was raised.
+Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1111">GH1111</a>).</p></li>
+<li><p>The error for collinear lags in the low-memory lag search of the unit root tests no
+longer reports a negative number of lags. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1112">GH1112</a>).</p></li>
 </ul>
 <h4 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h4>
 <ul class="simple">
