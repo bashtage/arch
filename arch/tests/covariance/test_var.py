@@ -869,6 +869,32 @@ def test_default_max_lag_limited_small_sample():
     assert order == (0, 0)
 
 
+@pytest.mark.parametrize("shape", [(5, 10), (3, 5)])
+def test_default_max_lag_clamped_when_nobs_lt_nvar(shape):
+    # When nobs < nvar, (nobs - nvar) // nvar is -1; max_lag must clamp to 0
+    x = np.random.default_rng(0).standard_normal(shape)
+    pwrc = PreWhitenedRecolored(x)
+    with pytest.warns(RuntimeWarning, match="The maximum number of lags is 0"):
+        cov = pwrc.cov
+    assert pwrc.order == (0, 0)
+    assert pwrc._max_lag == 0
+    expected = PreWhitenedRecolored(x, lags=0).cov
+    assert_allclose(cov.long_run, expected.long_run)
+    assert_allclose(cov.short_run, expected.short_run)
+
+
+@pytest.mark.parametrize("max_lag", [0, 2])
+def test_explicit_max_lag_clamped_when_nobs_lt_nvar(max_lag):
+    x = np.random.default_rng(0).standard_normal((5, 10))
+    pwrc = PreWhitenedRecolored(x, max_lag=max_lag)
+    cov = pwrc.cov
+    assert pwrc.order == (0, 0)
+    assert pwrc._max_lag == 0
+    expected = PreWhitenedRecolored(x, lags=0).cov
+    assert_allclose(cov.long_run, expected.long_run)
+    assert_allclose(cov.short_run, expected.short_run)
+
+
 def simulate_diagonal_var(nobs: int = 1500) -> Float64Array:
     # Own-lag dependence of series 0 at lag 1 and of series 1 at lag 3, so that
     # diagonal lags are selected: (0, 3)
