@@ -1707,3 +1707,27 @@ def test_stationary_mean_block_length_is_block_size():
             runs.append(index.shape[0] / (1 + breaks))
         # A new block can continue the previous one with probability 1/n
         assert_allclose(np.mean(runs), block_size, rtol=0.06)
+
+
+@pytest.mark.parametrize("block_size", [6, 10])
+def test_moving_block_update_indices_block_size_gt_nobs(block_size, seed):
+    x = np.arange(5.0)
+    bs = MovingBlockBootstrap(block_size, x, seed=seed)
+    state = bs.state
+    msg = rf"^block_size must be an integer in \[1, 5\]; got {block_size} \(int\)"
+    with pytest.raises(ValueError, match=msg):
+        bs.update_indices()
+    if isinstance(state, dict):
+        assert bs.state == state
+    else:
+        assert state[0] == bs.state[0]
+        assert_equal(state[1], bs.state[1])
+        assert state[2:] == bs.state[2:]
+
+
+def test_block_bootstraps_update_indices_boundary(seed):
+    x = np.arange(5.0)
+    mbb = MovingBlockBootstrap(5, x, seed=seed)
+    assert_equal(mbb.update_indices(), np.arange(5, dtype=np.int64))
+    assert CircularBlockBootstrap(10, x, seed=seed).update_indices().shape == (5,)
+    assert StationaryBootstrap(10, x, seed=seed).update_indices().shape == (5,)

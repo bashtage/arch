@@ -665,6 +665,8 @@ def test_moving_block_larger_than_data() -> None:
         bs.apply(mean_fn, 3)
     with pytest.raises(ValueError, match=msg):
         bs.conf_int(mean_fn, 20)
+    with pytest.raises(ValueError, match=msg):
+        bs.update_indices()
     # The circular and stationary bootstraps wrap around
     assert CircularBlockBootstrap(NOBS + 1, Y, seed=0).apply(mean_fn, 3).shape == (3, 1)
     assert StationaryBootstrap(NOBS + 1, Y, seed=0).apply(mean_fn, 3).shape == (3, 1)

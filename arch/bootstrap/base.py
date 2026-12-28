@@ -2588,6 +2588,9 @@ class MovingBlockBootstrap(CircularBlockBootstrap):
         check_int("block_size", self._block_size, lower=1, upper=self._num_items)
 
     def update_indices(self) -> Int64Array1D:
+        if self.block_size > self._num_items:
+            # A direct call skips the check made when the iteration starts
+            self._check_sampling()
         num_blocks = self._num_items // self.block_size
         if num_blocks * self.block_size < self._num_items:
             num_blocks += 1
