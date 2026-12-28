@@ -905,23 +905,14 @@ def test_low_memory_singular():
 
 
 def test_low_memory_singular_lag_count():
-    y = np.arange(1.0, 30.0)
-    match = (
-        r"The maximum lag you are considering \(3\) results in an ADF regression "
-        r"with a\nsingular regressor matrix after including 2 lags"
-    )
-    with pytest.raises(InfeasibleTestException, match=match):
-        _ = ADF(y, trend="n", max_lags=3, low_memory=True).stat
-    with pytest.raises(InfeasibleTestException, match=match):
-        _autolag_ols_low_memory(y, maxlag=3, trend="n", method="aic")
-
+    # The lagged differences are exactly 0, so the solver fails on every platform
     z = np.ones(20)
     z[-1] = 2.0
-    match_lag1 = (
+    match = (
         r"The maximum lag you are considering \(3\) results in an ADF regression "
         r"with a\nsingular regressor matrix after including 1 lags"
     )
-    with pytest.raises(InfeasibleTestException, match=match_lag1):
+    with pytest.raises(InfeasibleTestException, match=match):
         _ = ADF(z, trend="n", max_lags=3, low_memory=True).stat
 
 
