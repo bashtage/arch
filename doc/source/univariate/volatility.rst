@@ -76,7 +76,9 @@ is named ``"FI Power ARCH"`` when ``o=0``, since it then has no asymmetry.
 The process can also be selected using ``vol="fiaparch"`` in
 :func:`~arch.univariate.arch_model`, which estimates :math:`\delta` and uses the
 default truncation. Analytic forecasts are only available for a horizon of 1.
-Longer horizons require ``method="simulation"`` or ``method="bootstrap"``.
+Longer horizons require ``method="simulation"`` or ``method="bootstrap"``. To reproduce
+the forecasts, pass a seeded ``rng`` with the simulation or a seeded ``random_state``
+with the bootstrap.
 
 .. ipython:: python
 
@@ -86,7 +88,7 @@ Longer horizons require ``method="simulation"`` or ``method="bootstrap"``.
         horizon=3,
         method="simulation",
         simulations=500,
-        random_state=np.random.RandomState(0),
+        rng=np.random.default_rng(0).standard_normal,
     )
     forecasts.variance
 
