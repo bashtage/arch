@@ -662,7 +662,7 @@ def parse_dataframe(
     else:
         if not isinstance(name, list):
             name = [name]
-        return name, np.arange(np.squeeze(x).shape[0])
+        return name, np.arange(np.atleast_1d(np.squeeze(x)).shape[0])
 
 
 class DocStringInheritor(type):  # numpydoc ignore=PR02
