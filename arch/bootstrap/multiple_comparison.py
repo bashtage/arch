@@ -121,6 +121,14 @@ _NON_FINITE_STATISTIC = (
     "occurs when the losses are not finite."
 )
 
+_ZERO_STD_WARNING = (
+    "During computation of a step of the MCS the estimated standard "
+    "deviation of at least one loss difference was 0.  This "
+    "indicates that the MCS is not valid for this problem. This can "
+    "occur if the number of losses is too small, or if there are "
+    "repeated (identical) losses in the set under consideration."
+)
+
 
 class _KernelVariance:
     """
@@ -469,8 +477,12 @@ class MCS(MultipleComparison):
         variances += np.eye(self.k)  # Prevent division by 0
         self._variances = variances
         # Standardize everything
-        std_loss_diffs = loss_diffs / np.sqrt(variances)
-        std_bs_mean_losses = bootstrapped_mean_losses / np.sqrt(variances)
+        std_devs = np.sqrt(variances)
+        if np.any(std_devs <= 0):
+            warnings.warn(_ZERO_STD_WARNING, RuntimeWarning, stacklevel=3)
+            std_devs[std_devs <= 0] = np.finfo(float).eps
+        std_loss_diffs = loss_diffs / std_devs
+        std_bs_mean_losses = bootstrapped_mean_losses / std_devs
         # 3. Using the models still in the set, compute the max (b,1)
         # Initialize the set
         included = np.ones(self.k, dtype=np.bool_)
@@ -532,15 +544,7 @@ class MCS(MultipleComparison):
             incl_bs_avg_loss_err -= incl_bs_grand_loss[:, None]
             std_devs = np.sqrt((incl_bs_avg_loss_err**2).mean(axis=0))
             if np.any(std_devs <= 0):
-                warnings.warn(
-                    "During computation of a step of the MCS the estimated standard "
-                    "deviation of at least one loss difference was 0.  This "
-                    "indicates that the MCS is not valid for this problem. This can "
-                    "occur if the number of losses is too small, or if there are "
-                    "repeated (identical) losses in the set under consideration.",
-                    RuntimeWarning,
-                    stacklevel=2,
-                )
+                warnings.warn(_ZERO_STD_WARNING, RuntimeWarning, stacklevel=3)
                 std_devs[std_devs <= 0] = np.finfo(float).eps
             simulated_test_stat = incl_bs_avg_loss_err / std_devs
             simulated_test_stat = np.max(simulated_test_stat, 1)

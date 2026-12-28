@@ -1001,12 +1001,69 @@ class TestMCS:
         assert (len(mcs.included) + len(mcs.excluded)) == 20
 
 
-def test_bad_values():
+@pytest.mark.parametrize("method", ["r", "max"])
+def test_bad_values(method):
     # GH 654
     qlike = np.array([[0.38443391, 0.39939706, 0.2619653]])
-    q = MCS(qlike, size=0.05, method="max")
-    with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
+    q = MCS(qlike, size=0.05, method=method, reps=20, seed=1)
+    with pytest.warns(RuntimeWarning, match=r"During computation of a step") as record:
         q.compute()
+    runtime_warnings = [
+        str(w.message) for w in record if issubclass(w.category, RuntimeWarning)
+    ]
+    assert runtime_warnings
+    assert all("During computation of a step" in msg for msg in runtime_warnings)
+    pvals = q.pvalues["Pvalue"]
+    assert np.all(np.isfinite(pvals))
+    assert list(pvals.index) == [1, 0, 2]
+    assert_allclose(pvals.to_numpy(), [0.0, 0.0, 1.0])
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "identical_pair",
+        "two_identical_models",
+        "single_obs_tied",
+        "constant_losses",
+        "constant_offset",
+    ],
+)
+def test_mcs_r_zero_variance_losses(case):
+    rng = np.random.default_rng(12345)
+    if case == "identical_pair":
+        x = rng.standard_normal(50)
+        y = rng.standard_normal(50) + 0.5
+        losses = np.column_stack([x, x, y])
+    elif case == "two_identical_models":
+        x = rng.standard_normal(50)
+        losses = np.column_stack([x, x])
+    elif case == "single_obs_tied":
+        losses = np.array([[0.5, 0.5, 0.2]])
+    elif case == "constant_losses":
+        losses = np.ones((20, 3))
+    else:
+        # Power-of-two sample size keeps the constant offset exact in float64
+        x = np.arange(16, dtype=float)
+        y = rng.standard_normal(16) + 0.25
+        losses = np.column_stack([x, x + 1.0, y])
+
+    mcs = MCS(losses, size=0.05, reps=50, method="r", seed=1)
+    with pytest.warns(RuntimeWarning, match=r"During computation of a step") as record:
+        mcs.compute()
+    runtime_warnings = [
+        str(w.message) for w in record if issubclass(w.category, RuntimeWarning)
+    ]
+    assert len(runtime_warnings) == 1
+    pvals = mcs.pvalues["Pvalue"]
+    assert np.all(np.isfinite(pvals))
+    assert np.all((pvals >= 0.0) & (pvals <= 1.0))
+    assert np.all(np.diff(pvals.to_numpy()) >= 0.0)
+    assert pvals.iloc[-1] == 1.0
+    assert sorted(mcs.included + mcs.excluded) == list(range(losses.shape[1]))
+    if case == "constant_offset":
+        assert pvals.index[0] == 1
+        assert pvals.iloc[0] == 0.0
 
 
 @pytest.fixture(scope="module")
