@@ -73,6 +73,14 @@ Changes that alter results
   value, and with 1000 replications the bias correction is at most 3.1, so intervals
   with a size of 0.99 or less are not affected (:issue:`1048`).
 
+Performance
+~~~~~~~~~~~
+- :class:`~arch.bootstrap.SPA`, and so :class:`~arch.bootstrap.StepM`, no longer copy the
+  array of simulated statistics, ``k * reps * 3`` float64 values, to select the active
+  models when computing p-values and critical values. The maximum is taken over the
+  active models in place, which halves the memory of ``compute`` and gives the same
+  values.
+
 Bug fixes
 ~~~~~~~~~
 - The regressions of :class:`~arch.unitroot.ADF`,
