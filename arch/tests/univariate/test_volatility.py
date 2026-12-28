@@ -797,7 +797,7 @@ def test_ewma(setup):
     sigma2 = np.zeros(setup.t + 500)
     data = np.zeros(setup.t + 500)
     sigma2[0] = initial_value
-    data[0] = np.sqrt(initial_value)
+    data[0] = e[0] * np.sqrt(initial_value)
     for t in range(1, setup.t + 500):
         sigma2[t] = 0.94 * sigma2[t - 1] + 0.06 * data[t - 1] ** 2.0
         data[t] = e[t] * np.sqrt(sigma2[t])
@@ -884,7 +884,7 @@ def test_ewma_estimated(setup, initial_value):
     sigma2 = np.zeros(setup.t + 500)
     data = np.zeros(setup.t + 500)
     sigma2[0] = initial_value
-    data[0] = np.sqrt(initial_value)
+    data[0] = e[0] * np.sqrt(initial_value)
     for t in range(1, setup.t + 500):
         sigma2[t] = lam * sigma2[t - 1] + (1 - lam) * data[t - 1] ** 2.0
         data[t] = e[t] * np.sqrt(sigma2[t])
@@ -937,6 +937,61 @@ def test_riskmetrics(setup, initial_value):
 
     assert_equal(rm06.num_params, 0)
     assert_equal(rm06.name, "RiskMetrics2006")
+
+
+@pytest.mark.parametrize("burn", [0, 2])
+@pytest.mark.parametrize("lam", [0.94, None])
+def test_ewma_simulate_matches_garch(lam, burn):
+    shocks = np.array([-2.5, 0.5, 1.0, -1.0, 0.3, 1.7, -0.2])
+    nobs = shocks.shape[0] - burn
+    initial_value = 0.01**2
+    ewma = EWMAVariance(lam=lam)
+    parameters = [] if lam is not None else [0.94]
+    data, sigma2 = ewma.simulate(
+        parameters,
+        nobs,
+        lambda n: shocks[:n].copy(),
+        burn=burn,
+        initial_value=initial_value,
+    )
+    garch_data, garch_sigma2 = GARCH().simulate(
+        [0.0, 0.06, 0.94],
+        nobs,
+        lambda n: shocks[:n].copy(),
+        burn=burn,
+        initial_value=initial_value,
+    )
+    assert_allclose(data, garch_data)
+    assert_allclose(sigma2, garch_sigma2)
+
+
+@pytest.mark.parametrize("burn", [0, 2])
+def test_riskmetrics_simulate(burn):
+    shocks = np.array([-2.5, 0.5, 1.0, -1.0, 0.3, 1.7, -0.2])
+    nobs = shocks.shape[0] - burn
+    initial_value = 0.01**2
+    rm06 = RiskMetrics2006(tau0=1560, tau1=4, kmax=14, rho=np.sqrt(2))
+    data, sigma2 = rm06.simulate(
+        [], nobs, lambda n: shocks[:n].copy(), burn=burn, initial_value=initial_value
+    )
+
+    taus = 4 * np.sqrt(2) ** np.arange(14)
+    w = 1 - np.log(taus) / np.log(1560)
+    w = w / w.sum()
+    mus = np.exp(-1.0 / taus)
+    component_sigma2 = np.full(14, initial_value)
+    expected_sigma2 = np.zeros_like(shocks)
+    expected_data = np.zeros_like(shocks)
+    for t in range(shocks.shape[0]):
+        if t > 0:
+            component_sigma2 = (
+                mus * component_sigma2 + (1 - mus) * expected_data[t - 1] ** 2.0
+            )
+        expected_sigma2[t] = w @ component_sigma2
+        expected_data[t] = np.sqrt(expected_sigma2[t]) * shocks[t]
+
+    assert_allclose(data, expected_data[burn:])
+    assert_allclose(sigma2, expected_sigma2[burn:])
 
 
 @pytest.mark.parametrize("initial_value", [None, 2.0])
