@@ -2200,7 +2200,9 @@ class HARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         resids2[:m, :m] = backcast
         sq_resids = resids**2.0
         for i in range(m):
-            resids2[m - i - 1 :, i] = sq_resids[: (t - (m - i - 1))]
+            offset = m - i - 1
+            if offset < t:
+                resids2[offset:, i] = sq_resids[: t - offset]
         const = arch_params[0]
         arch = arch_params[1:]
 
