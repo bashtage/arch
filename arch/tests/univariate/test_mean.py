@@ -1774,3 +1774,25 @@ def test_fit_with_exact_constraint_jacobian(monkeypatch):
     ref = arch_model(y).fit(disp=False)
     assert_allclose(res.params, ref.params, rtol=1e-4)
     assert res.loglikelihood >= ref.loglikelihood - 1e-9 * abs(ref.loglikelihood)
+
+
+@pytest.mark.parametrize(
+    ("model_cls", "lags", "params"),
+    [
+        (HARX, [1, 5], [0.1, 0.2, 0.3, 1.0]),
+        (ARX, 4, [0.1, 0.2, 0.1, 0.05, 0.05, 1.0]),
+    ],
+    ids=["HARX", "ARX"],
+)
+@pytest.mark.parametrize(("nobs", "burn"), [(2, 0), (2, 1), (1, 2)])
+def test_simulate_short_path_vector_initial_value(model_cls, lags, params, nobs, burn):
+    mod = model_cls(lags=lags)
+    max_lag = int(np.max(mod._lags))
+    initial = np.arange(1.0, max_lag + 1.0)
+    sim = mod.simulate(params, nobs=nobs, burn=burn, initial_value=initial)
+    full = mod.simulate(params, nobs=max_lag + 2, burn=0, initial_value=initial)
+    assert sim.shape == (nobs, 3)
+    assert_allclose(sim["data"].to_numpy(), initial[burn : burn + nobs])
+    assert_allclose(
+        sim["data"].to_numpy(), full["data"].iloc[burn : burn + nobs].to_numpy()
+    )

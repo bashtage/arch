@@ -912,6 +912,8 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         y = np.zeros(nobs_and_burn)
         if initial_value is None:
             initial_value = 0.0
+        elif isinstance(initial_value, np.ndarray):
+            initial_value = initial_value[:nobs_and_burn]
         y[:max_lag] = initial_value
         k_x = x.shape[1]
 
@@ -2529,6 +2531,8 @@ class ARCHInMean(ARX):
         y = np.zeros(nobs_and_burn)
         if initial_value is None:
             initial_value = 0.0
+        elif isinstance(initial_value, np.ndarray):
+            initial_value = initial_value[:nobs_and_burn]
         y[:max_lag] = initial_value
         k_x = x.shape[1]
 

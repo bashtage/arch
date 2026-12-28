@@ -334,3 +334,18 @@ def test_in_mean_fix_resid_and_volatility(form, spec):
     params = np.r_[np.full(k, 0.02), 0.15, 0.05, 0.08, 0.9]
     res = mod.fix(params)
     _assert_in_mean_result(res, mod, spec, form, params)
+
+
+@pytest.mark.parametrize("form", ["log", "vol", 1.5])
+@pytest.mark.parametrize(("nobs", "burn"), [(2, 0), (2, 1), (1, 2)])
+def test_simulate_short_path_vector_initial_value(form, nobs, burn):
+    gim = ARCHInMean(lags=4, volatility=GARCH(), form=form)
+    params = np.array([0.1, 0.2, 0.1, 0.05, 0.05, 0.1, 0.1, 0.1, 0.8])
+    initial = np.array([1.0, 2.0, 3.0, 4.0])
+    sim = gim.simulate(params, nobs=nobs, burn=burn, initial_value=initial)
+    full = gim.simulate(params, nobs=6, burn=0, initial_value=initial)
+    assert sim.shape == (nobs, 3)
+    assert_allclose(sim["data"].to_numpy(), initial[burn : burn + nobs])
+    assert_allclose(
+        sim["data"].to_numpy(), full["data"].iloc[burn : burn + nobs].to_numpy()
+    )
