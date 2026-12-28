@@ -2749,6 +2749,8 @@ class ARCHModelResult(ARCHModelFixedResult):
         # freedom, since no mean is estimated
         df_total = self.nobs - int(self.model._r2_centered)
         df_resid = self.nobs - self.model.num_params
+        if df_resid <= 0:
+            return np.nan
         return 1 - (1 - self.rsquared) * df_total / df_resid
 
     @cached_property
