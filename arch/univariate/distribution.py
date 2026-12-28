@@ -1207,9 +1207,7 @@ class SkewStudent(Distribution, metaclass=AbstractDocStringInheritor):
             uniforms = self._generator.random(size=size)
         else:
             uniforms = self._generator.random_sample(size=size)
-        ppf = self.ppf(uniforms, self._parameters)
-        assert isinstance(ppf, ndarray)
-        return ppf
+        return self._ppf(np.asarray(uniforms, dtype=float64), self._parameters)
 
     def simulate(
         self, parameters: float | Sequence[float | int] | ArrayLike1D
@@ -1328,16 +1326,7 @@ class SkewStudent(Distribution, metaclass=AbstractDocStringInheritor):
 
         return float(p[0]) if scalar else p
 
-    def ppf(
-        self,
-        pits: float | Sequence[float] | Float64Array | ArrayLike,
-        parameters: Sequence[float] | ArrayLike1D | None = None,
-    ) -> float | Float64Array:
-        parameters = self._check_constraints(parameters)
-        scalar = np.ndim(pits) == 0
-        pits = _check_pits(pits)
-        if scalar:
-            pits = pits.reshape(1)
+    def _ppf(self, pits: Float64Array, parameters: Float64Array1D) -> Float64Array:
         eta, lam = parameters
 
         a = self.__const_a(parameters)
@@ -1354,11 +1343,20 @@ class SkewStudent(Distribution, metaclass=AbstractDocStringInheritor):
             # The survival probability avoids rounding upper-tail probabilities to 1.
             icdf[~cond] = (1 + lam) * stats.t.isf((1 - pits[~cond]) / (1 + lam), eta)
         icdf = icdf * (1 - 2 / eta) ** 0.5 - a
-        icdf = icdf / float64(b)
+        return np.asarray(icdf / float64(b))
+
+    def ppf(
+        self,
+        pits: float | Sequence[float] | Float64Array | ArrayLike,
+        parameters: Sequence[float] | ArrayLike1D | None = None,
+    ) -> float | Float64Array:
+        parameters = self._check_constraints(parameters)
+        scalar = np.ndim(pits) == 0
+        _pits = _check_pits(pits)
+        icdf = self._ppf(_pits, parameters)
 
         if scalar:
-            return float(icdf[0])
-        assert isinstance(icdf, ndarray)
+            return float(icdf.item())
         return icdf
 
     def moment(
