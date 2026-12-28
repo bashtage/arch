@@ -554,6 +554,11 @@ class MCS(MultipleComparison):
                 # Only possible if the statistic is not finite. Without a model
                 # to eliminate the loop would never end.
                 raise RuntimeError(_NON_FINITE_STATISTIC)
+            if locs.shape[0] == included.sum():
+                # Do not eliminate all remaining models simultaneously; break
+                # full ties using the first index (matching _compute_r) so a
+                # surviving model remains to receive p-value 1.0.
+                locs = locs[:1]
             eliminated.extend(
                 [
                     (int(idx_val), pval)

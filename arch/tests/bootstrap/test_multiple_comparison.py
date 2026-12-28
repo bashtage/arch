@@ -1000,6 +1000,75 @@ class TestMCS:
         assert len(mcs.included) > 0
         assert (len(mcs.included) + len(mcs.excluded)) == 20
 
+    @pytest.mark.parametrize("k", [2, 3])
+    def test_max_all_identical_losses(self, k):
+        base = np.arange(50, dtype=float)
+        losses = np.column_stack([base] * k)
+        mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
+        with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
+            mcs.compute()
+        assert mcs.pvalues.shape == (k, 1)
+        assert np.all(np.isfinite(mcs.pvalues["Pvalue"]))
+        assert mcs.pvalues.iloc[-1, 0] == 1.0
+        assert mcs.included == [k - 1]
+        assert mcs.excluded == list(range(k - 1))
+
+    def test_max_all_identical_losses_dataframe(self):
+        base = np.arange(50, dtype=float)
+        losses = pd.DataFrame({"m0": base, "m1": base, "m2": base})
+        mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
+        with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
+            mcs.compute()
+        assert list(mcs.pvalues.index) == ["m0", "m1", "m2"]
+        assert mcs.pvalues.loc["m2", "Pvalue"] == 1.0
+        assert mcs.included == ["m2"]
+        assert mcs.excluded == ["m0", "m1"]
+
+    def test_max_remaining_tied_models_after_elimination(self):
+        base = np.arange(50, dtype=float)
+        # Model 0 is clearly worse; models 1 and 2 are identical and remain tied
+        losses = np.column_stack([base + 10.0, base, base])
+        mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
+        with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
+            mcs.compute()
+        assert list(mcs.pvalues.index) == [0, 1, 2]
+        assert mcs.pvalues.loc[2, "Pvalue"] == 1.0
+        assert mcs.included == [2]
+        assert mcs.excluded == [0, 1]
+
+    def test_max_tied_worse_models_with_better_model(self):
+        rng = np.random.default_rng(0)
+        base = rng.standard_normal(50)
+        better = rng.standard_normal(50)
+        # Models 0 and 1 tie as the worst models; model 2 is strictly better
+        losses = np.column_stack([base + 10.0, base + 10.0, better])
+        mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
+        mcs.compute()
+        assert mcs.pvalues.loc[2, "Pvalue"] == 1.0
+        assert mcs.included == [2]
+        assert mcs.excluded == [0, 1]
+
+    def test_max_constant_and_single_obs_tied_losses(self):
+        for losses in (np.ones((20, 3)), np.array([[0.5, 0.5]])):
+            k = losses.shape[1]
+            mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
+            with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
+                mcs.compute()
+            assert mcs.pvalues.iloc[-1, 0] == 1.0
+            assert mcs.included == [k - 1]
+            assert mcs.excluded == list(range(k - 1))
+
+    def test_max_distinct_series_equal_means(self):
+        # Distinct series with exact equal means produce identical std_loss_diffs == 0
+        # without zero variance; one surviving model must still receive p-value 1.0
+        losses = np.array([[1.0, -1.0], [-1.0, 1.0]] * 20)
+        mcs = MCS(losses, 0.9, reps=50, method="max", seed=1)
+        mcs.compute()
+        assert list(mcs.pvalues.index) == [0, 1]
+        assert mcs.pvalues.loc[1, "Pvalue"] == 1.0
+        assert mcs.included == [1]
+        assert mcs.excluded == [0]
+
 
 def test_bad_values():
     # GH 654
