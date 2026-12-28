@@ -3317,7 +3317,12 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         v = np.mean(resids**2.0)
         log_const = np.log(10000.0)
         lnv = np.log(v)
-        bounds = [(lnv - log_const, lnv + log_const)]
+        lower, upper = lnv - log_const, lnv + log_const
+        if self.q > 0:
+            # These bound the mean of the log variance. omega is the mean multiplied by
+            # 1 - sum(beta), which is close to 0 when the variance is persistent
+            lower, upper = min(lower, 0.0), max(upper, 0.0)
+        bounds = [(lower, upper)]
         bounds.extend([(-np.inf, np.inf)] * (self.p + self.o))
         bounds.extend([(0.0, float(self.q))] * self.q)
 
