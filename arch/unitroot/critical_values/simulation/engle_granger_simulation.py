@@ -120,7 +120,9 @@ def block(
 
             coefs = xpy / xpx
             sse = ypy - coefs**2 * xpx
-            sigma2 = sse / sub_size
+            # sub_size observations and 1 parameter, as in the ADF regression of the
+            # residuals in engle_granger
+            sigma2 = sse / (sub_size - 1)
             se = np.sqrt(sigma2 / xpx)
             tstats[j, completed : (completed + this_block)] = coefs / se
         completed += this_block

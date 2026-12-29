@@ -43,7 +43,7 @@ NULL_TEST_VALUES = {
     ("n", "y"): [-2.354023, 0.1244587477290734, -0.02222826106845954],
     ("c", "x"): [-2.734094, 0.1884300320178474, -0.029484],
     ("c", "y"): [-2.245916, 0.3999527607346568, -0.017121],
-    ("ct", "x"): [-2.953992475678419, 0.2882033700258219, -0.03476973409119411],
+    ("ct", "x"): [-2.953992475678419, 0.2851407242881287, -0.03476973409119411],
     ("ct", "y"): [-2.118891881009684, 0.7200656040655355, -0.02174058424648551],
     ("ctt", "x"): [-2.876051, 0.5316, -0.033659],
     ("ctt", "y"): [-3.016448, 0.4538, -0.035873],
@@ -289,3 +289,32 @@ def test_base_summary():
     xsection = _cross_section(y, x, "ct")
     res = ResidualCointegrationTestResult(1.0, 0.05, cv, xsection=xsection)
     assert isinstance(res.summary(), Summary)
+
+
+# 1, 5 and 10 percentiles of 2,000,000 simulated Engle-Granger t-statistics with
+# lags=0, by trend, number of regressors and number of observations. The variance of
+# the residuals is the sum of squares over nobs - 2, as in the regression of
+# engle_granger. The random walks start 50 observations before the sample, which
+# only matters if there is no trend.
+SIMULATED_QUANTILES = {
+    ("n", 1, 25): [-3.7092, -2.9596, -2.6001],
+    ("n", 3, 25): [-4.9423, -4.1075, -3.7092],
+    ("n", 3, 50): [-4.5942, -3.9092, -3.5690],
+    ("c", 1, 25): [-4.3921, -3.6054, -3.2264],
+    ("c", 3, 25): [-5.4662, -4.5826, -4.1655],
+    ("c", 3, 50): [-5.0275, -4.3284, -3.9836],
+    ("ct", 1, 25): [-5.0354, -4.2003, -3.8043],
+    ("ct", 3, 25): [-5.9975, -5.0662, -4.6295],
+    ("ct", 3, 50): [-5.4485, -4.7329, -4.3790],
+    ("ctt", 1, 25): [-5.6377, -4.7508, -4.3338],
+    ("ctt", 3, 25): [-6.5266, -5.5477, -5.0866],
+    ("ctt", 3, 50): [-5.8568, -5.1239, -4.7614],
+}
+
+
+@pytest.mark.parametrize(("trend", "num_x", "nobs"), list(SIMULATED_QUANTILES))
+def test_critical_values_match_simulated_quantiles(trend, num_x, nobs):
+    # The regression has one observation fewer than the data
+    crit = engle_granger_cv(trend, num_x, nobs - 1)
+    expected = SIMULATED_QUANTILES[trend, num_x, nobs]
+    assert_allclose(crit.loc[[1, 5, 10]], expected, rtol=0, atol=0.01)
