@@ -83,8 +83,13 @@ def _po_ptests(
     # Rescale to match definition in PO
     omega = (nobs - 1) / nobs * np.asarray(cov.long_run)
 
-    u = np.asarray(xsection.resid)
     if test_type == "pu":
+        u = np.asarray(xsection.resid)
+        if trend == "n":
+            # Subtract the first observation, as for p_z below and in the simulation
+            # of the critical values
+            z0 = z - np.asarray(z)[:1]
+            u = np.asarray(_cross_section(z0.iloc[:, 0], z0.iloc[:, 1:], trend).resid)
         denom = u.T @ u / nobs
         omega21 = omega[0, 1:]
         omega22 = omega[1:, 1:]
@@ -331,13 +336,15 @@ def phillips_ouliaris(
     :math:`\tilde{z}_t = z_t - d_t \hat{\kappa}` and :math:`\hat{\Omega}` is
     defined above.
 
-    The specification of the :math:`\hat{P}_z` test statistic when trend is "n"
-    differs from the expression in [1]_. We recenter :math:`z_t` by subtracting
-    the first observation, so that :math:`\tilde{z}_t = z_t - z_1`. This is
-    needed to ensure that the initial value does not affect the distribution
-    under the null. When the trend is anything other than "n", this step is not
-    needed and the test statistics is identical whether the first observation
-    is subtracted or not.
+    The specification of the :math:`\hat{P}_u` and :math:`\hat{P}_z` test statistics
+    when trend is "n" differs from the expressions in [1]_. We recenter :math:`z_t`
+    by subtracting the first observation, so that :math:`\tilde{z}_t = z_t - z_1`,
+    in :math:`M_{zz}` and in the regression that produces the residuals in
+    :math:`\tilde{\sigma}^2_u`. This reduces the effect of the initial value on the
+    distribution under the null. The VAR(1) uses :math:`z_t`, and so the initial value
+    still has an effect in small samples. When the trend is anything other than "n",
+    this step is not needed and the test statistics are identical whether the first
+    observation is subtracted or not.
 
     References
     ----------

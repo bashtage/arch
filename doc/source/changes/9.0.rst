@@ -31,8 +31,20 @@ Changes that alter results
 - The critical values and p-values of
   :func:`~arch.unitroot.cointegration.engle_granger` come from new simulations, with
   2000 experiments of 250,000 replications instead of 500, and quantiles every 0.1% up
-  to 5% (up to 1% in 9.0) and every 0.5% above. The critical values and p-values of
-  every test differ slightly from 9.0.
+  to 5% (up to 1% in 9.0) and every 0.5% above. The simulated t-statistics use the
+  residual degrees of freedom, as the test does. Those of 9.0 divided the sum of squared
+  residuals by the number of observations, so the critical values were too far from 0
+  and the test rejected too rarely in small samples. With 25 observations, one regressor
+  and a constant, the 5% critical value is -3.60 instead of -3.68, and a test at 5%
+  rejects a true null 5.0% of the time instead of 4.3%. The critical values change by
+  less than 0.02 with 200 or more observations, and the p-values by less than 0.003.
+- :func:`~arch.unitroot.cointegration.phillips_ouliaris` with ``test_type="pu"`` and
+  ``trend="n"`` subtracts the first observation from the data before it computes the
+  residuals, as the simulation of its critical values does. Previously the test rejected
+  too rarely, most of all when the series start far from 0. With 50 observations of
+  independent random walks that start at 0, a test at 5% rejected 4.1% of the time with
+  two series and 3.0% with eight, and now rejects 5.0%. Results for the other tests and
+  trends do not change.
 - Fixed the ``simulate`` method of :class:`~arch.univariate.HARCH` and
   :class:`~arch.univariate.MIDASHyperbolic`, which used the square of the first element
   of a vector ``initial_value`` (``initial_value_vol`` in the ``simulate`` method of a

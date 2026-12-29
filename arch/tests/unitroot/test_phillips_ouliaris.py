@@ -46,7 +46,9 @@ def z_tests(z: Float64Array, lag: int, trend: UnitRootTrend) -> tuple[float, flo
 
 
 def p_tests(z: Float64Array, lag: int, trend: UnitRootTrend) -> tuple[float, float]:
-    x, y = z[:, 1:], z[:, 0]
+    # Without a trend, the residuals are those of the data less the first observation
+    z0 = z - z[0] if trend == "n" else z
+    x, y = z0[:, 1:], z0[:, 0]
     nobs = x.shape[0]
     x = add_trend(x, trend=trend)
     beta = np.linalg.lstsq(x, y, rcond=None)[0]

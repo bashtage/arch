@@ -15,25 +15,27 @@ from arch.unitroot.critical_values.engle_granger import TAU_STAR
 
 KEYS = list(TAU_STAR)
 
-# Mean over the 500 simulation files engle-granger-results-trend-<trend>-NNNN.npz
+# Mean over the 2000 simulation files engle-granger-results-trend-<trend>-NNNN.npz
 # (written by engle_granger_simulation.py in critical_values/simulation) of the 1, 5,
 # 10, 50 and 90 percentiles of the statistic with T=2000 observations, rounded to 4
-# decimals. These are the data that the p-value models are fit to, and are the
-# reference for the accuracy of the fitted p-values.
+# decimals. The files divided the sum of squared residuals by T, and the percentiles
+# are multiplied by sqrt((T - 1) / T) to use T - 1, as engle_granger does. These are
+# the data that the p-value models are fit to, and are the reference for the accuracy
+# of the fitted p-values.
 PERCENTILES = np.array([0.01, 0.05, 0.10, 0.50, 0.90])
 SIMULATED_QUANTILES = {
-    ("n", 1): [-3.3479, -2.7640, -2.4606, -1.4320, -0.2745],
-    ("n", 6): [-5.2544, -4.7109, -4.4272, -3.4588, -2.5290],
-    ("n", 11): [-6.4565, -5.9232, -5.6439, -4.6874, -3.7710],
-    ("c", 1): [-3.9027, -3.3399, -3.0473, -2.0538, -1.0087],
-    ("c", 6): [-5.5285, -4.9880, -4.7053, -3.7400, -2.8106],
-    ("c", 11): [-6.6643, -6.1324, -5.8537, -4.8982, -3.9814],
-    ("ct", 1): [-4.3365, -3.7862, -3.5006, -2.5374, -1.6030],
-    ("ct", 6): [-5.7836, -5.2460, -4.9648, -4.0032, -3.0798],
-    ("ct", 11): [-6.8639, -6.3329, -6.0544, -5.1003, -4.1849],
-    ("ctt", 1): [-4.7041, -4.1615, -3.8798, -2.9298, -2.0296],
-    ("ctt", 6): [-6.0270, -5.4916, -5.2116, -4.2543, -3.3372],
-    ("ctt", 11): [-7.0575, -6.5272, -6.2494, -5.2967, -4.3827],
+    ("n", 1): [-3.3472, -2.7637, -2.4603, -1.4317, -0.2743],
+    ("n", 6): [-5.2532, -4.7099, -4.4261, -3.4581, -2.5285],
+    ("n", 11): [-6.4550, -5.9218, -5.6425, -4.6863, -3.7702],
+    ("c", 1): [-3.9019, -3.3392, -3.0465, -2.0533, -1.0085],
+    ("c", 6): [-5.5271, -4.9867, -4.7042, -3.7391, -2.8099],
+    ("c", 11): [-6.6629, -6.1310, -5.8523, -4.8970, -3.9806],
+    ("ct", 1): [-4.3352, -3.7854, -3.4998, -2.5368, -1.6027],
+    ("ct", 6): [-5.7823, -5.2447, -4.9635, -4.0023, -3.0792],
+    ("ct", 11): [-6.8623, -6.3313, -6.0531, -5.0991, -4.1840],
+    ("ctt", 1): [-4.7029, -4.1605, -3.8788, -2.9292, -2.0294],
+    ("ctt", 6): [-6.0255, -5.4902, -5.2103, -4.2532, -3.3365],
+    ("ctt", 11): [-7.0557, -6.5258, -6.2480, -5.2954, -4.3818],
 }
 # The largest error seen is 2.7e-5 for the 1, 5 and 10 percentiles and 2.0e-3 for the
 # 50 and 90 percentiles
