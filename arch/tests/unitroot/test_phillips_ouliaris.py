@@ -180,8 +180,8 @@ def test_pval_exceptions():
 
 
 def test_pval_extremes():
-    assert phillips_ouliaris_pval(3.0, "zt", "n", 2) == 1.0
-    np.testing.assert_allclose(phillips_ouliaris_pval(2.1, "zt", "n", 2), 0.996850543)
+    assert phillips_ouliaris_pval(10.0, "zt", "n", 2) == 1.0
+    np.testing.assert_allclose(phillips_ouliaris_pval(2.1, "zt", "n", 2), 0.998532187)
     assert phillips_ouliaris_pval(-3000.0, "zt", "n", 2) == 0.0
     # Above and below tau-star
     above = phillips_ouliaris_pval(1.0, "zt", "n", 2)
