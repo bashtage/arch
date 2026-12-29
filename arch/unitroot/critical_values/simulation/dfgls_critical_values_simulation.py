@@ -180,7 +180,8 @@ def dfgls_simulation(
     xpx = np.sum(rhs**2.0, 0)
     gamma = xpy / xpx
     e = lhs - rhs * gamma
-    sigma2 = np.sum(e**2.0, axis=0) / (n - 1)  # DOF correction?
+    # n - 1 observations and 1 parameter, as in the OLS regression of DFGLS
+    sigma2 = np.sum(e**2.0, axis=0) / (n - 2)
     gamma_var = sigma2 / xpx
 
     stat = gamma / np.sqrt(gamma_var)

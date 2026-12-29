@@ -117,7 +117,7 @@ def z_tests(z: Float64Array, lag: int, trend: UnitRootTrend) -> tuple[float, flo
     z_ = (alpha - 1) - nobs * one_sided_strict / u2
     z_a = nobs * z_
     long_run = k.T @ k / nobs + 2 * one_sided_strict
-    z_t = np.sqrt(u2) * z_ / long_run
+    z_t = np.sqrt(u2) * z_ / np.sqrt(long_run)
     return z_a, z_t
 
 
@@ -125,6 +125,9 @@ def p_tests_vec(
     z: Float64Array, lag: int, trend: UnitRootTrend
 ) -> tuple[np.ndarray, np.ndarray]:
     assert z.ndim == 3
+    if trend == "n":
+        # Recenter on the first observation, so that the initial value has no effect
+        z = z - z[:, :1]
     z_lag, z_lead = z[:, :-1], z[:, 1:]
     nobs = z.shape[1]
     if trend == "c":
@@ -140,8 +143,6 @@ def p_tests_vec(
             trpv = tr.T @ v
             post.append(v - tr @ solve(trptr, trpv))
         z, z_lag, z_lead = post
-    else:
-        z = z - z[:, :1]
 
     x, y = z[..., 1:], z[..., :1]
     u = y
@@ -171,6 +172,8 @@ def p_tests_vec(
 
 
 def p_tests(z: Float64Array, lag: int, trend: UnitRootTrend) -> tuple[float, float]:
+    if trend == "n":
+        z = z - z[:1]  # Recenter on first
     x, y = z[:, 1:], z[:, 0]
     nobs = int(x.shape[0])
     x = add_trend(x, trend=trend)
@@ -195,8 +198,6 @@ def p_tests(z: Float64Array, lag: int, trend: UnitRootTrend) -> tuple[float, flo
     tr = add_trend(nobs=z.shape[0], trend=trend)
     if tr.shape[1]:
         z = z - tr @ lstsq(tr, z, rcond=None)[0]
-    else:
-        z = z - z[:1]  # Recenter on first
     m_zz = z.T @ z / nobs
     p_z = float(nobs * (omega @ inv(m_zz)).trace())
     return p_u, p_z
@@ -211,7 +212,7 @@ def block(
     max_sample = max(SAMPLE_SIZES)
     e = gen.standard_normal((num, max_sample, MAX_STOCHASTIC_TRENDS))
     z = e.cumsum(axis=1)
-    columns = DF_Z_COLUMNS if statistic == "a" else DF_P_COLUMNS
+    columns = DF_Z_COLUMNS if statistic == "z" else DF_P_COLUMNS
     results = np.empty((num, len(columns)))
     loc = 0
     for ss in SAMPLE_SIZES:
@@ -224,7 +225,7 @@ def block(
                 elif statistic == "p":
                     p_u, p_z = p_tests_vec(z[:, :ss, :ns], 0, trend=trend)
                 else:
-                    raise ValueError(f"statistic must be a or p, saw {statistic}")
+                    raise ValueError(f"statistic must be z or p, saw {statistic}")
             if statistic == "z":
                 stats = np.column_stack([z_a, z_t])
             else:  # p
@@ -341,6 +342,18 @@ if __name__ == "__main__":
         action="store_true",
         help="Only execute Z-type tests",
     )
+    parser.add_argument(
+        "--p_only",
+        action="store_true",
+        help="Only execute P-type tests",
+    )
+    parser.add_argument(
+        "--trends",
+        nargs="+",
+        choices=TRENDS,
+        default=TRENDS,
+        help="The trends to simulate. If not specified, simulates every trend",
+    )
     args = parser.parse_args()
     ncpu = getattr(args, "ncpu", None)
     ncpu = psutil.cpu_count(logical=False) - 1 if ncpu is None else ncpu
@@ -393,6 +406,10 @@ if __name__ == "__main__":
     if args.z_only:
         print(f"{BLUE}Note{RESET}: Only running Z-type tests")
         jobs = [job for job in jobs if job[1] == "z"]
+    if args.p_only:
+        print(f"{BLUE}Note{RESET}: Only running P-type tests")
+        jobs = [job for job in jobs if job[1] == "p"]
+    jobs = [job for job in jobs if job[2] in args.trends]
     # Reorder jobs to prefer those with partial results first
     first = []
     remaining = []
