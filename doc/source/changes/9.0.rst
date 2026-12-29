@@ -149,7 +149,8 @@ Changes that alter results
   forecast could appear in an earlier row with the same label, or pandas could raise a
   ``ValueError`` if the label occurred twice among the forecast origins. Rows before
   the first origin are now filled with NaN by position. Forecasts with a unique index
-  or with ``reindex=False``, the default, do not change.
+  or with ``reindex=False``, the default, do not change. Contributed by Gavin-Meng
+  (:issue:`1119`).
 
 Bug fixes
 ~~~~~~~~~
