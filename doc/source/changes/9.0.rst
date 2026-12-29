@@ -260,6 +260,8 @@ Bug fixes
   (:issue:`1096`).
 - Fixed :func:`~arch.univariate.excess_kurtosis`, which returned NaN for data with very
   large or very small magnitudes. Contributed by yinbowen-dc (:issue:`1097`).
+- :func:`~arch.univariate.excess_kurtosis` returns NaN for constant residuals even
+  when computing their mean would round to a different value or overflow.
 - ``arch.utility.array.find_index`` raises a ``ValueError`` and not a ``TypeError`` when
   the date appears more than once in the index. Contributed by yinbowen-dc
   (:issue:`1100`).
