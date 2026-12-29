@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot._phillips_ouliaris - arch v9.0.1 (+188)</title>
+        <title>arch.unitroot._phillips_ouliaris - arch v9.0.1 (+191)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+188)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+188)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+191)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+191)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+188)
+            arch v9.0.1 (+191)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+188)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+188)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+191)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+191)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+188)
+    arch v9.0.1 (+191)
   </label>
   
     <div class="md-nav__source">
@@ -614,8 +614,13 @@
     <span class="c1"># Rescale to match definition in PO</span>
     <span class="n">omega</span> <span class="o">=</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">nobs</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">cov</span><span class="o">.</span><span class="n">long_run</span><span class="p">)</span>
 
-    <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">xsection</span><span class="o">.</span><span class="n">resid</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">test_type</span> <span class="o">==</span> <span class="s2">"pu"</span><span class="p">:</span>
+        <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">xsection</span><span class="o">.</span><span class="n">resid</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">trend</span> <span class="o">==</span> <span class="s2">"n"</span><span class="p">:</span>
+            <span class="c1"># Subtract the first observation, as for p_z below and in the simulation</span>
+            <span class="c1"># of the critical values</span>
+            <span class="n">z0</span> <span class="o">=</span> <span class="n">z</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">z</span><span class="p">)[:</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">_cross_section</span><span class="p">(</span><span class="n">z0</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">z0</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:],</span> <span class="n">trend</span><span class="p">)</span><span class="o">.</span><span class="n">resid</span><span class="p">)</span>
         <span class="n">denom</span> <span class="o">=</span> <span class="n">u</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">u</span> <span class="o">/</span> <span class="n">nobs</span>
         <span class="n">omega21</span> <span class="o">=</span> <span class="n">omega</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">:]</span>
         <span class="n">omega22</span> <span class="o">=</span> <span class="n">omega</span><span class="p">[</span><span class="mi">1</span><span class="p">:,</span> <span class="mi">1</span><span class="p">:]</span>
@@ -864,13 +869,15 @@
 <span class="sd">    :math:`\tilde{z}_t = z_t - d_t \hat{\kappa}` and :math:`\hat{\Omega}` is</span>
 <span class="sd">    defined above.</span>
 
-<span class="sd">    The specification of the :math:`\hat{P}_z` test statistic when trend is "n"</span>
-<span class="sd">    differs from the expression in [1]_. We recenter :math:`z_t` by subtracting</span>
-<span class="sd">    the first observation, so that :math:`\tilde{z}_t = z_t - z_1`. This is</span>
-<span class="sd">    needed to ensure that the initial value does not affect the distribution</span>
-<span class="sd">    under the null. When the trend is anything other than "n", this step is not</span>
-<span class="sd">    needed and the test statistics is identical whether the first observation</span>
-<span class="sd">    is subtracted or not.</span>
+<span class="sd">    The specification of the :math:`\hat{P}_u` and :math:`\hat{P}_z` test statistics</span>
+<span class="sd">    when trend is "n" differs from the expressions in [1]_. We recenter :math:`z_t`</span>
+<span class="sd">    by subtracting the first observation, so that :math:`\tilde{z}_t = z_t - z_1`,</span>
+<span class="sd">    in :math:`M_{zz}` and in the regression that produces the residuals in</span>
+<span class="sd">    :math:`\tilde{\sigma}^2_u`. This reduces the effect of the initial value on the</span>
+<span class="sd">    distribution under the null. The VAR(1) uses :math:`z_t`, and so the initial value</span>
+<span class="sd">    still has an effect in small samples. When the trend is anything other than "n",</span>
+<span class="sd">    this step is not needed and the test statistics are identical whether the first</span>
+<span class="sd">    observation is subtracted or not.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>

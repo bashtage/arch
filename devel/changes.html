@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+188)</title>
+        <title>Change Logs - arch v9.0.1 (+191)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+188)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+188)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+191)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+191)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+188)
+            arch v9.0.1 (+191)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+188)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+188)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+191)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+191)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+188)
+    arch v9.0.1 (+191)
   </label>
   
     <div class="md-nav__source">
@@ -1439,8 +1439,20 @@ to 11.</p></li>
 <li><p>The critical values and p-values of
 <a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a> come from new simulations, with
 2000 experiments of 250,000 replications instead of 500, and quantiles every 0.1% up
-to 5% (up to 1% in 9.0) and every 0.5% above. The critical values and p-values of
-every test differ slightly from 9.0.</p></li>
+to 5% (up to 1% in 9.0) and every 0.5% above. The simulated t-statistics use the
+residual degrees of freedom, as the test does. Those of 9.0 divided the sum of squared
+residuals by the number of observations, so the critical values were too far from 0
+and the test rejected too rarely in small samples. With 25 observations, one regressor
+and a constant, the 5% critical value is -3.60 instead of -3.68, and a test at 5%
+rejects a true null 5.0% of the time instead of 4.3%. The critical values change by
+less than 0.02 with 200 or more observations, and the p-values by less than 0.003.</p></li>
+<li><p><a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html#arch.unitroot.cointegration.phillips_ouliaris" title="arch.unitroot.cointegration.phillips_ouliaris (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code></a> with <code class="docutils literal notranslate"><span class="pre">test_type=&quot;pu&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">trend=&quot;n&quot;</span></code> subtracts the first observation from the data before it computes the
+residuals, as the simulation of its critical values does. Previously the test rejected
+too rarely, most of all when the series start far from 0. With 50 observations of
+independent random walks that start at 0, a test at 5% rejected 4.1% of the time with
+two series and 3.0% with eight, and now rejects 5.0%. Results for the other tests and
+trends do not change.</p></li>
 <li><p>Fixed the <code class="docutils literal notranslate"><span class="pre">simulate</span></code> method of <a class="reference internal" href="univariate/generated/arch.univariate.HARCH.html#arch.univariate.HARCH" title="arch.univariate.HARCH (Python class) — Heterogeneous ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARCH</span></code></a> and
 <a class="reference internal" href="univariate/generated/arch.univariate.MIDASHyperbolic.html#arch.univariate.MIDASHyperbolic" title="arch.univariate.MIDASHyperbolic (Python class) — MIDAS Hyperbolic ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">MIDASHyperbolic</span></code></a>, which used the square of the first element
 of a vector <code class="docutils literal notranslate"><span class="pre">initial_value</span></code> (<code class="docutils literal notranslate"><span class="pre">initial_value_vol</span></code> in the <code class="docutils literal notranslate"><span class="pre">simulate</span></code> method of a
