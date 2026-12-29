@@ -52,6 +52,17 @@ Changes that alter results
   ``trend="n"``, and there is no option to restore the previous values. Results with
   ``trend="c"``, the default, ``debiased=False`` or ``overlap=False`` do not change.
   Contributed by QuantIntellect (:issue:`1043`).
+- The critical values of :class:`~arch.unitroot.DFGLS`, which ``mackinnoncrit`` returns
+  with ``dist_type="dfgls"``, are now those of the t-statistic that the test computes.
+  The simulation divided the sum of squared residuals by the number of observations in
+  the regression, and the test divides by the residual degrees of freedom, so the
+  critical values were too large in absolute value and the test rejected too rarely in
+  small samples. With 50 observations and no lags, the 5% critical value changes from
+  -2.30 to -2.27 with ``trend="c"`` and from -3.22 to -3.19 with ``trend="ct"``. With 25
+  observations, a test at 5% rejected 4.4% (``"c"``) and 4.3% (``"ct"``) of simulated
+  random walks, and now rejects 5.0%. The changes are less than 0.01 from 200
+  observations. The p-values do not change. Contributed by louis75aubin-prog
+  (:issue:`1116`).
 - Refitting a model that was created with ``rescale=True`` chose the scale from
   residuals in the units of the previous fit and applied it to the original data. This
   affects models that are estimated more than once on different samples, for example
