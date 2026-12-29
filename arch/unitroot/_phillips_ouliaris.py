@@ -66,6 +66,10 @@ def _po_ptests(
     force_int: bool,
     bandwidth_method: str = "newey-west",
 ) -> "PhillipsOuliarisTestResults":
+    if trend == "n":
+        # Subtract the first observation, as in the simulation of the critical values,
+        # so that the initial value has no effect
+        z = z - np.asarray(z)[:1]
     nobs = z.shape[0]
     z_lead = z.iloc[1:]
     z_lag = add_trend(z.iloc[:-1], trend=trend)
@@ -86,10 +90,7 @@ def _po_ptests(
     if test_type == "pu":
         u = np.asarray(xsection.resid)
         if trend == "n":
-            # Subtract the first observation, as for p_z below and in the simulation
-            # of the critical values
-            z0 = z - np.asarray(z)[:1]
-            u = np.asarray(_cross_section(z0.iloc[:, 0], z0.iloc[:, 1:], trend).resid)
+            u = np.asarray(_cross_section(z.iloc[:, 0], z.iloc[:, 1:], trend).resid)
         denom = u.T @ u / nobs
         omega21 = omega[0, 1:]
         omega22 = omega[1:, 1:]
@@ -102,8 +103,6 @@ def _po_ptests(
         if trend != "n":
             tr = add_trend(nobs=_z.shape[0], trend=trend)
             _z = _z - tr @ np.linalg.lstsq(tr, _z, rcond=None)[0]
-        else:
-            _z = _z - _z[:1]  # Ensure first observation is 0
         m_zz = _z.T @ _z / nobs
         test_stat = nobs * float(np.squeeze((omega @ np.linalg.inv(m_zz)).trace()))
     cv = phillips_ouliaris_cv(test_type, trend, z.shape[1], z.shape[0])
@@ -339,10 +338,11 @@ def phillips_ouliaris(
     The specification of the :math:`\hat{P}_u` and :math:`\hat{P}_z` test statistics
     when trend is "n" differs from the expressions in [1]_. We recenter :math:`z_t`
     by subtracting the first observation, so that :math:`\tilde{z}_t = z_t - z_1`,
-    in :math:`M_{zz}` and in the regression that produces the residuals in
-    :math:`\tilde{\sigma}^2_u`. This reduces the effect of the initial value on the
-    distribution under the null. The VAR(1) uses :math:`z_t`, and so the initial value
-    still has an effect in small samples. When the trend is anything other than "n",
+    in :math:`M_{zz}`, in the VAR(1) and in the regression that produces the residuals
+    in :math:`\tilde{\sigma}^2_u`. This is needed to ensure that the initial value does
+    not affect the test statistics. The :math:`\hat{Z}_\alpha` and :math:`\hat{Z}_t`
+    test statistics are those in [1]_, and their critical values when trend is "n"
+    assume that the initial value is 0. When the trend is anything other than "n",
     this step is not needed and the test statistics are identical whether the first
     observation is subtracted or not.
 
