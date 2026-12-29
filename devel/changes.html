@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+191)</title>
+        <title>Change Logs - arch v9.0.1 (+197)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+191)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+191)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+197)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+197)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+191)
+            arch v9.0.1 (+197)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+191)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+191)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+197)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+197)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+191)
+    arch v9.0.1 (+197)
   </label>
   
     <div class="md-nav__source">
@@ -1446,13 +1446,24 @@ and the test rejected too rarely in small samples. With 25 observations, one reg
 and a constant, the 5% critical value is -3.60 instead of -3.68, and a test at 5%
 rejects a true null 5.0% of the time instead of 4.3%. The critical values change by
 less than 0.02 with 200 or more observations, and the p-values by less than 0.003.</p></li>
-<li><p><a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html#arch.unitroot.cointegration.phillips_ouliaris" title="arch.unitroot.cointegration.phillips_ouliaris (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code></a> with <code class="docutils literal notranslate"><span class="pre">test_type=&quot;pu&quot;</span></code> and
-<code class="docutils literal notranslate"><span class="pre">trend=&quot;n&quot;</span></code> subtracts the first observation from the data before it computes the
-residuals, as the simulation of its critical values does. Previously the test rejected
-too rarely, most of all when the series start far from 0. With 50 observations of
-independent random walks that start at 0, a test at 5% rejected 4.1% of the time with
-two series and 3.0% with eight, and now rejects 5.0%. Results for the other tests and
-trends do not change.</p></li>
+<li><p><a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html#arch.unitroot.cointegration.phillips_ouliaris" title="arch.unitroot.cointegration.phillips_ouliaris (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code></a> with <code class="docutils literal notranslate"><span class="pre">trend=&quot;n&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">test_type</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;pu&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;pz&quot;</span></code> subtracts the first observation from the data
+before it computes the statistic, as the simulation of the critical values does. The
+level at which the series start no longer has an effect. With 50 observations of
+independent random walks that start at 100, a <code class="docutils literal notranslate"><span class="pre">&quot;pz&quot;</span></code> test at 5% rejected 7.3% of the
+time with two series and 14.7% with eight. A <code class="docutils literal notranslate"><span class="pre">&quot;pu&quot;</span></code> test rejected 4.1% and 3.0% of
+the time when they start at 0. Both now reject 5.0%. The statistics of the other tests
+and trends do not change.</p></li>
+<li><p>The p-values and critical values of
+<a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html#arch.unitroot.cointegration.phillips_ouliaris" title="arch.unitroot.cointegration.phillips_ouliaris (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code></a> come from new simulations, with
+25,000,000 replications for every statistic, and the p-values from a more accurate
+approximation. The p-values of 9.0 for <code class="docutils literal notranslate"><span class="pre">test_type=&quot;pz&quot;</span></code> were wrong by up to 0.99,
+since the coefficients were rounded to 5 decimals. With <code class="docutils literal notranslate"><span class="pre">trend=&quot;ctt&quot;</span></code> and 13 series,
+they were below 0.05 for 93% of simulated samples without cointegration. The p-values
+above 0.10 were wrong by up to 0.80 for <code class="docutils literal notranslate"><span class="pre">&quot;pu&quot;</span></code>, 0.24 for <code class="docutils literal notranslate"><span class="pre">&quot;za&quot;</span></code> and 0.03 for
+<code class="docutils literal notranslate"><span class="pre">&quot;zt&quot;</span></code>. The p-values up to 0.10 of these three tests change by less than 0.01. The
+critical values change by 0.2% or less with 50 or more observations, except those of
+<code class="docutils literal notranslate"><span class="pre">&quot;pu&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;pz&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">trend=&quot;n&quot;</span></code>, which are up to 6% smaller.</p></li>
 <li><p>Fixed the <code class="docutils literal notranslate"><span class="pre">simulate</span></code> method of <a class="reference internal" href="univariate/generated/arch.univariate.HARCH.html#arch.univariate.HARCH" title="arch.univariate.HARCH (Python class) — Heterogeneous ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARCH</span></code></a> and
 <a class="reference internal" href="univariate/generated/arch.univariate.MIDASHyperbolic.html#arch.univariate.MIDASHyperbolic" title="arch.univariate.MIDASHyperbolic (Python class) — MIDAS Hyperbolic ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">MIDASHyperbolic</span></code></a>, which used the square of the first element
 of a vector <code class="docutils literal notranslate"><span class="pre">initial_value</span></code> (<code class="docutils literal notranslate"><span class="pre">initial_value_vol</span></code> in the <code class="docutils literal notranslate"><span class="pre">simulate</span></code> method of a
@@ -1472,6 +1483,17 @@ simulated Gaussian random walks with <code class="docutils literal notranslate">
 <code class="docutils literal notranslate"><span class="pre">trend=&quot;n&quot;</span></code>, and there is no option to restore the previous values. Results with
 <code class="docutils literal notranslate"><span class="pre">trend=&quot;c&quot;</span></code>, the default, <code class="docutils literal notranslate"><span class="pre">debiased=False</span></code> or <code class="docutils literal notranslate"><span class="pre">overlap=False</span></code> do not change.
 Contributed by QuantIntellect (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1043">GH1043</a>).</p></li>
+<li><p>The critical values of <a class="reference internal" href="unitroot/generated/arch.unitroot.DFGLS.html#arch.unitroot.DFGLS" title="arch.unitroot.DFGLS (Python class) — Elliott, Rothenberg and Stock's (ers) GLS detrended Dickey-Fuller."><code class="xref py py-class docutils literal notranslate"><span class="pre">DFGLS</span></code></a>, which <code class="docutils literal notranslate"><span class="pre">mackinnoncrit</span></code> returns
+with <code class="docutils literal notranslate"><span class="pre">dist_type=&quot;dfgls&quot;</span></code>, are now those of the t-statistic that the test computes.
+The simulation divided the sum of squared residuals by the number of observations in
+the regression, and the test divides by the residual degrees of freedom, so the
+critical values were too large in absolute value and the test rejected too rarely in
+small samples. With 50 observations and no lags, the 5% critical value changes from
+-2.30 to -2.27 with <code class="docutils literal notranslate"><span class="pre">trend=&quot;c&quot;</span></code> and from -3.22 to -3.19 with <code class="docutils literal notranslate"><span class="pre">trend=&quot;ct&quot;</span></code>. With 25
+observations, a test at 5% rejected 4.4% (<code class="docutils literal notranslate"><span class="pre">&quot;c&quot;</span></code>) and 4.3% (<code class="docutils literal notranslate"><span class="pre">&quot;ct&quot;</span></code>) of simulated
+random walks, and now rejects 5.0%. The changes are less than 0.01 from 200
+observations. The p-values do not change. Contributed by louis75aubin-prog
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1116">GH1116</a>).</p></li>
 <li><p>Refitting a model that was created with <code class="docutils literal notranslate"><span class="pre">rescale=True</span></code> chose the scale from
 residuals in the units of the previous fit and applied it to the original data. This
 affects models that are estimated more than once on different samples, for example
