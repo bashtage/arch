@@ -337,7 +337,8 @@ def _autolag_ols_low_memory(
         sigma2[i - m] = squeeze(ypy - b.T @ xpx_sub @ b) / nobs
         if lower_method == "t-stat" and i > m:
             xpxi = inv(xpx_sub)
-            stderr = sqrt(sigma2[i - m] * xpxi[-1, -1])
+            # Use the residual degrees of freedom as in the reported regression
+            stderr = sqrt(sigma2[i - m] * nobs / (nobs - i) * xpxi[-1, -1])
             tstat[i - m] = squeeze(b[-1]) / stderr
         elif lower_method == "maic":
             tau[i - m] = squeeze(b[0]) ** 2 * level_ss / sigma2[i - m]
@@ -420,7 +421,8 @@ def _autolag_ols(
         sigma2[i - startlag] = squeeze(ypy - b.T @ xpx[:i, :i] @ b) / nobs
         if lower_method == "t-stat" and i > startlag:
             xpxi = inv(xpx[:i, :i])
-            stderr = sqrt(sigma2[i - startlag] * xpxi[-1, -1])
+            # Use the residual degrees of freedom as in the reported regression
+            stderr = sqrt(sigma2[i - startlag] * nobs / (nobs - i) * xpxi[-1, -1])
             tstat[i - startlag] = squeeze(b[-1]) / stderr
         elif lower_method == "maic":
             tau[i - startlag] = (

@@ -64,6 +64,15 @@ Changes that alter results
   ``trend="n"``, and there is no option to restore the previous values. Results with
   ``trend="c"``, the default, ``debiased=False`` or ``overlap=False`` do not change.
   Contributed by QuantIntellect (:issue:`1043`).
+- Lag selection with ``method="t-stat"`` in :class:`~arch.unitroot.ADF`,
+  :class:`~arch.unitroot.DFGLS` and
+  :func:`~arch.unitroot.cointegration.engle_granger` uses the residual degrees of
+  freedom in the t-statistic of the last lag, as the regression that is reported does.
+  Previously the sum of squared residuals was divided by the number of observations, so
+  the t-statistics were too large and too many lags were selected in small samples. In
+  2,000 simulated random walks with 30 observations and a constant, the largest lag
+  considered was selected 24.8% of the time, and is now selected 10.7% of the time. The
+  other methods do not change. Contributed by casafeng.
 - Refitting a model that was created with ``rescale=True`` chose the scale from
   residuals in the units of the previous fit and applied it to the original data. This
   affects models that are estimated more than once on different samples, for example
