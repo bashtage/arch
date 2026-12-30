@@ -1061,7 +1061,7 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
                 f"selector must be {rule}; got no True element "
                 f"({type(selector).__name__})"
             )
-        self._selector = np.asarray(selector)
+        self._selector = np.asarray(selector).ravel()
 
     def compute(self) -> None:
         """
