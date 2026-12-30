@@ -645,18 +645,23 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         self._name = "HAR"
         if self._x_original is not None:
             self._name += "-X"
-        self._init_model()
+        if lags is not None:
+            max_lags = int(np.max(np.asarray(lags, dtype=np.int64)))
+        else:
+            max_lags = 0
+        self._max_lags = max_lags
 
-        self._hold_back = self._max_lags if hold_back is None else hold_back
+        self._hold_back = max_lags if hold_back is None else hold_back
 
-        if self._hold_back < self._max_lags:
+        if self._hold_back < max_lags:
             warnings.warn(
                 "hold_back is less then the minimum number given the lags selected",
                 RuntimeWarning,
                 stacklevel=2,
             )
-            self._hold_back = self._max_lags
+            self._hold_back = max_lags
 
+        self._init_model()
         if self._y.shape[0] > self._hold_back:
             # Use the complete sample, subject to hold_back, as fit does by
             # default, so that the model can be used before it is fit
@@ -1101,20 +1106,9 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         """
 
         if self.lags is None:
-            self._max_lags = 0
             return
+        # The format and the values of lags are checked when the model is created
         lags = np.asarray(self.lags)
-        maxlag = int(np.max(lags))
-        nobs = self._y.shape[0]
-        if nobs > 0 and maxlag >= nobs:
-            _fail(
-                ValueError,
-                "lags",
-                f"smaller than the number of observations ({nobs})",
-                f"a largest lag of {maxlag} ({type(self.lags).__name__})",
-            )
-        self._max_lags = check_int("lags", maxlag, upper=np.iinfo(np.int64).max)
-        lags = lags.astype(np.int64, copy=False)
 
         if lags.ndim == 0:
             lags = np.arange(1, int(lags) + 1)
@@ -1130,8 +1124,8 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
             self._lags = temp
         else:
             ind = np.lexsort(np.flipud(lags))
-            lags = cast("Int64Array2D", lags[:, ind])
-            test_mat = np.zeros((lags.shape[1], self._max_lags), dtype=int)
+            lags = cast("Int64Array2D", lags[:, ind].astype(np.int64))
+            test_mat = np.zeros((lags.shape[1], np.max(lags)), dtype=int)
             # Subtract 1 so first is 0 indexed
             lags = lags - np.array([[1], [0]])
             for i in range(lags.shape[1]):
@@ -1171,7 +1165,15 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
             reg_constant = np.ones((nobs_orig, 0), dtype=np.double)
 
         if self.lags is not None and nobs_orig > 0:
-            lag_array = lagmat(self._y, self._max_lags)
+            maxlag = np.max(self.lags)
+            if maxlag >= nobs_orig:
+                _fail(
+                    ValueError,
+                    "lags",
+                    f"smaller than the number of observations ({nobs_orig})",
+                    f"a largest lag of {maxlag} ({type(self.lags).__name__})",
+                )
+            lag_array = lagmat(self._y, maxlag)
             reg_lags = np.empty((nobs_orig, self._lags.shape[1]), dtype=np.double)
             for i, lags in enumerate(self._lags.T):
                 reg_lags[:, i] = np.mean(lag_array[:, lags[0] : lags[1]], 1)
@@ -2080,8 +2082,7 @@ class ARX(HARX):
                 if lags_arr == 0:
                     lags = None
                 else:
-                    count = check_int("lags", lags, upper=np.iinfo(np.int64).max)
-                    lags_arr = np.arange(1, count + 1)
+                    lags_arr = np.arange(1, int(lags_arr) + 1)
             if lags is not None:
                 lags_arr = np.vstack((lags_arr, lags_arr))
                 assert lags_arr is not None
