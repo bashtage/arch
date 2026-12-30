@@ -87,7 +87,7 @@ Changes that alter results
   observations. The p-values do not change. Contributed by louis75aubin-prog
   (:issue:`1116`).
 - Lag selection with ``method="t-stat"`` in :class:`~arch.unitroot.ADF`,
-  :class:`~arch.unitroot.DFGLS` and
+  :class:`~arch.unitroot.DFGLS`, :class:`~arch.unitroot.ZivotAndrews` and
   :func:`~arch.unitroot.cointegration.engle_granger` uses the residual degrees of
   freedom in the t-statistic of the last lag, as the regression that is reported does.
   Previously the sum of squared residuals was divided by the number of observations, so
@@ -304,7 +304,8 @@ Bug fixes
 - Fixed :func:`~arch.univariate.excess_kurtosis`, which returned NaN for data with very
   large or very small magnitudes. Contributed by yinbowen-dc (:issue:`1097`).
 - :func:`~arch.univariate.excess_kurtosis` returns NaN for constant residuals even
-  when computing their mean would round to a different value or overflow.
+  when computing their mean would round to a different value or overflow. Contributed by
+  yuanshane76-lang (:issue:`1120`).
 - ``arch.utility.array.find_index`` raises a ``ValueError`` and not a ``TypeError`` when
   the date appears more than once in the index. Contributed by yinbowen-dc
   (:issue:`1100`).
@@ -328,6 +329,15 @@ Bug fixes
   Contributed by yinbowen-dc (:issue:`1111`).
 - The error for collinear lags in the low-memory lag search of the unit root tests no
   longer reports a negative number of lags. Contributed by yinbowen-dc (:issue:`1112`).
+- The ``distribution_order`` of :func:`~arch.unitroot.cointegration.engle_granger` did
+  not count ``y``, and was too small by 1. The statistic, p-value and critical values
+  were correct and do not change. Contributed by resenorlando (:issue:`1122`).
+- ``conf_int`` of the bootstraps only calls ``std_err_func`` when ``method`` is
+  ``"studentized"``. The other methods called it in every replication and did not use
+  the result, and so an error in ``std_err_func`` stopped them. The intervals do not
+  change. Contributed by Gavin-Meng (:issue:`1125`).
+- :class:`~arch.univariate.HARX` accepts ``lags=0`` with ``use_rotated=True``. An
+  ``IndexError`` was raised. Contributed by Gavin-Meng (:issue:`1126`).
 
 Performance
 ~~~~~~~~~~~
@@ -350,6 +360,10 @@ Performance
   The peak memory of ``compute`` falls by 27% to 38% with the default 1,000
   replications and by about half with 10,000. It does not change with ``nested=True``.
   The values are the same. Contributed by atarutin (:issue:`1049`).
+- :func:`~arch.bootstrap.optimal_block_length` stops computing autocorrelations when it
+  has those that it uses. The block lengths are the same. For 25,000 independent
+  observations it takes about 10% of the time, and series with strong dependence gain
+  little. Contributed by Sid3548 (:issue:`1117`).
 
 Documentation and maintenance
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
