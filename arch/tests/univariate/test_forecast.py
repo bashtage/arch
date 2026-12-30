@@ -1064,9 +1064,9 @@ def test_x_exceptions():
     with pytest.raises(ValueError, match=r"The leading dimension of x"):
         res.forecast(x=_x2)
     with pytest.raises(ValueError, match=r"The number of values passed"):
-        res.forecast(x=np.empty((2, SP500.shape[0], 3)))
+        res.forecast(x=np.zeros((2, SP500.shape[0], 3)))
     with pytest.raises(ValueError, match=r"The shape of x does not satisfy the"):
-        res.forecast(x=np.empty((2, SP500.shape[0] // 2, 1)))
+        res.forecast(x=np.zeros((2, SP500.shape[0] // 2, 1)))
 
 
 def test_model_forecast():
