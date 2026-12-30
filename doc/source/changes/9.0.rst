@@ -350,6 +350,9 @@ Bug fixes
   for example a DataFrame with one column. ``compute`` raised an error after it. Other
   shapes that are not 1-d, such as a row, raise a ``ValueError`` in ``subset``.
   Contributed by Gavin-Meng (:issue:`1130`).
+- :class:`~arch.univariate.ARX` accepts ``lags`` in a ``uint64`` array, and so does
+  :class:`~arch.univariate.HARX` with the 2-d format. A ``TypeError`` was raised.
+  Contributed by Gavin-Meng (:issue:`1131`).
 
 Performance
 ~~~~~~~~~~~
