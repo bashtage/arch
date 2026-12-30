@@ -116,10 +116,11 @@ class TestUnitRoot:
             assert_almost_equal(v, adf_cv[k])
 
     def test_adf_auto_t_stat(self):
+        # adfuller in statsmodels also selects 10 lags
         adf = ADF(self.inflation, method="t-stat")
-        assert_equal(adf.lags, 11)
+        assert_equal(adf.lags, 10)
         adf2 = ADF(self.inflation, method="t-stat", low_memory=True)
-        assert_equal(adf2.lags, 11)
+        assert_equal(adf2.lags, 10)
         old_stat = adf.stat
         adf = ADF(self.inflation, method="t-stat", lags=adf.lags + 1)
         assert adf.stat != old_stat
@@ -231,6 +232,35 @@ class TestUnitRoot:
             self.inflation, max_lags=max_lags, method="MAIC", low_memory=low_memory
         )
         assert_equal(dfgls.lags, lag)
+
+    @pytest.mark.parametrize("low_memory", [False, True])
+    @pytest.mark.parametrize("trend", ["n", "c", "ct", "ctt"])
+    def test_tstat_lag_selection_small_sample(self, trend, low_memory):
+        # Compare to the t-statistics of regressions estimated on the common sample
+        y = np.cumsum(RandomState(30).standard_normal(30))
+        max_lags = 9
+        delta_y = np.diff(y)
+        lhs = delta_y[max_lags:]
+        nobs = lhs.shape[0]
+        time = np.arange(1, nobs + 1)
+        order = 0 if trend == "n" else len(trend)
+        det = [time**i for i in range(order)]
+        lagged = [delta_y[max_lags - i : -i] for i in range(1, max_lags + 1)]
+        expected_lag, expected_tstat = 0, np.inf
+        for lag in range(1, max_lags + 1):
+            rhs = np.column_stack([y[max_lags:-1], *det, *lagged[:lag]])
+            tstat = OLS(lhs, rhs).fit().tvalues[-1]
+            if np.abs(tstat) >= stats.norm.ppf(0.95):
+                expected_lag, expected_tstat = lag, tstat
+        tstat, lag = _df_select_lags(
+            y, trend, max_lags, "t-stat", low_memory=low_memory
+        )
+        assert_equal(lag, expected_lag)
+        assert_allclose(tstat, expected_tstat)
+        adf = ADF(
+            y, trend=trend, max_lags=max_lags, method="t-stat", low_memory=low_memory
+        )
+        assert_equal(adf.lags, expected_lag)
 
     def test_dfgls_auto_low_memory(self):
         y = np.cumsum(self.rng.standard_normal(200000))
