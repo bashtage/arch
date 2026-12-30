@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+199)</title>
+        <title>Version 9 - arch v9.0.1 (+215)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+199)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+199)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+215)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+215)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+199)
+            arch v9.0.1 (+215)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+199)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+199)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+215)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+215)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+199)
+    arch v9.0.1 (+215)
   </label>
   
     <div class="md-nav__source">
@@ -608,6 +608,15 @@ observations, a test at 5% rejected 4.4% (<code class="docutils literal notransl
 random walks, and now rejects 5.0%. The changes are less than 0.01 from 200
 observations. The p-values do not change. Contributed by louis75aubin-prog
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1116">GH1116</a>).</p></li>
+<li><p>Lag selection with <code class="docutils literal notranslate"><span class="pre">method=&quot;t-stat&quot;</span></code> in <a class="reference internal" href="../unitroot/generated/arch.unitroot.ADF.html#arch.unitroot.ADF" title="arch.unitroot.ADF (Python class) — Augmented Dickey-Fuller unit root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ADF</span></code></a>,
+<a class="reference internal" href="../unitroot/generated/arch.unitroot.DFGLS.html#arch.unitroot.DFGLS" title="arch.unitroot.DFGLS (Python class) — Elliott, Rothenberg and Stock's (ers) GLS detrended Dickey-Fuller."><code class="xref py py-class docutils literal notranslate"><span class="pre">DFGLS</span></code></a>, <a class="reference internal" href="../unitroot/generated/arch.unitroot.ZivotAndrews.html#arch.unitroot.ZivotAndrews" title="arch.unitroot.ZivotAndrews (Python class) — Zivot-Andrews structural-break unit-root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ZivotAndrews</span></code></a> and
+<a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a> uses the residual degrees of
+freedom in the t-statistic of the last lag, as the regression that is reported does.
+Previously the sum of squared residuals was divided by the number of observations, so
+the t-statistics were too large and too many lags were selected in small samples. In
+2,000 simulated random walks with 30 observations and a constant, the largest lag
+considered was selected 24.8% of the time, and is now selected 10.7% of the time. The
+other methods do not change. Contributed by casafeng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1123">GH1123</a>).</p></li>
 <li><p>Refitting a model that was created with <code class="docutils literal notranslate"><span class="pre">rescale=True</span></code> chose the scale from
 residuals in the units of the previous fit and applied it to the original data. This
 affects models that are estimated more than once on different samples, for example
@@ -816,6 +825,9 @@ Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="ht
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1096">GH1096</a>).</p></li>
 <li><p>Fixed <a class="reference internal" href="../univariate/generated/arch.univariate.excess_kurtosis.html#arch.univariate.excess_kurtosis" title="arch.univariate.excess_kurtosis (Python function) — Sample excess kurtosis of standardized residuals."><code class="xref py py-func docutils literal notranslate"><span class="pre">excess_kurtosis()</span></code></a>, which returned NaN for data with very
 large or very small magnitudes. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1097">GH1097</a>).</p></li>
+<li><p><a class="reference internal" href="../univariate/generated/arch.univariate.excess_kurtosis.html#arch.univariate.excess_kurtosis" title="arch.univariate.excess_kurtosis (Python function) — Sample excess kurtosis of standardized residuals."><code class="xref py py-func docutils literal notranslate"><span class="pre">excess_kurtosis()</span></code></a> returns NaN for constant residuals even
+when computing their mean would round to a different value or overflow. Contributed by
+yuanshane76-lang (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1120">GH1120</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">arch.utility.array.find_index</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and not a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> when
 the date appears more than once in the index. Contributed by yinbowen-dc
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1100">GH1100</a>).</p></li>
@@ -839,6 +851,15 @@ observations. A <code class="docutils literal notranslate"><span class="pre">Zer
 Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1111">GH1111</a>).</p></li>
 <li><p>The error for collinear lags in the low-memory lag search of the unit root tests no
 longer reports a negative number of lags. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1112">GH1112</a>).</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">distribution_order</span></code> of <a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a> did
+not count <code class="docutils literal notranslate"><span class="pre">y</span></code>, and was too small by 1. The statistic, p-value and critical values
+were correct and do not change. Contributed by resenorlando (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1122">GH1122</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">conf_int</span></code> of the bootstraps only calls <code class="docutils literal notranslate"><span class="pre">std_err_func</span></code> when <code class="docutils literal notranslate"><span class="pre">method</span></code> is
+<code class="docutils literal notranslate"><span class="pre">&quot;studentized&quot;</span></code>. The other methods called it in every replication and did not use
+the result, and so an error in <code class="docutils literal notranslate"><span class="pre">std_err_func</span></code> stopped them. The intervals do not
+change. Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1125">GH1125</a>).</p></li>
+<li><p><a class="reference internal" href="../univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> accepts <code class="docutils literal notranslate"><span class="pre">lags=0</span></code> with <code class="docutils literal notranslate"><span class="pre">use_rotated=True</span></code>. An
+<code class="docutils literal notranslate"><span class="pre">IndexError</span></code> was raised. Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1126">GH1126</a>).</p></li>
 </ul>
 <h3 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -861,6 +882,10 @@ and critical values, and no longer copy the array of <code class="docutils liter
 The peak memory of <code class="docutils literal notranslate"><span class="pre">compute</span></code> falls by 27% to 38% with the default 1,000
 replications and by about half with 10,000. It does not change with <code class="docutils literal notranslate"><span class="pre">nested=True</span></code>.
 The values are the same. Contributed by atarutin (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1049">GH1049</a>).</p></li>
+<li><p><a class="reference internal" href="../bootstrap/generated/arch.bootstrap.optimal_block_length.html#arch.bootstrap.optimal_block_length" title="arch.bootstrap.optimal_block_length (Python function) — Estimate optimal window length for time-series bootstraps."><code class="xref py py-func docutils literal notranslate"><span class="pre">optimal_block_length()</span></code></a> stops computing autocorrelations when it
+has those that it uses. The block lengths are the same. For 25,000 independent
+observations it takes about 10% of the time, and series with strong dependence gain
+little. Contributed by Sid3548 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1117">GH1117</a>).</p></li>
 </ul>
 <h3 id="documentation-and-maintenance">Documentation and maintenance<a class="headerlink" href="#documentation-and-maintenance" title="Link to this heading">¶</a></h3>
 <ul class="simple">
