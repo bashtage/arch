@@ -8,7 +8,7 @@ from statsmodels.iolib.summary import Summary
 
 from arch.unitroot._engle_granger import engle_granger_cv, engle_granger_pval
 from arch.unitroot._shared import ResidualCointegrationTestResult, _cross_section
-from arch.unitroot.cointegration import engle_granger
+from arch.unitroot.cointegration import engle_granger, phillips_ouliaris
 from arch.unitroot.critical_values.engle_granger import (
     CV_PARAMETERS,
     LARGE_PARAMETERS,
@@ -271,6 +271,19 @@ def test_plot(data, agg_backend):
         exog = data[:, exog_locs]
     test = engle_granger(dep, exog)
     assert isinstance(test.plot(), plt.Figure)
+
+
+@pytest.mark.parametrize("trend", ["n", "c", "ct", "ctt"])
+@pytest.mark.parametrize("num_x", [1, 2])
+def test_distribution_order(data, trend, num_x):
+    arr = np.asarray(data)
+    y, x = arr[:, 0], arr[:, 1 : 1 + num_x]
+    res = engle_granger(y, x, trend=trend)
+    # y and each column of x, as in MacKinnon (2010) and phillips_ouliaris
+    assert res.distribution_order == num_x + 1
+    assert res.distribution_order == phillips_ouliaris(y, x, trend).distribution_order
+    assert f"Distribution Order: {num_x + 1}" in str(res)
+    assert f"Distribution Order: {num_x + 1}" in res.summary().as_text()
 
 
 def test_cross_section_exceptions():
