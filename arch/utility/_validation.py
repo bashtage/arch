@@ -118,6 +118,9 @@ def _is_bool(value: Any) -> bool:
 
 def _is_flag_integer(value: Any) -> bool:
     """Python and NumPy integers, which a flag accepts if they are 0 or 1."""
+    # np.timedelta64 is a subclass of np.integer.
+    if isinstance(value, np.timedelta64):
+        return False
     return isinstance(value, (int, np.integer)) and not _is_bool(value)
 
 
