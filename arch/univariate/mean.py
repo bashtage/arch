@@ -1124,7 +1124,7 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
             self._lags = temp
         else:
             ind = np.lexsort(np.flipud(lags))
-            lags = cast("Int64Array2D", lags[:, ind])
+            lags = cast("Int64Array2D", lags[:, ind].astype(np.int64))
             test_mat = np.zeros((lags.shape[1], np.max(lags)), dtype=int)
             # Subtract 1 so first is 0 indexed
             lags = lags - np.array([[1], [0]])
