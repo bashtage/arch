@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.mean - arch v9.0.1 (+215)</title>
+        <title>arch.univariate.mean - arch v9.0.1 (+227)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+215)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+215)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+227)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+227)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+215)
+            arch v9.0.1 (+227)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+215)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+215)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+227)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+227)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+215)
+    arch v9.0.1 (+227)
   </label>
   
     <div class="md-nav__source">
@@ -1669,7 +1669,7 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="o">=</span> <span class="n">temp</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">ind</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lexsort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flipud</span><span class="p">(</span><span class="n">lags</span><span class="p">))</span>
-            <span class="n">lags</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"Int64Array2D"</span><span class="p">,</span> <span class="n">lags</span><span class="p">[:,</span> <span class="n">ind</span><span class="p">])</span>
+            <span class="n">lags</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"Int64Array2D"</span><span class="p">,</span> <span class="n">lags</span><span class="p">[:,</span> <span class="n">ind</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">))</span>
             <span class="n">test_mat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">lags</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">lags</span><span class="p">)),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
             <span class="c1"># Subtract 1 so first is 0 indexed</span>
             <span class="n">lags</span> <span class="o">=</span> <span class="n">lags</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">]])</span>

@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+215)</title>
+        <title>Change Logs - arch v9.0.1 (+227)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+215)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+215)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+227)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+227)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+215)
+            arch v9.0.1 (+227)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+215)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+215)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+227)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+227)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+215)
+    arch v9.0.1 (+227)
   </label>
   
     <div class="md-nav__source">
@@ -1746,6 +1746,21 @@ the result, and so an error in <code class="docutils literal notranslate"><span 
 change. Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1125">GH1125</a>).</p></li>
 <li><p><a class="reference internal" href="univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> accepts <code class="docutils literal notranslate"><span class="pre">lags=0</span></code> with <code class="docutils literal notranslate"><span class="pre">use_rotated=True</span></code>. An
 <code class="docutils literal notranslate"><span class="pre">IndexError</span></code> was raised. Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1126">GH1126</a>).</p></li>
+<li><p><a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a>,
+<a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html#arch.unitroot.cointegration.phillips_ouliaris" title="arch.unitroot.cointegration.phillips_ouliaris (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code></a>,
+<a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.DynamicOLS.html#arch.unitroot.cointegration.DynamicOLS" title="arch.unitroot.cointegration.DynamicOLS (Python class) — Dynamic OLS (DOLS) cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">DynamicOLS</span></code></a>,
+<a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.FullyModifiedOLS.html#arch.unitroot.cointegration.FullyModifiedOLS" title="arch.unitroot.cointegration.FullyModifiedOLS (Python class) — Fully Modified OLS cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">FullyModifiedOLS</span></code></a> and
+<a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.CanonicalCointegratingReg.html#arch.unitroot.cointegration.CanonicalCointegratingReg" title="arch.unitroot.cointegration.CanonicalCointegratingReg (Python class) — Canonical Cointegrating Regression cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">CanonicalCointegratingReg</span></code></a> accept an array for
+<code class="docutils literal notranslate"><span class="pre">y</span></code> when <code class="docutils literal notranslate"><span class="pre">x</span></code> is a pandas object whose index is not the default, for example dates.
+<code class="docutils literal notranslate"><span class="pre">y</span></code> now uses the index of <code class="docutils literal notranslate"><span class="pre">x</span></code>. A <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> was raised. Contributed by
+Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1129">GH1129</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">subset</span></code> of <a class="reference internal" href="multiple-comparison/generated/arch.bootstrap.SPA.html#arch.bootstrap.SPA" title="arch.bootstrap.SPA (Python class) — Test of Superior Predictive Ability (SPA) of White and Hansen."><code class="xref py py-class docutils literal notranslate"><span class="pre">SPA</span></code></a> accepts a column (k by 1) for <code class="docutils literal notranslate"><span class="pre">selector</span></code>,
+for example a DataFrame with one column. <code class="docutils literal notranslate"><span class="pre">compute</span></code> raised an error after it. Other
+shapes that are not 1-d, such as a row, raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in <code class="docutils literal notranslate"><span class="pre">subset</span></code>.
+Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1130">GH1130</a>).</p></li>
+<li><p><a class="reference internal" href="univariate/generated/arch.univariate.ARX.html#arch.univariate.ARX" title="arch.univariate.ARX (Python class) — Autoregressive model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARX</span></code></a> accepts <code class="docutils literal notranslate"><span class="pre">lags</span></code> in a <code class="docutils literal notranslate"><span class="pre">uint64</span></code> array, and so does
+<a class="reference internal" href="univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> with the 2-d format. A <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> was raised.
+Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1131">GH1131</a>).</p></li>
 </ul>
 <h4 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h4>
 <ul class="simple">

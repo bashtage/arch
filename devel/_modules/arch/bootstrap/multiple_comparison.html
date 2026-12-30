@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.bootstrap.multiple_comparison - arch v9.0.1 (+215)</title>
+        <title>arch.bootstrap.multiple_comparison - arch v9.0.1 (+227)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+215)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+215)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+227)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+227)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+215)
+            arch v9.0.1 (+227)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+215)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+215)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+227)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+227)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+215)
+    arch v9.0.1 (+227)
   </label>
   
     <div class="md-nav__source">
@@ -1583,32 +1583,42 @@
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        selector : ndarray</span>
+<span class="sd">        selector : array_like</span>
 <span class="sd">            Boolean array with k elements indicating which columns to use when</span>
-<span class="sd">            computing the p-values.  At least one element must be True. This is</span>
-<span class="sd">            primarily for use by StepM.</span>
+<span class="sd">            computing the p-values, either 1-d or a column (k by 1).  At least one</span>
+<span class="sd">            element must be True. This is primarily for use by StepM.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If selector is not an array of Booleans.</span>
 <span class="sd">        ValueError</span>
-<span class="sd">            If selector does not have one element for each model or selects no</span>
-<span class="sd">            model.</span>
+<span class="sd">            If selector does not have one element for each model, is not 1-d or a</span>
+<span class="sd">            column, or selects no model.</span>
 <span class="sd">        """</span>
-        <span class="n">checked</span> <span class="o">=</span> <span class="n">check_array</span><span class="p">(</span><span class="s2">"selector"</span><span class="p">,</span> <span class="n">selector</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,))</span>
-        <span class="n">rule</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"a Boolean array with </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="si">}</span><span class="s2"> elements and at least one True"</span>
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">selector</span><span class="p">)</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">:</span>
+        <span class="n">check_array</span><span class="p">(</span><span class="s2">"selector"</span><span class="p">,</span> <span class="n">selector</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,))</span>
+        <span class="n">rule</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"a 1-d or column Boolean array with </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="si">}</span><span class="s2"> elements and at least one "</span>
+            <span class="s2">"True"</span>
+        <span class="p">)</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">selector</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"selector must be </span><span class="si">{</span><span class="n">rule</span><span class="si">}</span><span class="s2">; got </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">selector</span><span class="p">)</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2"> data "</span>
+                <span class="sa">f</span><span class="s2">"selector must be </span><span class="si">{</span><span class="n">rule</span><span class="si">}</span><span class="s2">; got </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2"> data "</span>
                 <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">selector</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">checked</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="c1"># check_array also accepts a row, a scalar if k is 1, and more dimensions</span>
+        <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,</span> <span class="mi">1</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"selector must be </span><span class="si">{</span><span class="n">rule</span><span class="si">}</span><span class="s2">; got shape </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">selector</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">values</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"selector must be </span><span class="si">{</span><span class="n">rule</span><span class="si">}</span><span class="s2">; got no True element "</span>
                 <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">selector</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span>
             <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_selector</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">selector</span><span class="p">)</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_selector</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="SPA.compute">
