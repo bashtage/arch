@@ -162,9 +162,10 @@ def _single_optimal_block(x: Float64Array) -> tuple[float, float]:
         cross_prod = current @ lagged
         acv[i] = cross_prod / nobs
         abs_acorr[i] = np.abs(cross_prod) / np.sqrt(v1 * v2)
-        if i >= kn:
-            if np.all(abs_acorr[i - kn : i] < cv) and opt_m is None:
-                opt_m = i - kn
+        if opt_m is None and i >= kn and np.all(abs_acorr[i - kn : i] < cv):
+            opt_m = i - kn
+        if opt_m is not None and i >= 2 * max(opt_m, 1):
+            break
     m = 2 * max(opt_m, 1) if opt_m is not None else m_max
     m = min(m, m_max)
 
@@ -1083,7 +1084,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             reps=reps,
             method=method_name,
             reuse=reuse,
-            std_err_func=std_err_func,
+            std_err_func=std_err_func if studentized else None,
             studentize_reps=studentize_reps if studentized else 0,
             sampling=cast("_Sampling", sampling_name),
         )

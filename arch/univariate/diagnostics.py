@@ -52,10 +52,10 @@ def excess_kurtosis(std_resid: Sequence[float] | ArrayLike1D) -> float:
         If ``std_resid`` is not 1-d or has no finite observation.
     """
     resids = _clean_std_resid(std_resid)
+    if np.all(resids == resids[0]):
+        return np.nan
     demeaned = resids - resids.mean()
     max_abs = float(np.max(np.abs(demeaned)))
-    if max_abs == 0.0:
-        return np.nan
     _, exp = np.frexp(max_abs)
     scaled = np.ldexp(demeaned, -int(exp))
     variance = np.mean(scaled**2.0)
