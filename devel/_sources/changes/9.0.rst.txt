@@ -14,7 +14,7 @@ New features
   the points where a loss crosses the scaled VaR, and is a lower bound on what a
   non-proportional series could hide. The result is a
   :class:`~arch.univariate.MaxUndetectableUnderstatementResult` with the limit, the
-  binding test, and the exceptions it would add (:issue:`904`, :issue:`1015`).
+  binding test, and the exceptions it would add. Contributed by sarthakguptaquant (:issue:`904`, :issue:`1015`).
 - Added :meth:`~arch.bootstrap.IIDBootstrap.pvalues` to the bootstraps, which computes
   bootstrap p-values by inverting the confidence intervals of
   :meth:`~arch.bootstrap.IIDBootstrap.conf_int`. The p-value is the smallest
