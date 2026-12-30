@@ -152,9 +152,10 @@ def test_students_t_high_order_moment(nu, n, expected):
     # GH 1060: the numerical integration in SciPy is not accurate for high orders.
     # The references use 60-digit arithmetic.
     dist = StudentsT()
-    assert_allclose(dist.moment(n, [nu]), expected, rtol=1e-11)
+    assert_allclose(dist.moment(n, [nu]), expected, rtol=1e-14)
     assert_allclose(dist.partial_moment(n, inf, [nu]), expected, rtol=1e-11)
     assert dist.moment(n + 1, [nu]) == 0.0
+    assert dist.moment(2, [nu]) == 1.0
 
 
 @pytest.mark.parametrize("nu", [5.0, 400.0])
