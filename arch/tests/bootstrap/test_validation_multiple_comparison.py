@@ -609,6 +609,8 @@ ROWS += [
             (np.array([1.0, 0.0]), TypeError),
             (np.ones(3, dtype=bool), ValueError),
             (np.ones(1, dtype=bool), ValueError),
+            (np.array([[False, True]]), ValueError),
+            (np.ones((2, 1, 1), dtype=bool), ValueError),
             (np.ones((2, 2), dtype=bool), ValueError),
             (np.zeros(2, dtype=bool), ValueError),
             ([False, False], ValueError),

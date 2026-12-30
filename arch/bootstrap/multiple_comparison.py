@@ -8,6 +8,7 @@ import pandas as pd
 from scipy.fft import next_fast_len, rfft
 
 from arch._typing import (
+    AnyPandas,
     ArrayLike,
     ArrayLike2D,
     BoolArray,
@@ -1028,7 +1029,10 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
         super().reset()
         self._pvalues = {}
 
-    def subset(self, selector: BoolArray) -> None:
+    def subset(
+        self,
+        selector: BoolArray | AnyPandas | Sequence[bool] | Sequence[Sequence[bool]],
+    ) -> None:
         """
         Set the active models to run the SPA on.
 
@@ -1036,24 +1040,25 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
 
         Parameters
         ----------
-        selector : ndarray
-            Boolean array with k elements indicating which columns to use when
-            computing the p-values.  At least one element must be True. This is
-            primarily for use by StepM.
+        selector : array_like
+            Boolean array of shape (k,) or (k, 1) indicating which columns to
+            use when computing the p-values. At least one element must be True.
+            This is primarily for use by StepM.
 
         Raises
         ------
         TypeError
             If selector is not an array of Booleans.
         ValueError
-            If selector does not have one element for each model or selects no
-            model.
+            If selector has the wrong shape or selects no model.
         """
-        checked = check_array("selector", selector, shape=(self.k,))
+        arr = np.asarray(selector)
+        shape = (self.k, 1) if arr.ndim == 2 else (self.k,)
+        checked = check_array("selector", selector, shape=shape, squeeze=False)
         rule = f"a Boolean array with {self.k} elements and at least one True"
-        if np.asarray(selector).dtype != np.bool_:
+        if arr.dtype != np.bool_:
             raise TypeError(
-                f"selector must be {rule}; got {np.asarray(selector).dtype} data "
+                f"selector must be {rule}; got {arr.dtype} data "
                 f"({type(selector).__name__})"
             )
         if not checked.any():
@@ -1061,7 +1066,7 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
                 f"selector must be {rule}; got no True element "
                 f"({type(selector).__name__})"
             )
-        self._selector = np.asarray(selector).ravel()
+        self._selector = arr.ravel()
 
     def compute(self) -> None:
         """
