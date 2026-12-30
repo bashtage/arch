@@ -474,7 +474,7 @@ class PreWhitenedRecolored(CovarianceEstimator):
         # Use rule-of-thumb is not provided
         max_lag = int(nobs ** (1 / 3)) if self._max_lag is None else self._max_lag
         # Ensure at least nvar obs left over and that the VAR can be estimated
-        max_lag = min(max_lag, (nobs - nvar) // nvar, self._largest_lag())
+        max_lag = max(0, min(max_lag, (nobs - nvar) // nvar, self._largest_lag()))
         if max_lag == 0 and self._max_lag is None:
             warnings.warn(
                 "The maximum number of lags is 0 since the number of time series "

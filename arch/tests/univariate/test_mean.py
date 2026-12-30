@@ -1451,12 +1451,57 @@ def test_rsquared_adj_zero_mean():
     assert res.rsquared_adj == 0.0
 
 
+@pytest.mark.parametrize("vol_cls", [EWMAVariance, RiskMetrics2006])
+def test_rsquared_adj_zero_df_resid(vol_cls):
+    # nobs == num_params yields df_resid == 0 when vol and dist have 0 params
+    y = np.array([1.0, 2.0])
+    x = np.array([[1.0], [2.0]])
+    mod = LS(y, x=x, volatility=vol_cls(), distribution=Normal(), rescale=False)
+    res = mod.fit(disp=DISPLAY, backcast=1.0)
+    assert res.nobs == res.model.num_params
+    assert np.isnan(res.rsquared_adj)
+    summary = str(res.summary())
+    assert "Adj. R-squared:" in summary
+    assert "Df Residuals:" in summary
+
+
+@pytest.mark.parametrize("constant", [True, False])
+def test_rsquared_adj_zero_df_resid_single_obs_and_uncentered(constant):
+    if constant:
+        mod = ConstantMean(
+            np.array([1.5]),
+            volatility=EWMAVariance(),
+            distribution=Normal(),
+        )
+        res = mod.fit(disp=DISPLAY, backcast=1.0, cov_type="classic")
+    else:
+        y = np.array([1.0, 2.0])
+        x = np.array([[1.0, 0.0], [0.0, 2.0]])
+        mod = LS(
+            y,
+            x=x,
+            constant=False,
+            volatility=FixedVariance(np.ones(2), unit_scale=True),
+            distribution=Normal(),
+            rescale=False,
+        )
+        res = mod.fit(disp=DISPLAY, cov_type="classic")
+    assert res.nobs == res.model.num_params
+    assert np.isnan(res.rsquared_adj)
+    summary = str(res.summary())
+    assert "Adj. R-squared:" in summary
+    assert "nan" in summary.lower()
+
+
 def test_r2_centered():
     y = np.random.RandomState(20261109).standard_normal(50)
     assert ConstantMean(y)._r2_centered
     assert not ZeroMean(y)._r2_centered
     # An implicit constant in x also centers the r-squared
     assert LS(y, x=np.ones((50, 1)), constant=False)._r2_centered
+    assert not LS(y, x=np.zeros((50, 1)), constant=False)._r2_centered
+    x_collinear_const = np.column_stack([np.arange(50.0), np.arange(50.0), np.ones(50)])
+    assert LS(y, x=x_collinear_const, constant=False)._r2_centered
 
 
 def test_backcast_restricted(simulated_data):
@@ -1533,6 +1578,49 @@ def test_param_cov():
     cov = mod.compute_param_cov(res.params)
     k = res.params.shape[0]
     assert cov.shape == (k, k)
+
+
+@pytest.mark.parametrize(
+    "volatility",
+    [
+        GARCH(p=1, o=0, q=1, power=1.0),
+        EGARCH(p=1, o=0, q=1),
+        RiskMetrics2006(),
+        FIGARCH(p=1, q=1, power=1.0),
+    ],
+    ids=["GARCH-power-1", "EGARCH", "RiskMetrics2006", "FIGARCH-power-1"],
+)
+@pytest.mark.parametrize("cov_type", ["robust", "classic"])
+def test_param_cov_backcast_transform(volatility, cov_type):
+    data = SP500.iloc[:400]
+    backcast = 4.0
+    mod = ConstantMean(data, volatility=volatility)
+    res = mod.fit(disp="off", cov_type=cov_type, backcast=backcast)
+    robust = cov_type == "robust"
+    cov = res.model.compute_param_cov(res.params, backcast=backcast, robust=robust)
+    assert_allclose(cov, res.param_cov.to_numpy())
+
+    # Passing an explicit backcast must also work when _backcast is unset
+    # without mutating _backcast.
+    res.model._backcast = None
+    cov_unset = res.model.compute_param_cov(
+        res.params, backcast=backcast, robust=robust
+    )
+    assert_allclose(cov_unset, res.param_cov.to_numpy())
+    assert res.model._backcast is None
+
+
+def test_param_cov_riskmetrics_backcast_array():
+    data = SP500.iloc[:400]
+    vol = RiskMetrics2006()
+    mod = ConstantMean(data, volatility=vol)
+    bc_vec = np.linspace(1.0, 4.0, vol.kmax)
+    res = mod.fit(disp="off", backcast=bc_vec)
+    cov = res.model.compute_param_cov(res.params, backcast=bc_vec)
+    assert_allclose(cov, res.param_cov.to_numpy())
+
+    with pytest.raises(ValueError, match=r"User backcast must be either"):
+        res.model.compute_param_cov(res.params, backcast=np.ones(vol.kmax + 1))
 
 
 @pytest.mark.skipif(not HAS_MATPLOTLIB, reason="matplotlib not installed")
@@ -1728,3 +1816,25 @@ def test_fit_with_exact_constraint_jacobian(monkeypatch):
     ref = arch_model(y).fit(disp=False)
     assert_allclose(res.params, ref.params, rtol=1e-4)
     assert res.loglikelihood >= ref.loglikelihood - 1e-9 * abs(ref.loglikelihood)
+
+
+@pytest.mark.parametrize(
+    ("model_cls", "lags", "params"),
+    [
+        (HARX, [1, 5], [0.1, 0.2, 0.3, 1.0]),
+        (ARX, 4, [0.1, 0.2, 0.1, 0.05, 0.05, 1.0]),
+    ],
+    ids=["HARX", "ARX"],
+)
+@pytest.mark.parametrize(("nobs", "burn"), [(2, 0), (2, 1), (1, 2)])
+def test_simulate_short_path_vector_initial_value(model_cls, lags, params, nobs, burn):
+    mod = model_cls(lags=lags)
+    max_lag = int(np.max(mod._lags))
+    initial = np.arange(1.0, max_lag + 1.0)
+    sim = mod.simulate(params, nobs=nobs, burn=burn, initial_value=initial)
+    full = mod.simulate(params, nobs=max_lag + 2, burn=0, initial_value=initial)
+    assert sim.shape == (nobs, 3)
+    assert_allclose(sim["data"].to_numpy(), initial[burn : burn + nobs])
+    assert_allclose(
+        sim["data"].to_numpy(), full["data"].iloc[burn : burn + nobs].to_numpy()
+    )

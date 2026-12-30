@@ -332,12 +332,13 @@ def _autolag_ols_low_memory(
             b = solve(xpx_sub, xpy[:i])
         except LinAlgError as exc:
             raise InfeasibleTestException(
-                singular_array_error.format(max_lags=maxlag, lag=m - i)
+                singular_array_error.format(max_lags=maxlag, lag=i - m)
             ) from exc
         sigma2[i - m] = squeeze(ypy - b.T @ xpx_sub @ b) / nobs
         if lower_method == "t-stat" and i > m:
             xpxi = inv(xpx_sub)
-            stderr = sqrt(sigma2[i - m] * xpxi[-1, -1])
+            # Use the residual degrees of freedom as in the reported regression
+            stderr = sqrt(sigma2[i - m] * nobs / (nobs - i) * xpxi[-1, -1])
             tstat[i - m] = squeeze(b[-1]) / stderr
         elif lower_method == "maic":
             tau[i - m] = squeeze(b[0]) ** 2 * level_ss / sigma2[i - m]
@@ -420,7 +421,8 @@ def _autolag_ols(
         sigma2[i - startlag] = squeeze(ypy - b.T @ xpx[:i, :i] @ b) / nobs
         if lower_method == "t-stat" and i > startlag:
             xpxi = inv(xpx[:i, :i])
-            stderr = sqrt(sigma2[i - startlag] * xpxi[-1, -1])
+            # Use the residual degrees of freedom as in the reported regression
+            stderr = sqrt(sigma2[i - startlag] * nobs / (nobs - i) * xpxi[-1, -1])
             tstat[i - startlag] = squeeze(b[-1]) / stderr
         elif lower_method == "maic":
             tau[i - startlag] = (
@@ -2159,22 +2161,36 @@ class VarianceRatio(UnitRootTest, metaclass=AbstractDocStringInheritor):
         # The observations dropped from the end of y are not used
         self._nobs = nobs
         if trend == "n":
-            mu = 0
+            mu = 0.0
         else:
             mu = (y[-1] - y[0]) / (nobs - 1)
 
         delta_y = diff(y)
         nq = delta_y.shape[0]
-        sigma2_1 = sum((delta_y - mu) ** 2.0) / nq
+        centered_1 = delta_y - mu
 
         if not overlap:
             delta_y_q = y[q::q] - y[0:-q:q]
-            sigma2_q = sum((delta_y_q - q * mu) ** 2.0) / nq
             self._summary_text = ["Computed with non-overlapping blocks"]
         else:
             delta_y_q = y[q:] - y[:-q]
-            sigma2_q = sum((delta_y_q - q * mu) ** 2.0) / (nq * q)
             self._summary_text = ["Computed with overlapping blocks"]
+        centered_q = delta_y_q - q * mu
+
+        # Rescale increments by an exact power of 2 before forming squares and
+        # fourth powers so scale-invariant ratios avoid overflow/underflow
+        # without introducing rounding error at ordinary scales.
+        largest = float(amax(abs(centered_1)))
+        if np.isfinite(largest) and largest > 0.0:
+            exponent = -int(np.frexp(largest)[1])
+            centered_1 = np.ldexp(centered_1, exponent)
+            centered_q = np.ldexp(centered_q, exponent)
+
+        sigma2_1 = sum(centered_1**2.0) / nq
+        if not overlap:
+            sigma2_q = sum(centered_q**2.0) / nq
+        else:
+            sigma2_q = sum(centered_q**2.0) / (nq * q)
 
         if debiased and overlap:
             if trend == "n":
@@ -2195,7 +2211,7 @@ class VarianceRatio(UnitRootTest, metaclass=AbstractDocStringInheritor):
             # GH 286, CLM 2.4.39
             self._stat_variance = (2 * (2 * q - 1) * (q - 1)) / (3 * q)
         else:
-            z2 = (delta_y - mu) ** 2.0
+            z2 = centered_1**2.0
             scale = sum(z2) ** 2.0
             theta = 0.0
             for k in range(1, q):
@@ -2545,8 +2561,9 @@ def auto_bandwidth(
     TypeError
         If `y` cannot be converted to numbers or `kernel` is not a str.
     ValueError
-        If `y` is not 1-d, has fewer than 2 observations or contains NaN or inf, or
-        `kernel` is not one of the options.
+        If `y` is not 1-d, has fewer than 2 observations or contains NaN or inf,
+        `kernel` is not one of the options, or the zero-frequency variance
+        estimate is zero (for example when `y` is all zeros).
     """
     y_arr = to_array_1d(check_array("y", y, ndim=1, min_length=2))
 
@@ -2564,6 +2581,15 @@ def auto_bandwidth(
             "andrews": "qs",
         },
     )
+    largest = float(np.max(np.abs(y_arr)))
+    if largest == 0.0:
+        raise ValueError(
+            "auto_bandwidth cannot estimate the bandwidth because y is all zeros"
+        )
+    # Scaling by a power of 2 is exact so normal-scale inputs keep identical ratios,
+    # while very large or very small scales avoid overflow or underflow when squared.
+    y_arr = np.ldexp(y_arr, -int(np.frexp(largest)[1]))
+
     n_power = {"ba": 2 / 9, "pa": 4 / 25, "qs": 2 / 25}[kernel]
 
     n = int(4 * ((len(y_arr) / 100) ** n_power))
@@ -2571,6 +2597,11 @@ def auto_bandwidth(
 
     sigma_m1 = sig[1 : len(sig)]  # sigma without the 1st element
     s0 = sig[0] + 2 * sum(sigma_m1)
+    if s0 == 0.0:
+        raise ValueError(
+            "auto_bandwidth cannot estimate the bandwidth because the "
+            "long-run variance denominator is zero"
+        )
 
     if kernel == "ba":
         s1 = 0.0

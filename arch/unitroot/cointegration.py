@@ -1423,7 +1423,10 @@ class CanonicalCointegratingReg(FullyModifiedOLS):
         # K x K        K by 1
         #  K by 1
         y_star = y[1:] - eta @ (sigma_inv @ lmbda2 @ beta[:, None] + bias)
-        z_star = add_trend(x_star, trend=self._trend)
+        # Use the deterministic terms of the full sample without the first observation,
+        # as FMOLS and the residuals do, rather than a trend that restarts at 1
+        trend_terms = add_trend(nobs=x.shape[0], trend=self._trend)[1:]
+        z_star = np.column_stack([x_star, trend_terms])
         # The transformed data are not finite when the covariance of the residuals
         # is nearly singular, and some LAPACK builds never return from lstsq then
         _check_finite_data(
@@ -1436,7 +1439,7 @@ class CanonicalCointegratingReg(FullyModifiedOLS):
         scale = 1.0 if not df_adjust else nobs / (nobs - nvar)
         omega_112 = scale * (omega_11 - omega_12 @ omega_22_inv @ omega_12.T)
         param_cov = omega_112 * np.linalg.inv(z_star.T @ z_star)
-        with_trend = add_trend(self._x.iloc[:10], self._trend)
+        with_trend = add_trend(self._x, trend=self._trend)
         assert isinstance(with_trend, pd.DataFrame)
         cols = with_trend.columns
         params = Series(params.squeeze(), index=cols, name="params")

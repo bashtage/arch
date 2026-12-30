@@ -155,14 +155,17 @@ def _single_optimal_block(x: Float64Array) -> tuple[float, float]:
     abs_acorr = np.zeros(m_max + 1)
     opt_m: int | None = None
     for i in range(m_max + 1):
-        v1 = eps[i + 1 :] @ eps[i + 1 :]
-        v2 = eps[: -(i + 1)] @ eps[: -(i + 1)]
-        cross_prod = eps[i:] @ eps[: nobs - i]
+        current = eps[i:]
+        lagged = eps[: nobs - i]
+        v1 = current @ current
+        v2 = lagged @ lagged
+        cross_prod = current @ lagged
         acv[i] = cross_prod / nobs
         abs_acorr[i] = np.abs(cross_prod) / np.sqrt(v1 * v2)
-        if i >= kn:
-            if np.all(abs_acorr[i - kn : i] < cv) and opt_m is None:
-                opt_m = i - kn
+        if opt_m is None and i >= kn and np.all(abs_acorr[i - kn : i] < cv):
+            opt_m = i - kn
+        if opt_m is not None and i >= 2 * max(opt_m, 1):
+            break
     m = 2 * max(opt_m, 1) if opt_m is not None else m_max
     m = min(m, m_max)
 
@@ -913,7 +916,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             not the same across multiple runs, func changes across calls, or
             method is "studentized".  Otherwise the previous results are
             reused even if extra_kwargs or sampling have changed, so use a new
-            call without reuse (or ``reset``) after changing them.
+            call with ``reuse=False`` after changing them. Previous results
+            remain available for reuse after ``reset``.
         sampling : {"nonparametric", "semi-parametric", "parametric"}, optional
             Type of sampling to use.  Not case sensitive.  "semi" and
             "semiparametric" are identical to "semi-parametric".  See
@@ -983,7 +987,9 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         data are not passed to ``std_err_func``, which only receives the
         data and ``extra_kwargs``.  The studentized bootstrap with a nested
         bootstrap simulates the data in the nested bootstrap in the same way
-        as in the outer bootstrap.
+        as in the outer bootstrap.  When ``sampling`` is ``"parametric"``,
+        ``params`` in the nested bootstrap is the estimate of the outer
+        replication.
 
         The bootstraps are:
 
@@ -1078,7 +1084,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             reps=reps,
             method=method_name,
             reuse=reuse,
-            std_err_func=std_err_func,
+            std_err_func=std_err_func if studentized else None,
             studentize_reps=studentize_reps if studentized else 0,
             sampling=cast("_Sampling", sampling_name),
         )
@@ -1209,8 +1215,12 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         norm_quantiles = stats.norm.ppf(np.array([alpha, 1.0 - alpha]))
 
         if method == "norm":
-            lower = float(base + norm_quantiles[0] * std_err)
-            upper = float(base + norm_quantiles[1] * std_err)
+            if std_err == 0.0:
+                lower = float(base)
+                upper = float(base)
+            else:
+                lower = float(base + norm_quantiles[0] * std_err)
+                upper = float(base + norm_quantiles[1] * std_err)
         else:
             percentiles = np.array([alpha, 1.0 - alpha])
             if method in ("bc", "bca"):
@@ -1265,6 +1275,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         The interval widens as its size increases, so a bisection finds the
         smallest size. 60 steps find it to within 2**-60.
         """
+        if not np.isfinite(null):
+            return np.nan
         low = 0.0
         high = 1.0
         for _ in range(60):
@@ -1272,6 +1284,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             lower, upper = self._conf_int_parameter_from_estimates(
                 size, tail_name, method, param, bias, acceleration
             )
+            if np.isnan(lower) or np.isnan(upper):
+                return np.nan
             # The one-sided intervals have an infinite bound
             if lower <= null <= upper:
                 high = size
@@ -1671,9 +1685,18 @@ class IIDBootstrap(metaclass=DocStringInheritor):
                 seed = _get_random_integers(self._generator, 2**31 - 1, size=1)
                 # Need new bootstrap of same type
                 nested_bs = self.clone(*pos_data, **kw_data, seed=seed[0])
+                # func simulates the parametric draws and does not use pos_data, and so
+                # the nested draws are simulated using the estimate of the outer draw
+                nested_base = None
+                if parametric:
+                    nested_base = np.array(results[count]).reshape(base.shape)
                 # The nested draws are simulated like the outer draws
                 cov = nested_bs._bootstrap_cov(
-                    func, studentize_reps, extra_kwargs=extra_kwargs, sampling=sampling
+                    func,
+                    studentize_reps,
+                    extra_kwargs=extra_kwargs,
+                    sampling=sampling,
+                    base=nested_base,
                 )
                 std_err = np.sqrt(np.diag(cov))
                 err = results[count] - base
@@ -1784,8 +1807,11 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         sampling: Literal[
             "nonparametric", "semi-parametric", "semi", "parametric", "semiparametric"
         ] = "nonparametric",
+        base: np.ndarray | None = None,
     ) -> Float64Array:
-        self._construct_bootstrap_estimates(func, reps, extra_kwargs, sampling=sampling)
+        self._construct_bootstrap_estimates(
+            func, reps, extra_kwargs, sampling=sampling, base=base
+        )
         base, results = self._base, self._results
         assert results is not None
         assert base is not None
@@ -2045,6 +2071,13 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         self._num_args = len(args)
         self._num_arg_items = [len(arg) for arg in args]
         self._num_kw_items = {key: len(kwargs[key]) for key in self._kwargs}
+        pos_indices: list[Int64Array1D] = [
+            np.arange(n, dtype=np.int64) for n in self._num_arg_items
+        ]
+        kw_indices: dict[str, Int64Array1D] = {
+            key: np.arange(n, dtype=np.int64) for key, n in self._num_kw_items.items()
+        }
+        self._index = pos_indices, kw_indices
 
     def update_indices(
         self,
@@ -2563,6 +2596,9 @@ class MovingBlockBootstrap(CircularBlockBootstrap):
         check_int("block_size", self._block_size, lower=1, upper=self._num_items)
 
     def update_indices(self) -> Int64Array1D:
+        if self.block_size > self._num_items:
+            # A direct call skips the check made when the iteration starts
+            self._check_sampling()
         num_blocks = self._num_items // self.block_size
         if num_blocks * self.block_size < self._num_items:
             num_blocks += 1

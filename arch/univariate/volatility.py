@@ -308,6 +308,15 @@ def _check_initial_value(
     return values
 
 
+def _initial_value_for_path(
+    initial_value: float | Float64Array1D, length: int
+) -> float | Float64Array1D:
+    """Use only the initial values that fit in the simulated path, including burn-in."""
+    if isinstance(initial_value, np.ndarray):
+        return initial_value[:length]
+    return initial_value
+
+
 class VarianceForecast:
     """
     Container for variance forecasts.
@@ -1702,6 +1711,7 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         fdata = np.zeros(nobs + burn)
 
         max_lag = np.max([p, o, q])
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         fsigma[:max_lag] = initial_value
         sigma2[:max_lag] = initial_value ** (2.0 / power)
         data[:max_lag] = np.sqrt(sigma2[:max_lag]) * errors[:max_lag]
@@ -2141,6 +2151,7 @@ class HARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         sigma2 = np.empty(nobs + burn)
         data = np.empty(nobs + burn)
         max_lag = int(np.max(lags))
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         sigma2[:max_lag] = initial_value
         data[:max_lag] = np.sqrt(initial_value)
         # The squared data, to avoid squaring it once for each term of each sum
@@ -2200,7 +2211,9 @@ class HARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         resids2[:m, :m] = backcast
         sq_resids = resids**2.0
         for i in range(m):
-            resids2[m - i - 1 :, i] = sq_resids[: (t - (m - i - 1))]
+            offset = m - i - 1
+            if offset < t:
+                resids2[offset:, i] = sq_resids[: t - offset]
         const = arch_params[0]
         arch = arch_params[1:]
 
@@ -2551,8 +2564,10 @@ class MIDASHyperbolic(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         indicator[:m, :m] = 0.5
         sq_resids = resids**2.0
         for i in range(m):
-            resids2[m - i - 1 :, i] = sq_resids[: (t - (m - i - 1))]
-            indicator[m - i - 1 :, i] = resids[: (t - (m - i - 1))] < 0
+            offset = m - i - 1
+            if offset < t:
+                resids2[offset:, i] = sq_resids[: t - offset]
+                indicator[offset:, i] = resids[: t - offset] < 0
 
         return omega, aw, gw, resids2, indicator
 
@@ -2813,7 +2828,7 @@ class EWMAVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         data = np.zeros(nobs + burn)
 
         sigma2[0] = initial_value
-        data[0] = np.sqrt(sigma2[0])
+        data[0] = np.sqrt(sigma2[0]) * errors[0]
         if self._estimate_lam:
             lam = parameters[0]
         else:
@@ -3021,7 +3036,7 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         backcast = np.zeros(mus.shape[0])
         for k in range(int(self.kmax)):
             mu = mus[k]
-            end_point = int(max(min(np.floor(np.log(0.01) / np.log(mu)), nobs), k))
+            end_point = int(min(max(np.floor(np.log(0.01) / np.log(mu)), k), nobs))
             weights = mu ** np.arange(end_point)
             weights = weights / weights.sum()
             backcast[k] = weights.dot(resids2[:end_point])
@@ -3114,8 +3129,8 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         sigma2s[0, :] = initial_value
         sigma2 = np.zeros(nobs + burn)
         data = np.zeros(nobs + burn)
-        data[0] = np.sqrt(initial_value)
         sigma2[0] = w.dot(sigma2s[0])
+        data[0] = np.sqrt(sigma2[0]) * errors[0]
         for t in range(1, nobs + burn):
             sigma2s[t] = mus * sigma2s[t - 1] + (1 - mus) * data[t - 1] ** 2.0
             sigma2[t] = w.dot(sigma2s[t])
@@ -3317,7 +3332,12 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         v = np.mean(resids**2.0)
         log_const = np.log(10000.0)
         lnv = np.log(v)
-        bounds = [(lnv - log_const, lnv + log_const)]
+        lower, upper = lnv - log_const, lnv + log_const
+        if self.q > 0:
+            # These bound the mean of the log variance. omega is the mean multiplied by
+            # 1 - sum(beta), which is close to 0 when the variance is persistent
+            lower, upper = min(lower, 0.0), max(upper, 0.0)
+        bounds = [(lower, upper)]
         bounds.extend([(-np.inf, np.inf)] * (self.p + self.o))
         bounds.extend([(0.0, float(self.q))] * self.q)
 
@@ -3415,6 +3435,7 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
         norm_const = np.sqrt(2 / np.pi)
         max_lag = np.max([p, o, q])
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         lnsigma2[:max_lag] = initial_value
         sigma2[:max_lag] = np.exp(initial_value)
         data[:max_lag] = errors[:max_lag] * np.sqrt(sigma2[:max_lag])
@@ -3517,9 +3538,11 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         abs_e_mat = np.full((t, m), np.sqrt(2 / np.pi))
 
         for i in range(m):
-            lnsigma2_mat[m - i - 1 :, i] = lnsigma2[: (t - (m - 1) + i)]
-            e_mat[m - i - 1 :, i] = e[: (t - (m - 1) + i)]
-            abs_e_mat[m - i - 1 :, i] = np.absolute(e[: (t - (m - 1) + i)])
+            offset = m - i - 1
+            if offset < t:
+                lnsigma2_mat[offset:, i] = lnsigma2[: t - offset]
+                e_mat[offset:, i] = e[: t - offset]
+                abs_e_mat[offset:, i] = np.absolute(e[: t - offset])
 
         paths = np.empty((t - start, simulations, horizon))
         shocks = np.empty((t - start, simulations, horizon))
@@ -4960,6 +4983,7 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
             else:
                 warn(initial_value_warning, InitialValueWarning, stacklevel=2)
                 initial_value = params[0]
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         sigma_delta[:max_lag] = initial_value
         sigma2[:max_lag] = initial_value ** (2.0 / delta)
 
@@ -5343,6 +5367,7 @@ class NGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         sigma2 = np.zeros(nobs + burn)
         data = np.zeros(nobs + burn)
         max_lag = max(p, q)
+        initial_value = _initial_value_for_path(initial_value, nobs + burn)
         sigma2[:max_lag] = initial_value
         data[:max_lag] = np.sqrt(sigma2[:max_lag]) * errors[:max_lag]
 
