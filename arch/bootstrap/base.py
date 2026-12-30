@@ -1083,7 +1083,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             reps=reps,
             method=method_name,
             reuse=reuse,
-            std_err_func=std_err_func,
+            std_err_func=std_err_func if studentized else None,
             studentize_reps=studentize_reps if studentized else 0,
             sampling=cast("_Sampling", sampling_name),
         )
