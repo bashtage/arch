@@ -338,6 +338,18 @@ Bug fixes
   change. Contributed by Gavin-Meng (:issue:`1125`).
 - :class:`~arch.univariate.HARX` accepts ``lags=0`` with ``use_rotated=True``. An
   ``IndexError`` was raised. Contributed by Gavin-Meng (:issue:`1126`).
+- :func:`~arch.unitroot.cointegration.engle_granger`,
+  :func:`~arch.unitroot.cointegration.phillips_ouliaris`,
+  :class:`~arch.unitroot.cointegration.DynamicOLS`,
+  :class:`~arch.unitroot.cointegration.FullyModifiedOLS` and
+  :class:`~arch.unitroot.cointegration.CanonicalCointegratingReg` accept an array for
+  ``y`` when ``x`` is a pandas object whose index is not the default, for example dates.
+  ``y`` now uses the index of ``x``. A ``ValueError`` was raised. Contributed by
+  Gavin-Meng (:issue:`1129`).
+- ``subset`` of :class:`~arch.bootstrap.SPA` accepts a column (k by 1) for ``selector``,
+  for example a DataFrame with one column. ``compute`` raised an error after it. Other
+  shapes that are not 1-d, such as a row, raise a ``ValueError`` in ``subset``.
+  Contributed by Gavin-Meng (:issue:`1130`).
 
 Performance
 ~~~~~~~~~~~
