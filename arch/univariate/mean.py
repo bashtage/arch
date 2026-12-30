@@ -1116,7 +1116,7 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         if lags.ndim == 1:
             lags = np.unique(lags)
             temp = cast("Int64Array2D", np.array([lags, lags], dtype=int))
-            if self.use_rotated:
+            if self.use_rotated and lags.size:
                 temp[0, 1:] = temp[0, 0:-1]
                 temp[0, 0] = 0
             else:
