@@ -10,7 +10,7 @@ is always the probability of an exception, the size of the tail: ``p=0.05`` for 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -20,6 +20,8 @@ from scipy.special import xlogy
 
 from arch._typing import ArrayLike1D, BoolArray, Float64Array1D
 from arch.utility._validation import (
+    _describe,
+    _fail,
     check_array,
     check_bool,
     check_float,
@@ -795,10 +797,9 @@ def max_undetectable_understatement(
     size = check_float("size", size, lower=0.0, upper=1.0, inclusive="neither")
     window = check_int("window", window, lower=1)
     ignore_too_few = check_bool("ignore_too_few", ignore_too_few)
-    if isinstance(tests, str):
-        raise TypeError(
-            f"tests must be a sequence of str, not a single str; got {tests!r} (str)"
-        )
+    if isinstance(tests, str) or not isinstance(tests, Iterable):
+        rule = "a sequence of str, not a single str"
+        _fail(TypeError, "tests", rule, _describe(tests))
     tests_seq = list(tests)
     if not tests_seq:
         raise ValueError(
