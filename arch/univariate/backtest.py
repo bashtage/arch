@@ -483,6 +483,11 @@ class TrafficLightResult:  # numpydoc ignore=PR02
     p : float
         The probability of an exception that the VaR is designed for, 0.01 for a
         99% VaR.
+
+    Notes
+    -----
+    The result is created by ``traffic_light``. The arguments of the
+    constructor are not validated.
     """
 
     zone: str
@@ -660,6 +665,11 @@ class MaxUndetectableUnderstatementResult:  # numpydoc ignore=PR02
         The number of observations used.
     p : float
         The probability of an exception that the VaR is designed for.
+
+    Notes
+    -----
+    The result is created by ``max_undetectable_understatement``. The arguments of the
+    constructor are not validated.
     """
 
     understatement: float

@@ -369,6 +369,10 @@ Bug fixes
 - :class:`~arch.univariate.ARX` accepts ``lags`` in a ``uint64`` array, and so does
   :class:`~arch.univariate.HARX` with the 2-d format. A ``TypeError`` was raised.
   Contributed by Gavin-Meng (:issue:`1131`).
+- :class:`~arch.univariate.RiskMetrics2006` raises a ``ValueError`` if ``tau0`` is 1 or
+  less. The variances were NaN when ``tau0`` was 1, and the logarithmic weights were
+  negative before they were normalized when it was less than 1. Contributed by
+  yinbowen-dc (:issue:`1106`, :issue:`1140`).
 - :meth:`StudentsT.moment <arch.univariate.StudentsT.moment>` uses the closed form for
   the moments that exist. It relied on numerical integration in SciPy above order 4,
   which lost accuracy as the order increased. With 30 degrees of freedom the 20th moment
@@ -388,6 +392,12 @@ Bug fixes
 - :func:`~arch.univariate.max_undetectable_understatement` names the argument when
   ``tests`` is not a sequence, and the ``name`` of the result of a cointegration test
   must be a string (:issue:`1138`).
+- ``conf_int`` and ``pvalues`` of the bootstraps compute with the values that ``func``
+  returns in float64. With ``method="bca"``, a function that returns small integers, for
+  example the maximum of int8 data, could raise a ``RuntimeError`` that the jackknife
+  variance is too small, since the range of the leave-one-out values overflowed, and a
+  function that returns Booleans could raise a ``TypeError``. ``params`` is a float64
+  array when ``sampling`` is ``"semi"`` or ``"parametric"`` (:issue:`1139`).
 - :class:`~arch.unitroot.cointegration.DynamicOLS` now uses fixed ``lags`` and
   ``leads`` when checking the sample size. Previously the unused maxima could rule
   out a feasible model on a short series. Contributed by JohnDReynolds (:issue:`1076`).

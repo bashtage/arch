@@ -746,7 +746,7 @@ def test_errors(setup):
     with pytest.raises(
         ValueError, match=r"tau0 must be a finite float greater than tau1 \(10\)"
     ):
-        RiskMetrics2006(tau0=1, tau1=10)
+        RiskMetrics2006(tau0=2, tau1=10)
     with pytest.raises(ValueError, match=r"tau1 must be a finite float > 0; got -10"):
         RiskMetrics2006(tau1=-10)
     with pytest.raises(
