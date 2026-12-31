@@ -374,13 +374,15 @@ Bug fixes
   infinite, and a ``TypeError`` when it is a string or a bool. ``variance_bounds``
   requires a positive ``power`` and at least one residual, and ``start`` and ``stop``
   must be integers. :class:`~arch.univariate.HARCH` raises a ``ValueError`` when
-  ``lags`` has duplicates, since the coefficients of equal lags are not identified.
+  ``lags`` has duplicates, since the coefficients of equal lags are not identified
+  (:issue:`1138`).
 - The ``forecast`` method of :class:`~arch.univariate.EWMAVariance` and
   :class:`~arch.univariate.RiskMetrics2006` ignores ``var_bounds``, which these
-  processes do not use. It raised an error when ``var_bounds`` was None.
+  processes do not use. It raised an error when ``var_bounds`` was None
+  (:issue:`1138`).
 - :func:`~arch.univariate.max_undetectable_understatement` names the argument when
   ``tests`` is not a sequence, and the ``name`` of the result of a cointegration test
-  must be a string.
+  must be a string (:issue:`1138`).
 
 Performance
 ~~~~~~~~~~~
