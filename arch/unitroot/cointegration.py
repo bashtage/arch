@@ -537,7 +537,7 @@ class DynamicOLS:
         leads, max_lag or max_lead is not between 0 and nobs - 2, if common is
         True and lags and leads (or max_lag and max_lead) differ, if the sample
         that remains after the differences, lags and leads is not larger than
-        the number of parameters of the smallest model that is estimated, or if
+        the number of parameters of the largest model in the search, or if
         trend or method is not one of the options.
     InfeasibleTestException
         If y is constant. This is also a ``ValueError``.
@@ -559,9 +559,8 @@ class DynamicOLS:
     When lags or leads are not provided, the model minimizes an information
     criterion over the orders being selected. A fixed order takes precedence
     over its corresponding maximum. All candidates use the sample left by
-    the largest lag and lead under consideration. Only models with more
-    observations than parameters enter the comparison. The selected model
-    is then fitted on all observations available for its orders.
+    the largest lag and lead under consideration. The selected model is
+    then fitted on all observations available for its orders.
 
     The information criterion has the form
 
@@ -633,18 +632,17 @@ class DynamicOLS:
                 "data. The largest model specification in the search "
                 "cannot be estimated."
             )
-        # The regressions use the sample of the largest model. The smallest model
-        # that is estimated must have fewer parameters than the sample has rows.
-        fewest = (self._lags or 0) + (self._leads or 0)
+        # The largest model must have fewer parameters than the common sample
+        # has rows. Otherwise it can fit the data exactly.
         num_x = self._x.shape[1]
         # x, the trend, and the difference of x with its lags and leads
-        num_params = num_x * (fewest + 2) + _TREND_TERMS[self._trend]
+        num_params = num_x * (max_lag + max_lead + 2) + _TREND_TERMS[self._trend]
         if rows <= num_params:
             raise ValueError(
                 "lags, leads, max_lag and max_lead are too large for the amount of "
                 f"data. {rows} observations remain after the differences, lags and "
                 f"leads, which is not more than the {num_params} parameters of the "
-                "smallest model that is estimated."
+                "largest model in the search."
             )
 
     def _format_variables(
@@ -726,9 +724,6 @@ class DynamicOLS:
                 lead_lag_locs = np.arange(lag_start * nx, lead_end * nx)
                 lead_lag_locs += lead_lag_offset
                 locs = np.r_[always_loc, lead_lag_locs]
-                # A saturated regression has no residual degrees of freedom.
-                if locs.size >= lhs.shape[0]:
-                    continue
                 _rhs = rhs[:, locs]
                 params = np.linalg.lstsq(_rhs, lhs, rcond=None)[0]
                 resid = np.squeeze(lhs - _rhs @ params)
