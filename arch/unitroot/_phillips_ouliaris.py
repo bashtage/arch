@@ -421,6 +421,11 @@ class PhillipsOuliarisTestResults(ResidualCointegrationTestResult):
         It must be provided.
     rho : float, optional
         Not used.
+
+    Notes
+    -----
+    The results are created by ``phillips_ouliaris``. The arguments of the
+    constructor are not validated.
     """
 
     def __init__(

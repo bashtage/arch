@@ -341,6 +341,11 @@ class DynamicOLSResults(_CommonCointegrationResults):
         Regression results from fitting statsmodels OLS.
     df_adjust : bool
         Whether to degree of freedom adjust the estimator.
+
+    Notes
+    -----
+    The results are created by ``DynamicOLS.fit``. The arguments of the
+    constructor are not validated.
     """
 
     def __init__(
@@ -972,6 +977,10 @@ class CointegrationAnalysisResults(_CommonCointegrationResults):
         The degree-of-freedom adjusted R-squared.
     estimator_type : str
         The name of the estimator, which is used in the summary.
+
+    Notes
+    -----
+    The arguments of the constructor are not validated.
     """
 
     def __init__(
