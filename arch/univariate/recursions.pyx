@@ -113,27 +113,35 @@ def harch_core(
 
     Parameters
     ----------
-    t: int
-        Location of variance to compute. Assumes variance has been computed
-        at times t-1, t-2, ...
+    t : int
+        Location of variance to compute, which cannot be negative. Assumes
+        variance has been computed at times t-1, t-2, ...
     parameters : 1-d array, double
-        Model parameters
+        Model parameters, with at least 1 + len(lags) elements
     resids : 1-d array, double
-        Residuals to use in the recursion
+        Residuals to use in the recursion, with at least t elements
     sigma2 : 1-d array, double
-        Conditional variances with same shape as resids
-    lags : 1-d array, int
-        Lag lengths in the HARCH
+        Conditional variances, with at least t + 1 elements. Element t is
+        overwritten
+    lags : 1-d array, int32
+        Lag lengths in the HARCH, which must be positive
     backcast : double
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional variances for each time
+        period, with at least t + 1 rows and 2 columns
 
     Returns
     -------
     float
         Conditional variance at time t
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays (int32 for lags) and cannot be
+    None. For speed, their lengths are not checked. An array that is shorter than
+    documented is read or written past its end, which can return wrong values or crash
+    Python.
     """
     cdef:
         Py_ssize_t i, j
@@ -181,23 +189,32 @@ def harch_recursion(const double[::1] parameters,
                     double backcast,
                     const double[:, ::1] var_bounds):
     """
+    Compute variance recursion for HARCH models
+
     Parameters
     ----------
     parameters : 1-d array, double
-        Model parameters
+        Model parameters, with at least 1 + len(lags) elements
     resids : 1-d array, double
-        Residuals to use in the recursion
+        Residuals to use in the recursion, with at least nobs - 1 elements
     sigma2 : 1-d array, double
-        Conditional variances with same shape as resids
-    lags : 1-d array, int
-        Lag lengths in the HARCH
+        Conditional variances, with at least nobs elements. Overwritten
+    lags : 1-d array, int32
+        Lag lengths in the HARCH, which must be positive
     nobs : int
-        Length of resids
+        Number of variances to compute
     backcast : double
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional variances for each time
+        period, with at least nobs rows and 2 columns
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays (int32 for lags) and cannot be
+    None. For speed, their lengths are not checked. An array that is shorter than
+    documented is read or written past its end, which can return wrong values or crash
+    Python.
     """
     cdef Py_ssize_t t, i, j, num_lags, max_lag
     cdef double param, a0, a1, a2, a3
@@ -253,23 +270,31 @@ def arch_recursion(const double[::1] parameters,
                    double backcast,
                    const double[:, ::1] var_bounds):
     """
+    Compute variance recursion for ARCH models
+
     Parameters
     ----------
     parameters : 1-d array, double
-        Model parameters
+        Model parameters, with at least 1 + p elements
     resids : 1-d array, double
-        Residuals to use in the recursion
+        Residuals to use in the recursion, with at least nobs - 1 elements
     sigma2 : 1-d array, double
-        Conditional variances with same shape as resids
+        Conditional variances, with at least nobs elements. Overwritten
     p : int
         Number of lags in ARCH model
     nobs : int
-        Length of resids
+        Number of variances to compute
     backcast : double
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional variances for each time
+        period, with at least nobs rows and 2 columns
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
     """
 
     cdef Py_ssize_t t
@@ -306,18 +331,19 @@ def garch_core(
     Parameters
     ----------
     t : int
-        The time period to update
+        The time period to update, which cannot be negative
     parameters : ndarray
-        Model parameters
+        Model parameters, with at least 1 + p + o + q elements
     resids : ndarray
-        Residuals
+        Residuals, with at least t elements
     sigma2 : ndarray
-        Conditional variances with same shape as resids
+        Conditional variances, with at least t + 1 elements. Element t is
+        overwritten
     backcast : float
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        transformed variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional transformed variances for each time
+        period, with at least t + 1 rows and 2 columns
     p : int
         Number of symmetric innovations in model
     o : int
@@ -326,6 +352,12 @@ def garch_core(
         Number of lags of the (transformed) variance in the model
     power : float
         The power used in the model
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
     """
     cdef:
         Py_ssize_t j, loc
@@ -376,14 +408,16 @@ def garch_recursion(const double[::1] parameters,
     Parameters
     ----------
     parameters : 1-d array, double
-        Model parameters
+        Model parameters, with at least 1 + p + o + q elements
     fresids : 1-d array, double
         Absolute value of residuals raised to the power in the model.  For
-        example, in a standard GARCH model, the power is 2.0.
+        example, in a standard GARCH model, the power is 2.0. At least nobs - 1
+        elements
     sresids : 1-d array, double
-        Variable containing the sign of the residuals (-1.0, 0.0, 1.0)
+        Residuals, or any array with the same signs, with at least nobs - 1
+        elements
     sigma2 : 1-d array, double
-        Conditional variances with same shape as resids
+        Conditional variances, with at least nobs elements. Overwritten
     p : int
         Number of symmetric innovations in model
     o : int
@@ -391,12 +425,18 @@ def garch_recursion(const double[::1] parameters,
     q : int
         Number of lags of the (transformed) variance in the model
     nobs : int
-        Length of resids
+        Number of variances to compute
     backcast : double
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        transformed variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional transformed variances for each time
+        period, with at least nobs rows and 2 columns
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
     """
 
     cdef Py_ssize_t t
@@ -447,11 +487,11 @@ def egarch_recursion(const double[::1] parameters,
     Parameters
     ----------
     parameters : 1-d array, double
-        Model parameters
+        Model parameters, with at least 1 + p + o + q elements
     resids : 1-d array, double
-        Residuals to use in the recursion
+        Residuals to use in the recursion, with at least nobs elements
     sigma2 : 1-d array, double
-        Conditional variances with same shape as resids
+        Conditional variances, with at least nobs elements. Overwritten
     p : int
         Number of symmetric innovations in model
     o : int
@@ -459,18 +499,24 @@ def egarch_recursion(const double[::1] parameters,
     q : int
         Number of lags of the (transformed) variance in the model
     nobs : int
-        Length of resids
+        Number of variances to compute
     backcast : double
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional variances for each time
+        period, with at least nobs rows and 2 columns
     lnsigma2 : 1-d array, double
-        Temporary array (overwritten) with same shape as resids
+        Work array, with at least nobs elements. Overwritten
     std_resids : 1-d array, double
-        Temporary array (overwritten) with same shape as resids
+        Work array, with at least nobs elements. Overwritten
     abs_std_resids : 1-d array, double
-        Temporary array (overwritten) with same shape as resids
+        Work array, with at least nobs elements. Overwritten
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
     """
 
     cdef Py_ssize_t t
@@ -526,11 +572,12 @@ def ngarch_recursion(const double[::1] parameters,
     Parameters
     ----------
     parameters : 1-d array, double
-        Model parameters, ordered omega, alpha (p), theta (o) and beta (q)
+        Model parameters, ordered omega, alpha (p), theta (o) and beta (q), with
+        at least 1 + p + o + q elements
     resids : 1-d array, double
-        Residuals to use in the recursion
+        Residuals to use in the recursion, with at least nobs - 1 elements
     sigma2 : 1-d array, double
-        Conditional variances with same shape as resids
+        Conditional variances, with at least nobs elements. Overwritten
     p : int
         Number of symmetric innovations in model
     o : int
@@ -539,12 +586,18 @@ def ngarch_recursion(const double[::1] parameters,
     q : int
         Number of lags of the conditional variance in the model
     nobs : int
-        Length of resids
+        Number of variances to compute
     backcast : double
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional variances for each time
+        period, with at least nobs rows and 2 columns
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
     """
 
     cdef Py_ssize_t t
@@ -601,23 +654,31 @@ def midas_recursion(const double[::1] parameters,
                     double backcast,
                     double[:, ::1] var_bounds):
     """
+    Compute variance recursion for MIDAS models
+
     Parameters
     ----------
     parameters : 1-d array, double
-        Model parameters
+        Model parameters omega, alpha and gamma, with at least 3 elements
     weights : 1-d array, double
         Weights for MIDAS recursions
     resids : 1-d array, double
-        Residuals to use in the recursion
+        Residuals to use in the recursion, with at least nobs elements
     sigma2 : 1-d array, double
-        Conditional variances with same shape as resids
+        Conditional variances, with at least nobs elements. Overwritten
     nobs : int
-        Length of resids
+        Number of variances to compute
     backcast : double
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional variances for each time
+        period, with at least nobs rows and 2 columns
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
     """
     cdef Py_ssize_t m, t, i
     cdef double omega, alpha, gamma, a0, a1, a2, a3
@@ -700,6 +761,27 @@ cdef double[::1] _figarch_weights(const double[::1] parameters,
 
 
 def figarch_weights(const double[::1] parameters, int p, int q, int trunc_lag):
+    """
+    Compute the ARCH(inf) weights of FIGARCH models
+
+    Parameters
+    ----------
+    parameters : 1-d array, double
+        Model parameters phi (if p), d and beta (if q), with at least 1 + p + q
+        elements
+    p : int
+        0 or 1 to indicate whether the model contains phi
+    q : int
+        0 or 1 to indicate whether the model contains beta
+    trunc_lag : int
+        Truncation lag for the ARCH approximations, which must be at least 1
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
+    """
     return np.asarray(_figarch_weights(parameters, p, q, trunc_lag))
 
 
@@ -820,6 +902,39 @@ def figarch_recursion(const double[::1] parameters,
                       int trunc_lag,
                       double backcast,
                       double[:, ::1] var_bounds):
+    """
+    Compute variance recursion for FIGARCH models
+
+    Parameters
+    ----------
+    parameters : 1-d array, double
+        Model parameters omega, phi (if p), d and beta (if q), with at least
+        2 + p + q elements
+    fresids : 1-d array, double
+        Absolute value of residuals raised to the power in the model, with at
+        least nobs - 1 elements
+    sigma2 : 1-d array, double
+        Conditional variances, with at least nobs elements. Overwritten
+    p : int
+        0 or 1 to indicate whether the model contains phi
+    q : int
+        0 or 1 to indicate whether the model contains beta
+    nobs : int
+        Number of variances to compute
+    trunc_lag : int
+        Truncation lag for the ARCH approximations, which must be at least 1
+    backcast : double
+        Value to use when initializing the recursion
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional transformed variances for each time
+        period, with at least nobs rows and 2 columns
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
+    """
     cdef Py_ssize_t t
     cdef double omega, beta, omega_tilde
     cdef double [::1] lam, bc_weights
@@ -851,6 +966,47 @@ def fiaparch_recursion(const double[::1] parameters,
                        double[:, ::1] var_bounds,
                        double gamma,
                        double delta):
+    """
+    Compute variance recursion for FIAPARCH models
+
+    Parameters
+    ----------
+    parameters : 1-d array, double
+        Model parameters omega, phi (if p), d and beta (if q), with at least
+        2 + p + q elements
+    resids : 1-d array, double
+        Residuals, with at least nobs - 1 elements
+    abs_resids : 1-d array, double
+        Absolute value of residuals, with at least nobs - 1 elements
+    sigma2 : 1-d array, double
+        Conditional variances, with at least nobs elements. Overwritten
+    sigma_delta : 1-d array, double
+        Work array, with at least nobs elements. Overwritten
+    p : int
+        0 or 1 to indicate whether the model contains phi
+    q : int
+        0 or 1 to indicate whether the model contains beta
+    nobs : int
+        Number of variances to compute
+    trunc_lag : int
+        Truncation lag for the ARCH approximations, which must be at least 1
+    backcast : double
+        Value to use when initializing the recursion. This is a variance and is
+        converted to the sigma^delta scale using delta
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional variances for each time
+        period, with at least nobs rows and 2 columns
+    gamma : double
+        Asymmetry parameter
+    delta : double
+        Power parameter
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
+    """
     cdef Py_ssize_t t
     cdef double omega, beta, omega_tilde, backcast_delta
     cdef double [::1] lam, fshocks, bc_weights
@@ -897,15 +1053,16 @@ def aparch_recursion(const double[::1] parameters,
     Parameters
     ----------
     parameters : ndarray
-        Model parameters
+        Model parameters, with at least 2 + p + o + q elements
     resids : ndarray
-        Residuals.
-    aresids : ndarray
-        Absolute value of residuals.
+        Residuals, with at least nobs - 1 elements
+    abs_resids : ndarray
+        Absolute value of residuals, with at least nobs - 1 elements
     sigma2 : ndarray
-        Conditional variances with same shape as resids
+        Conditional variances, with at least nobs elements. Overwritten
     sigma_delta : ndarray
-        Conditional variance to the power delta with same shape as resids
+        Conditional variance to the power delta, with at least nobs elements.
+        Overwritten
     p : int
         Number of symmetric innovations in model
     o : int
@@ -913,12 +1070,18 @@ def aparch_recursion(const double[::1] parameters,
     q : int
         Number of lags of the (transformed) variance in the model
     nobs : int
-        Length of resids
+        Number of variances to compute
     backcast : float
         Value to use when initializing the recursion
-    var_bounds : 2-d array
-        nobs by 2-element array of upper and lower bounds for conditional
-        transformed variances for each time period
+    var_bounds : 2-d array, double
+        Lower and upper bounds for the conditional transformed variances for each time
+        period, with at least nobs rows and 2 columns
+
+    Notes
+    -----
+    The arrays must be C contiguous float64 arrays and cannot be None. For speed,
+    their lengths are not checked. An array that is shorter than documented is read
+    or written past its end, which can return wrong values or crash Python.
     """
     cdef double delta, shock
     cdef Py_ssize_t t, j
@@ -962,6 +1125,15 @@ cdef class VolatilityUpdater:
     subclasses of this abstract metaclass are all pure Python and
     model estimation performance is poor since loops are written
     in Python.
+
+    ``update`` is called for each observation and does not check its arguments.
+    ``initialize_update`` must be called first, and ``update`` must then be called
+    for t = 0, 1, ..., nobs - 1 in order. The arrays must be C contiguous float64
+    arrays and cannot be None. ``parameters`` must have an element for each parameter
+    of the model, ``resids`` at least t elements, ``sigma2`` at least t + 1 elements,
+    and ``var_bounds`` at least t + 1 rows and 2 columns. A shorter array, or t larger
+    than nobs - 1, reads or writes past the end of an array, which can return wrong
+    values or crash Python.
     """
     def __init__(self):
         pass
@@ -1007,6 +1179,11 @@ cdef class VolatilityUpdater:
                        const double[::1] resids,
                        double[::1] sigma2,
                        const double[:, ::1] var_bounds):
+        """
+        Call update from Python, which is only used in tests
+
+        The requirements on the arguments are in the notes of the class.
+        """
         self.update(t, parameters, resids, sigma2, var_bounds)
 
 cdef class GARCHUpdater(VolatilityUpdater):
@@ -1095,6 +1272,14 @@ cdef class GARCHUpdater(VolatilityUpdater):
         sigma2[t] = sigma_power ** (2.0 / power)
 
 cdef class HARCHUpdater(VolatilityUpdater):
+    """
+    Volatility updater for HARCH models
+
+    Parameters
+    ----------
+    lags : 1-d array, int32
+        Lag lengths in the HARCH, which must be positive. The values are not checked
+    """
     cdef:
         const np.int32_t[::1] lags
         double backcast
@@ -1509,6 +1694,20 @@ cdef class FIAPARCHUpdater(VolatilityUpdater):
 
 
 cdef class RiskMetrics2006Updater(VolatilityUpdater):
+    """
+    Volatility updater for the RiskMetrics 2006 model
+
+    Parameters
+    ----------
+    kmax : int
+        Number of EWMA components
+    combination_weights : 1-d array, double
+        Weights on the components, with at least kmax elements. The length is not
+        checked
+    smoothing_parameters : 1-d array, double
+        Smoothing parameters of the components, with at least kmax elements. The
+        length is not checked
+    """
     cdef:
         int kmax
         double[::1] backcast
@@ -1766,6 +1965,40 @@ cdef class ARCHInMeanRecursion:
                   double[::1] sigma2,
                   const double[:, ::1] var_bounds,
                   double power):
+        """
+        Compute the residuals and variances of an ARCH-in-mean model
+
+        Parameters
+        ----------
+        y : 1-d array, double
+            Dependent variable, with nobs elements
+        x : 2-d array, double
+            Regressors, with at least nobs rows. Can have 0 columns
+        mean_parameters : 1-d array, double
+            Coefficients of the columns of x and then the coefficient of the variance,
+            with at least 1 + x.shape[1] elements
+        variance_params : 1-d array, double
+            Parameters of the volatility process, with the elements that the updater
+            needs. This length is not checked
+        sigma2 : 1-d array, double
+            Conditional variances, with at least nobs elements. Overwritten
+        var_bounds : 2-d array, double
+            Lower and upper bounds for the conditional variances for each time period,
+            with at least nobs rows and 2 columns
+        power : double
+            Power of the volatility in the mean, or 0 to use the log of the variance
+
+        Returns
+        -------
+        ndarray
+            Residuals
+
+        Notes
+        -----
+        ``initialize_update`` of the updater must be called first, with a nobs that is
+        at least the length of y. This is not checked. The arrays must be C contiguous
+        float64 arrays.
+        """
         cdef:
             Py_ssize_t t, i, nobs, k
             double[::1] resids
