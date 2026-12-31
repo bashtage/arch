@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+229)</title>
+        <title>Change Logs - arch v9.0.1 (+234)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+229)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+229)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+234)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+234)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+229)
+            arch v9.0.1 (+234)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+229)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+229)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+234)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+234)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+229)
+    arch v9.0.1 (+234)
   </label>
   
     <div class="md-nav__source">
@@ -1761,6 +1761,11 @@ Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="htt
 <li><p><a class="reference internal" href="univariate/generated/arch.univariate.ARX.html#arch.univariate.ARX" title="arch.univariate.ARX (Python class) — Autoregressive model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARX</span></code></a> accepts <code class="docutils literal notranslate"><span class="pre">lags</span></code> in a <code class="docutils literal notranslate"><span class="pre">uint64</span></code> array, and so does
 <a class="reference internal" href="univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> with the 2-d format. A <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> was raised.
 Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1131">GH1131</a>).</p></li>
+<li><p><a class="reference internal" href="univariate/generated/generated/arch.univariate.StudentsT.moment.html#arch.univariate.StudentsT.moment" title="arch.univariate.StudentsT.moment (Python method) — Compute the moment of order n."><code class="xref py py-meth docutils literal notranslate"><span class="pre">StudentsT.moment</span></code></a> uses the closed form for
+the moments that exist. It relied on numerical integration in SciPy above order 4,
+which lost accuracy as the order increased. With 30 degrees of freedom the 20th moment
+was 20% too small, and odd moments of high order were not 0. Contributed by
+CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1060">GH1060</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1061">GH1061</a>).</p></li>
 </ul>
 <h4 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h4>
 <ul class="simple">
