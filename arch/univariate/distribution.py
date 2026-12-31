@@ -954,8 +954,13 @@ class StudentsT(Distribution, metaclass=AbstractDocStringInheritor):
         nu = parameters[0]
         if n < 0 or n >= nu:
             return nan
-        var = nu / (nu - 2)
-        return stats.t.moment(n, nu, scale=1.0 / sqrt(var))
+        # SciPy integrates numerically above order 4 and loses accuracy
+        if n % 2 == 1:
+            return 0.0
+        value = 1.0
+        for j in range(1, n // 2 + 1):
+            value *= (nu - 2.0) * (2 * j - 1) / (nu - 2.0 * j)
+        return value
 
     def partial_moment(
         self,
