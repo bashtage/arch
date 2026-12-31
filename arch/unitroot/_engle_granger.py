@@ -200,6 +200,11 @@ class EngleGrangerTestResults(ResidualCointegrationTestResult):
     xsection : RegressionResults, optional
         The OLS results used in the cross-sectional regression. They must be
         provided.
+
+    Notes
+    -----
+    The results are created by ``engle_granger``. The arguments of the
+    constructor are not validated.
     """
 
     def __init__(
