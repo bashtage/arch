@@ -158,6 +158,8 @@ add_good(EWMAVariance, "lam", [*FLOAT_GOOD, None, 0.94, np.float32(0.94), 0.001]
 # RiskMetrics2006
 TAU_GOOD = [2000, 2000.0, np.float32(2000.0), np.float64(2000.0), np.int64(2000)]
 add_bad(RiskMetrics2006, "tau0", [*FLOAT_BAD, (0.0, ValueError), (4.0, ValueError)])
+TAU0_BAD = [(1.0, ValueError), (0.8, ValueError)]
+add_bad(RiskMetrics2006, "tau0", TAU0_BAD, {"tau1": 0.5, "kmax": 1})
 add_good(RiskMetrics2006, "tau0", TAU_GOOD)
 add_bad(RiskMetrics2006, "tau1", [*FLOAT_BAD, (0.0, ValueError), (-1.0, ValueError)])
 CONSTRUCTOR_ROWS.append(

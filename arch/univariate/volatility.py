@@ -2912,8 +2912,8 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     Parameters
     ----------
     tau0 : int or float, optional
-        Length of long cycle. Default is 1560. Must be finite and larger than
-        ``tau1``.
+        Length of long cycle. Default is 1560. Must be finite, larger than 1, and
+        larger than ``tau1``.
     tau1 : int or float, optional
         Length of short cycle. Default is 4. Must be finite and positive.
     kmax : int, optional
@@ -2930,8 +2930,9 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         integer.
     ValueError
         If ``tau0``, ``tau1`` or ``rho`` is NaN or inf, ``tau1`` is not positive,
-        ``tau0`` is not larger than ``tau1``, ``kmax`` is smaller than 1, ``rho`` is
-        not larger than 1, or ``tau1 * rho ** (kmax - 1)`` is larger than ``tau0``.
+        ``tau0`` is not larger than 1 or not larger than ``tau1``, ``kmax`` is
+        smaller than 1, ``rho`` is not larger than 1, or ``tau1 * rho ** (kmax - 1)``
+        is larger than ``tau0``.
 
     Notes
     -----
@@ -2959,7 +2960,7 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         rho: float = 1.4142135623730951,
     ) -> None:
         super().__init__()
-        self.tau0: float = check_float("tau0", tau0, lower=0.0, inclusive="neither")
+        self.tau0: float = check_float("tau0", tau0, lower=1.0, inclusive="neither")
         self.tau1: float = check_float("tau1", tau1, lower=0.0, inclusive="neither")
         self.kmax: int = _check_count("kmax", kmax, 1)
         self._backcast_size = self.kmax
