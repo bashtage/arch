@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.volatility - arch v9.0.1 (+242)</title>
+        <title>arch.univariate.volatility - arch v9.0.1 (+247)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+242)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+247)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+242)
+            arch v9.0.1 (+247)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+242)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+247)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+242)
+    arch v9.0.1 (+247)
   </label>
   
     <div class="md-nav__source">
@@ -3604,8 +3604,8 @@
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    tau0 : int or float, optional</span>
-<span class="sd">        Length of long cycle. Default is 1560. Must be finite and larger than</span>
-<span class="sd">        ``tau1``.</span>
+<span class="sd">        Length of long cycle. Default is 1560. Must be finite, larger than 1, and</span>
+<span class="sd">        larger than ``tau1``.</span>
 <span class="sd">    tau1 : int or float, optional</span>
 <span class="sd">        Length of short cycle. Default is 4. Must be finite and positive.</span>
 <span class="sd">    kmax : int, optional</span>
@@ -3622,8 +3622,9 @@
 <span class="sd">        integer.</span>
 <span class="sd">    ValueError</span>
 <span class="sd">        If ``tau0``, ``tau1`` or ``rho`` is NaN or inf, ``tau1`` is not positive,</span>
-<span class="sd">        ``tau0`` is not larger than ``tau1``, ``kmax`` is smaller than 1, ``rho`` is</span>
-<span class="sd">        not larger than 1, or ``tau1 * rho ** (kmax - 1)`` is larger than ``tau0``.</span>
+<span class="sd">        ``tau0`` is not larger than 1 or not larger than ``tau1``, ``kmax`` is</span>
+<span class="sd">        smaller than 1, ``rho`` is not larger than 1, or ``tau1 * rho ** (kmax - 1)``</span>
+<span class="sd">        is larger than ``tau0``.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -3651,7 +3652,7 @@
         <span class="n">rho</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.4142135623730951</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">tau0</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">check_float</span><span class="p">(</span><span class="s2">"tau0"</span><span class="p">,</span> <span class="n">tau0</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="s2">"neither"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tau0</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">check_float</span><span class="p">(</span><span class="s2">"tau0"</span><span class="p">,</span> <span class="n">tau0</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="s2">"neither"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">tau1</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">check_float</span><span class="p">(</span><span class="s2">"tau1"</span><span class="p">,</span> <span class="n">tau1</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="s2">"neither"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">kmax</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">_check_count</span><span class="p">(</span><span class="s2">"kmax"</span><span class="p">,</span> <span class="n">kmax</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_backcast_size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">kmax</span>

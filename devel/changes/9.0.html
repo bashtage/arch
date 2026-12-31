@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+242)</title>
+        <title>Version 9 - arch v9.0.1 (+247)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+242)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+247)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+242)
+            arch v9.0.1 (+247)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+242)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+247)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+242)
+    arch v9.0.1 (+247)
   </label>
   
     <div class="md-nav__source">
@@ -886,6 +886,10 @@ Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="htt
 <li><p><a class="reference internal" href="../univariate/generated/arch.univariate.ARX.html#arch.univariate.ARX" title="arch.univariate.ARX (Python class) — Autoregressive model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARX</span></code></a> accepts <code class="docutils literal notranslate"><span class="pre">lags</span></code> in a <code class="docutils literal notranslate"><span class="pre">uint64</span></code> array, and so does
 <a class="reference internal" href="../univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> with the 2-d format. A <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> was raised.
 Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1131">GH1131</a>).</p></li>
+<li><p><a class="reference internal" href="../univariate/generated/arch.univariate.RiskMetrics2006.html#arch.univariate.RiskMetrics2006" title="arch.univariate.RiskMetrics2006 (Python class) — RiskMetrics 2006 Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">RiskMetrics2006</span></code></a> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if <code class="docutils literal notranslate"><span class="pre">tau0</span></code> is 1 or
+less. The variances were NaN when <code class="docutils literal notranslate"><span class="pre">tau0</span></code> was 1, and the logarithmic weights were
+negative before they were normalized when it was less than 1. Contributed by
+yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1106">GH1106</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1140">GH1140</a>).</p></li>
 <li><p><a class="reference internal" href="../univariate/generated/generated/arch.univariate.StudentsT.moment.html#arch.univariate.StudentsT.moment" title="arch.univariate.StudentsT.moment (Python method) — Compute the moment of order n."><code class="xref py py-meth docutils literal notranslate"><span class="pre">StudentsT.moment</span></code></a> uses the closed form for
 the moments that exist. It relied on numerical integration in SciPy above order 4,
 which lost accuracy as the order increased. With 30 degrees of freedom the 20th moment
