@@ -27,6 +27,7 @@ from arch.univariate import (
     christoffersen_conditional_coverage,
     christoffersen_independence,
     kupiec_pof,
+    max_undetectable_understatement,
     traffic_light,
     var_exceptions,
 )
@@ -237,6 +238,23 @@ ROWS = _rows() + _data_rows()
 @pytest.mark.parametrize("row", to_params(ROWS))
 def test_validation(row):
     run_row(row)
+
+
+@pytest.mark.parametrize(
+    ("tests", "exc"),
+    [
+        (5, TypeError),
+        (None, TypeError),
+        ("kupiec_pof", TypeError),
+        ([5], TypeError),
+        ([], ValueError),
+        (["unknown"], ValueError),
+    ],
+    ids=["int", "None", "str", "list-of-int", "empty", "unknown"],
+)
+def test_understatement_tests(tests, exc):
+    with pytest.raises(exc, match=r"^tests must be .*; got .* \(\w+\)$"):
+        max_undetectable_understatement(RETURNS, VAR, tests=tests)
 
 
 def test_p_default_is_95_percent_var():

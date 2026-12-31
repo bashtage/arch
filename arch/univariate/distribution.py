@@ -19,7 +19,6 @@ from numpy import (
     empty,
     exp,
     float64,
-    int64,
     isscalar,
     log,
     nan,
@@ -492,7 +491,9 @@ class Distribution(metaclass=ABCMeta):
         Parameters
         ----------
         n : int
-            Order of moment. NaN is returned if n is negative.
+            Order of moment. NaN is returned if n is negative or if the moment does
+            not exist (for example, when n is at least the degrees of freedom of a
+            Student's t).
         parameters : array_like, optional
             Distribution parameters. Use None for parameterless distributions.
 
@@ -750,10 +751,13 @@ class Normal(Distribution, metaclass=AbstractDocStringInheritor):
             return nan
         elif n == 0:
             return stats.norm.cdf(z)
-        elif n == 1:
-            return -stats.norm.pdf(z)
-        # The term in the density is 0 at -inf and inf, and inf * 0 would be nan
-        boundary = -(z ** (n - 1)) * stats.norm.pdf(z) if np.isfinite(z) else 0.0
+        with np.errstate(over="ignore"):
+            pdf = stats.norm.pdf(z)
+        if n == 1:
+            return -pdf
+        # The density is 0 at +/-inf and underflows to 0 for |z| > 39; short-circuit
+        # to avoid inf * 0 (nan) and OverflowError from z ** (n - 1) for huge finite z.
+        boundary = 0.0 if pdf == 0.0 else -(z ** (n - 1)) * pdf
         return boundary + (n - 1) * Normal._normal_partial_moment(n - 2, z)
 
 
@@ -950,11 +954,16 @@ class StudentsT(Distribution, metaclass=AbstractDocStringInheritor):
     ) -> float:
         n = check_int("n", n)
         parameters = self._check_constraints(parameters)
-        if n < 0:
-            return nan
         nu = parameters[0]
-        var = nu / (nu - 2)
-        return stats.t.moment(n, nu, scale=1.0 / sqrt(var))
+        if n < 0 or n >= nu:
+            return nan
+        # SciPy integrates numerically above order 4 and loses accuracy
+        if n % 2 == 1:
+            return 0.0
+        value = 1.0
+        for j in range(1, n // 2 + 1):
+            value *= (nu - 2.0) * (2 * j - 1) / (nu - 2.0 * j)
+        return value
 
     def partial_moment(
         self,
@@ -1210,9 +1219,7 @@ class SkewStudent(Distribution, metaclass=AbstractDocStringInheritor):
             uniforms = self._generator.random(size=size)
         else:
             uniforms = self._generator.random_sample(size=size)
-        ppf = self.ppf(uniforms, self._parameters)
-        assert isinstance(ppf, ndarray)
-        return ppf
+        return self._ppf(np.asarray(uniforms, dtype=float64), self._parameters)
 
     def simulate(
         self, parameters: float | Sequence[float | int] | ArrayLike1D
@@ -1331,16 +1338,7 @@ class SkewStudent(Distribution, metaclass=AbstractDocStringInheritor):
 
         return float(p[0]) if scalar else p
 
-    def ppf(
-        self,
-        pits: float | Sequence[float] | Float64Array | ArrayLike,
-        parameters: Sequence[float] | ArrayLike1D | None = None,
-    ) -> float | Float64Array:
-        parameters = self._check_constraints(parameters)
-        scalar = np.ndim(pits) == 0
-        pits = _check_pits(pits)
-        if scalar:
-            pits = pits.reshape(1)
+    def _ppf(self, pits: Float64Array, parameters: Float64Array1D) -> Float64Array:
         eta, lam = parameters
 
         a = self.__const_a(parameters)
@@ -1357,11 +1355,20 @@ class SkewStudent(Distribution, metaclass=AbstractDocStringInheritor):
             # The survival probability avoids rounding upper-tail probabilities to 1.
             icdf[~cond] = (1 + lam) * stats.t.isf((1 - pits[~cond]) / (1 + lam), eta)
         icdf = icdf * (1 - 2 / eta) ** 0.5 - a
-        icdf = icdf / float64(b)
+        return np.asarray(icdf / float64(b))
+
+    def ppf(
+        self,
+        pits: float | Sequence[float] | Float64Array | ArrayLike,
+        parameters: Sequence[float] | ArrayLike1D | None = None,
+    ) -> float | Float64Array:
+        parameters = self._check_constraints(parameters)
+        scalar = np.ndim(pits) == 0
+        _pits = _check_pits(pits)
+        icdf = self._ppf(_pits, parameters)
 
         if scalar:
-            return float(icdf[0])
-        assert isinstance(icdf, ndarray)
+            return float(icdf.item())
         return icdf
 
     def moment(
@@ -1600,18 +1607,15 @@ class GeneralizedError(Distribution, metaclass=AbstractDocStringInheritor):
 
     def _simulator(self, size: int | tuple[int, ...]) -> Float64Array:
         assert self._parameters is not None
-        parameters = self._parameters
-        nu = parameters[0]
+        shape = 1.0 / float(self._parameters[0])
         size = _check_size(size)
-        randoms = self._generator.standard_gamma(1 / nu, size) ** (1.0 / nu)
-        if isinstance(self._generator, Generator):
-            random_ints = self._generator.integers(0, 2, size, dtype=int64)
-        else:
-            random_ints = self._generator.randint(0, 2, size, dtype=int64)
-        randoms *= 2.0 * random_ints - 1.0
-        scale = sqrt(gamma(3.0 / nu) / gamma(1.0 / nu))
-
-        return randoms / scale
+        # Gamma(shape)**shape has the law of Gamma(1 + shape)**shape times
+        # an independent U(0, 1). A signed uniform also supplies the sign.
+        randoms = self._generator.standard_gamma(1.0 + shape, size) ** shape
+        randoms *= self._generator.uniform(-1.0, 1.0, size)
+        # Use Gamma(1 + x) = x * Gamma(x) to keep both terms finite.
+        scale = sqrt(3.0 * gamma(1.0 + shape) / gamma(1.0 + 3.0 * shape))
+        return scale * randoms
 
     def simulate(
         self, parameters: float | Sequence[float | int] | ArrayLike1D
