@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.backtest - arch v9.0.1 (+239)</title>
+        <title>arch.univariate.backtest - arch v9.0.1 (+242)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+239)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+242)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+239)
+            arch v9.0.1 (+242)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+239)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+242)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+239)
+    arch v9.0.1 (+242)
   </label>
   
     <div class="md-nav__source">
@@ -538,7 +538,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -548,6 +548,8 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">arch._typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayLike1D</span><span class="p">,</span> <span class="n">BoolArray</span><span class="p">,</span> <span class="n">Float64Array1D</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">arch.utility._validation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_describe</span><span class="p">,</span>
+    <span class="n">_fail</span><span class="p">,</span>
     <span class="n">check_array</span><span class="p">,</span>
     <span class="n">check_bool</span><span class="p">,</span>
     <span class="n">check_float</span><span class="p">,</span>
@@ -1346,10 +1348,9 @@
     <span class="n">size</span> <span class="o">=</span> <span class="n">check_float</span><span class="p">(</span><span class="s2">"size"</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">upper</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="s2">"neither"</span><span class="p">)</span>
     <span class="n">window</span> <span class="o">=</span> <span class="n">check_int</span><span class="p">(</span><span class="s2">"window"</span><span class="p">,</span> <span class="n">window</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
     <span class="n">ignore_too_few</span> <span class="o">=</span> <span class="n">check_bool</span><span class="p">(</span><span class="s2">"ignore_too_few"</span><span class="p">,</span> <span class="n">ignore_too_few</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tests</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"tests must be a sequence of str, not a single str; got </span><span class="si">{</span><span class="n">tests</span><span class="si">!r}</span><span class="s2"> (str)"</span>
-        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tests</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tests</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">):</span>
+        <span class="n">rule</span> <span class="o">=</span> <span class="s2">"a sequence of str, not a single str"</span>
+        <span class="n">_fail</span><span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="s2">"tests"</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">tests</span><span class="p">))</span>
     <span class="n">tests_seq</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">tests</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">tests_seq</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>

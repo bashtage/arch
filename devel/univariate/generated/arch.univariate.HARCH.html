@@ -23,7 +23,7 @@
     
   
       
-        <title>arch.univariate.HARCH - arch v9.0.1 (+239)</title>
+        <title>arch.univariate.HARCH - arch v9.0.1 (+242)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="arch v9.0.1 (+239)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+242)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+239)
+            arch v9.0.1 (+242)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="arch v9.0.1 (+239)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+242)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+239)
+    arch v9.0.1 (+242)
   </label>
   
     <div class="md-nav__source">
@@ -2087,15 +2087,16 @@
 <dt class="field-odd" id="arch.univariate.HARCH-parameters">Parameters<span class="colon">:</span><a class="headerlink" href="#arch.univariate.HARCH-parameters" title="Permalink to this headline">¶</a></dt>
 <dd class="field-odd"><dl class="simple api-field highlight">
 <dt id="arch.univariate.HARCH.__init__.lags"><span class="n sig-name">lags</span><span class="p">:</span><span class="w"> </span><span class="n"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a><span class="w"> </span><span class="p">|</span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)">Sequence</a><span class="p">[</span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a><span class="p">]</span></span></span><span class="w"> </span><span class="o">=</span><span class="w"> </span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">1</span></code><a class="headerlink" href="#arch.univariate.HARCH.__init__.lags" title="Permalink to this definition">¶</a></dt><dd><p>List of lags to include in the model, or if scalar, includes all lags up to
-the value. The lags must be positive integers, and the list cannot be empty.</p>
+the value. The lags must be positive integers, and the list cannot be empty or
+contain duplicates.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-even" id="arch.univariate.HARCH-raises">Raises<span class="colon">:</span><a class="headerlink" href="#arch.univariate.HARCH-raises" title="Permalink to this headline">¶</a></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">lags</span></code> is not an integer or an array of integers.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">lags</span></code> is smaller than 1, is empty, is not 1-d, or contains a lag
-    smaller than 1.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">lags</span></code> is smaller than 1, is empty, is not 1-d, or contains duplicates
+    or a lag smaller than 1.</p></li>
 </ul>
 </dd>
 </dl>
@@ -2170,10 +2171,10 @@ more general ARCH process have been restricted.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="generated/arch.univariate.HARCH.num_params.html#arch.univariate.HARCH.num_params" title="arch.univariate.HARCH.num_params (Python property) — The number of parameters in the model."><code class="xref py py-obj docutils literal notranslate"><span class="pre">num_params</span></code></a></p></td>
 <td><p>The number of parameters in the model.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="generated/arch.univariate.HARCH.start.html#arch.univariate.HARCH.start" title="arch.univariate.HARCH.start (Python property) — Index to use to start variance subarray selection."><code class="xref py py-obj docutils literal notranslate"><span class="pre">start</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/arch.univariate.HARCH.start.html#arch.univariate.HARCH.start" title="arch.univariate.HARCH.start (Python property) — Index to use to start variance subarray selection. An integer &gt;= 0."><code class="xref py py-obj docutils literal notranslate"><span class="pre">start</span></code></a></p></td>
 <td><p>Index to use to start variance subarray selection.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="generated/arch.univariate.HARCH.stop.html#arch.univariate.HARCH.stop" title="arch.univariate.HARCH.stop (Python property) — Index to use to stop variance subarray selection."><code class="xref py py-obj docutils literal notranslate"><span class="pre">stop</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/arch.univariate.HARCH.stop.html#arch.univariate.HARCH.stop" title="arch.univariate.HARCH.stop (Python property) — Index to use to stop variance subarray selection. An integer &gt;= -1."><code class="xref py py-obj docutils literal notranslate"><span class="pre">stop</span></code></a></p></td>
 <td><p>Index to use to stop variance subarray selection.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/arch.univariate.HARCH.updateable.html#arch.univariate.HARCH.updateable" title="arch.univariate.HARCH.updateable (Python property) — Flag indicating that the volatility process supports update."><code class="xref py py-obj docutils literal notranslate"><span class="pre">updateable</span></code></a></p></td>

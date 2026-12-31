@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.volatility - arch v9.0.1 (+239)</title>
+        <title>arch.univariate.volatility - arch v9.0.1 (+242)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+239)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+242)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+239)
+            arch v9.0.1 (+242)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+239)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+242)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+239)
+    arch v9.0.1 (+242)
   </label>
   
     <div class="md-nav__source">
@@ -774,25 +774,6 @@
     <span class="k">return</span> <span class="n">sigma2</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_float_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Convert a backcast value to a float or a float64 1-d array.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    backcast : array_like</span>
-<span class="sd">        A scalar, or a 1-d array_like for models with multiple components.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    float or ndarray</span>
-<span class="sd">        A float if backcast is a scalar and otherwise a float64 1-d ndarray.</span>
-<span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">ensure1d</span><span class="p">(</span><span class="n">backcast</span><span class="p">,</span> <span class="s2">"backcast"</span><span class="p">)</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_initial_value</span><span class="p">(</span>
     <span class="n">initial_value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">lower</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -933,21 +914,21 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Index to use to start variance subarray selection."""</span>
+<span class="w">        </span><span class="sd">"""Index to use to start variance subarray selection. An integer &gt;= 0."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_start</span>
 
     <span class="nd">@start</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_start</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_start</span> <span class="o">=</span> <span class="n">check_int</span><span class="p">(</span><span class="s2">"start"</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Index to use to stop variance subarray selection."""</span>
+<span class="w">        </span><span class="sd">"""Index to use to stop variance subarray selection. An integer &gt;= -1."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stop</span>
 
     <span class="nd">@stop</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_stop</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_stop</span> <span class="o">=</span> <span class="n">check_int</span><span class="p">(</span><span class="s2">"stop"</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">lower</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">num_params</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
@@ -1313,12 +1294,11 @@
 <span class="sd">        """</span>
         <span class="n">t</span> <span class="o">=</span> <span class="n">resids</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">_resids</span><span class="p">:</span> <span class="n">Float64Array1D</span> <span class="o">=</span> <span class="n">to_array_1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">resids</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">]))))</span>
-        <span class="n">_var_bounds</span><span class="p">:</span> <span class="n">Float64Array2D</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">var_bounds</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]]))</span>
-        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_uses_var_bounds</span><span class="p">:</span>
+            <span class="n">var_bounds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">var_bounds</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]])))</span>
         <span class="n">sigma2</span><span class="p">:</span> <span class="n">Float64Array1D</span>
         <span class="n">sigma2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">t</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">compute_variance</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="n">_resids</span><span class="p">,</span> <span class="n">sigma2</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">_var_bounds</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">compute_variance</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="n">_resids</span><span class="p">,</span> <span class="n">sigma2</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">var_bounds</span><span class="p">)</span>
         <span class="n">forecasts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">t</span> <span class="o">-</span> <span class="n">start_index</span><span class="p">,</span> <span class="n">horizon</span><span class="p">))</span>
         <span class="n">forecasts</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">sigma2</span><span class="p">[</span><span class="n">start_index</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
         <span class="n">sigma2</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"Float64Array1D"</span><span class="p">,</span> <span class="n">sigma2</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
@@ -1483,22 +1463,34 @@
 <span class="sd">            on the conditional variance.</span>
 <span class="sd">        power : float, optional</span>
 <span class="sd">            Power used in the model. 2.0, the default corresponds to standard</span>
-<span class="sd">            ARCH models that evolve in squares.</span>
+<span class="sd">            ARCH models that evolve in squares. Must be positive. Ignored by</span>
+<span class="sd">            processes that have their own power.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        var_bounds : ndarray</span>
 <span class="sd">            Array containing columns of lower and upper bounds with the same</span>
 <span class="sd">            number of elements as resids.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TypeError</span>
+<span class="sd">            If resids cannot be converted to float64, or power is not a real</span>
+<span class="sd">            number.</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If resids is empty or not 1-d, or power is not positive and finite.</span>
 <span class="sd">        """</span>
-        <span class="n">resids</span> <span class="o">=</span> <span class="n">ensure1d</span><span class="p">(</span><span class="n">resids</span><span class="p">,</span> <span class="s2">"resids"</span><span class="p">)</span>
+        <span class="n">resids</span> <span class="o">=</span> <span class="n">check_array</span><span class="p">(</span>
+            <span class="s2">"resids"</span><span class="p">,</span> <span class="n">resids</span><span class="p">,</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">allow_inf</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span>
+        <span class="n">power</span> <span class="o">=</span> <span class="n">check_float</span><span class="p">(</span><span class="s2">"power"</span><span class="p">,</span> <span class="n">power</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="s2">"neither"</span><span class="p">)</span>
         <span class="n">nobs</span> <span class="o">=</span> <span class="n">resids</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
         <span class="n">tau</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mi">75</span><span class="p">,</span> <span class="n">nobs</span><span class="p">)</span>
         <span class="n">w</span> <span class="o">=</span> <span class="mf">0.94</span> <span class="o">**</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">tau</span><span class="p">)</span>
         <span class="n">w</span> <span class="o">=</span> <span class="n">w</span> <span class="o">/</span> <span class="nb">sum</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
         <span class="n">var_bound</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">nobs</span><span class="p">)</span>
-        <span class="n">initial_value</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">resids</span><span class="p">[:</span><span class="n">tau</span><span class="p">]</span> <span class="o">**</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="n">initial_value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">resids</span><span class="p">[:</span><span class="n">tau</span><span class="p">]</span> <span class="o">**</span> <span class="mf">2.0</span><span class="p">))</span>
         <span class="n">ewma_recursion</span><span class="p">(</span>
             <span class="mf">0.94</span><span class="p">,</span> <span class="n">to_array_1d</span><span class="p">(</span><span class="n">resids</span><span class="p">),</span> <span class="n">var_bound</span><span class="p">,</span> <span class="n">resids</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">initial_value</span>
         <span class="p">)</span>
@@ -1572,17 +1564,31 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        backcast : float or array_like</span>
-<span class="sd">            User-provided ``backcast`` that approximates sigma2[0].</span>
+<span class="sd">            User-provided ``backcast`` that approximates sigma2[0]. Must be positive</span>
+<span class="sd">            and finite. An array is transformed element by element, and is used by</span>
+<span class="sd">            processes with more than one component, such as RiskMetrics2006.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        backcast : float or ndarray</span>
 <span class="sd">            Backcast transformed to the model-appropriate scale.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TypeError</span>
+<span class="sd">            If backcast is not a real number or an array of real numbers.</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If backcast is not positive and finite, or is an array that is empty, is</span>
+<span class="sd">            not 1-d or does not have one element for each component.</span>
 <span class="sd">        """</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="n">_float_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">backcast</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"User backcast value must be strictly positive."</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">backcast</span></div>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">check_float</span><span class="p">(</span><span class="s2">"backcast"</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">inclusive</span><span class="o">=</span><span class="s2">"neither"</span><span class="p">)</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_backcast_size</span><span class="p">,)</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">check_array</span><span class="p">(</span><span class="s2">"backcast"</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="n">shape</span><span class="p">,</span> <span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">rule</span> <span class="o">=</span> <span class="s2">"a 1-d array of finite numbers &gt; 0"</span>
+            <span class="n">_fail</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="s2">"backcast"</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">backcast</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">values</span></div>
 
 
 <div class="viewcode-block" id="VolatilityProcess.bounds">
@@ -1986,16 +1992,6 @@
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="ConstantVariance.backcast_transform">
-<a class="viewcode-back" href="../../../univariate/generated/generated/arch.univariate.ConstantVariance.backcast_transform.html#arch.univariate.ConstantVariance.backcast_transform">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">backcast_transform</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="n">_float_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">backcast</span></div>
-
-
 <div class="viewcode-block" id="ConstantVariance.backcast">
 <a class="viewcode-back" href="../../../univariate/generated/generated/arch.univariate.ConstantVariance.backcast.html#arch.univariate.ConstantVariance.backcast">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">backcast</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">resids</span><span class="p">:</span> <span class="n">ArrayLike1D</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
@@ -2272,13 +2268,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">backcast_transform</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="n">_float_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="n">_backcast</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">power</span>
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">_backcast</span><span class="p">):</span>
-            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">"np.float64"</span><span class="p">,</span> <span class="n">_backcast</span><span class="p">))</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">to_array_1d</span><span class="p">(</span><span class="n">_backcast</span><span class="p">)</span></div>
+        <span class="n">backcast</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">))</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">power</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">backcast</span></div>
 
 
 <div class="viewcode-block" id="GARCH.backcast">
@@ -2615,8 +2606,8 @@
 <span class="sd">    TypeError</span>
 <span class="sd">        If ``lags`` is not an integer or an array of integers.</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If ``lags`` is empty, is not 1-d or contains an integer smaller than 1 or</span>
-<span class="sd">        larger than the largest int32.</span>
+<span class="sd">        If ``lags`` is empty, is not 1-d, or contains duplicates or an integer</span>
+<span class="sd">        smaller than 1 or larger than the largest int32.</span>
 <span class="sd">    """</span>
     <span class="n">rule</span> <span class="o">=</span> <span class="s2">"a positive integer or a non-empty 1-d array of positive integers"</span>
     <span class="k">try</span><span class="p">:</span>
@@ -2642,6 +2633,9 @@
         <span class="n">_fail</span><span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="s2">"lags"</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">lags</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">lags_arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">lags_arr</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">lags_arr</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">_INT_MAX</span><span class="p">:</span>
         <span class="n">_fail</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="s2">"lags"</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">lags</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">lags_arr</span><span class="p">)</span><span class="o">.</span><span class="n">size</span> <span class="o">&lt;</span> <span class="n">lags_arr</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+        <span class="n">rule</span> <span class="o">=</span> <span class="s2">"a 1-d array of positive integers without duplicates"</span>
+        <span class="n">_fail</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="s2">"lags"</span><span class="p">,</span> <span class="n">rule</span><span class="p">,</span> <span class="n">_describe</span><span class="p">(</span><span class="n">lags</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">lags_arr</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
 
 
@@ -2655,15 +2649,16 @@
 <span class="sd">    ----------</span>
 <span class="sd">    lags : int or array_like, optional</span>
 <span class="sd">        List of lags to include in the model, or if scalar, includes all lags up to</span>
-<span class="sd">        the value. The lags must be positive integers, and the list cannot be empty.</span>
+<span class="sd">        the value. The lags must be positive integers, and the list cannot be empty or</span>
+<span class="sd">        contain duplicates.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    TypeError</span>
 <span class="sd">        If ``lags`` is not an integer or an array of integers.</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If ``lags`` is smaller than 1, is empty, is not 1-d, or contains a lag</span>
-<span class="sd">        smaller than 1.</span>
+<span class="sd">        If ``lags`` is smaller than 1, is empty, is not 1-d, or contains duplicates</span>
+<span class="sd">        or a lag smaller than 1.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -3746,19 +3741,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">backcast_transform</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="n">_float_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="n">mus</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ewma_smoothing_parameters</span><span class="p">()</span>
-        <span class="n">backcast_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">backcast_arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">backcast_arr</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"Float64Array1D"</span><span class="p">,</span> <span class="n">backcast</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">mus</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
-        <span class="k">if</span> <span class="n">backcast_arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">mus</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="n">backcast_arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"User backcast must be either a scalar or a vector containing the "</span>
-                <span class="s2">"number of</span><span class="se">\n</span><span class="s2">component EWMAs in the model."</span>
-            <span class="p">)</span>
-
-        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">"Float64Array1D"</span><span class="p">,</span> <span class="n">backcast_arr</span><span class="p">)</span></div>
+        <span class="c1"># A scalar is used for every component</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kmax</span><span class="p">)</span> <span class="o">*</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="RiskMetrics2006.starting_values">
@@ -4132,9 +4116,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">backcast_transform</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="n">_float_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">backcast</span><span class="p">))</span></div>
+        <span class="n">backcast</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">))</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">backcast</span></div>
 
 
 <div class="viewcode-block" id="EGARCH.backcast">
@@ -4763,13 +4746,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">backcast_transform</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="n">_float_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="n">backcast</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
-        <span class="n">_backcast</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">power</span>
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">_backcast</span><span class="p">):</span>
-            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">"np.float64"</span><span class="p">,</span> <span class="n">_backcast</span><span class="p">))</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">to_array_1d</span><span class="p">(</span><span class="n">_backcast</span><span class="p">)</span></div>
+        <span class="n">backcast</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">))</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">power</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">backcast</span></div>
 
 
 <div class="viewcode-block" id="FIGARCH.backcast">

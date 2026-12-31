@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+239)</title>
+        <title>Version 9 - arch v9.0.1 (+242)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+239)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+242)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+239)
+            arch v9.0.1 (+242)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+239)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+242)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+242)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+239)
+    arch v9.0.1 (+242)
   </label>
   
     <div class="md-nav__source">
@@ -891,6 +891,20 @@ the moments that exist. It relied on numerical integration in SciPy above order 
 which lost accuracy as the order increased. With 30 degrees of freedom the 20th moment
 was 20% too small, and odd moments of high order were not 0. Contributed by
 CodingSelim (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1060">GH1060</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1061">GH1061</a>).</p></li>
+<li><p>Completed the validation of the arguments of the volatility processes.
+<code class="docutils literal notranslate"><span class="pre">backcast_transform</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when <code class="docutils literal notranslate"><span class="pre">backcast</span></code> is 0, NaN or
+infinite, and a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> when it is a string or a bool. <code class="docutils literal notranslate"><span class="pre">variance_bounds</span></code>
+requires a positive <code class="docutils literal notranslate"><span class="pre">power</span></code> and at least one residual, and <code class="docutils literal notranslate"><span class="pre">start</span></code> and <code class="docutils literal notranslate"><span class="pre">stop</span></code>
+must be integers. <a class="reference internal" href="../univariate/generated/arch.univariate.HARCH.html#arch.univariate.HARCH" title="arch.univariate.HARCH (Python class) — Heterogeneous ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARCH</span></code></a> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when
+<code class="docutils literal notranslate"><span class="pre">lags</span></code> has duplicates, since the coefficients of equal lags are not identified
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1138">GH1138</a>).</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">forecast</span></code> method of <a class="reference internal" href="../univariate/generated/arch.univariate.EWMAVariance.html#arch.univariate.EWMAVariance" title="arch.univariate.EWMAVariance (Python class) — Exponentially Weighted Moving-Average (RiskMetrics) Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">EWMAVariance</span></code></a> and
+<a class="reference internal" href="../univariate/generated/arch.univariate.RiskMetrics2006.html#arch.univariate.RiskMetrics2006" title="arch.univariate.RiskMetrics2006 (Python class) — RiskMetrics 2006 Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">RiskMetrics2006</span></code></a> ignores <code class="docutils literal notranslate"><span class="pre">var_bounds</span></code>, which these
+processes do not use. It raised an error when <code class="docutils literal notranslate"><span class="pre">var_bounds</span></code> was None
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1138">GH1138</a>).</p></li>
+<li><p><a class="reference internal" href="../univariate/generated/arch.univariate.max_undetectable_understatement.html#arch.univariate.max_undetectable_understatement" title="arch.univariate.max_undetectable_understatement (Python function) — Maximum undetectable understatement of a VaR series."><code class="xref py py-func docutils literal notranslate"><span class="pre">max_undetectable_understatement()</span></code></a> names the argument when
+<code class="docutils literal notranslate"><span class="pre">tests</span></code> is not a sequence, and the <code class="docutils literal notranslate"><span class="pre">name</span></code> of the result of a cointegration test
+must be a string (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1138">GH1138</a>).</p></li>
 </ul>
 <h3 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h3>
 <ul class="simple">
