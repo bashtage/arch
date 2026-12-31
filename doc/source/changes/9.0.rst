@@ -369,6 +369,18 @@ Bug fixes
   which lost accuracy as the order increased. With 30 degrees of freedom the 20th moment
   was 20% too small, and odd moments of high order were not 0. Contributed by
   CodingSelim (:issue:`1060`, :issue:`1061`).
+- Completed the validation of the arguments of the volatility processes.
+  ``backcast_transform`` raises a ``ValueError`` when ``backcast`` is 0, NaN or
+  infinite, and a ``TypeError`` when it is a string or a bool. ``variance_bounds``
+  requires a positive ``power`` and at least one residual, and ``start`` and ``stop``
+  must be integers. :class:`~arch.univariate.HARCH` raises a ``ValueError`` when
+  ``lags`` has duplicates, since the coefficients of equal lags are not identified.
+- The ``forecast`` method of :class:`~arch.univariate.EWMAVariance` and
+  :class:`~arch.univariate.RiskMetrics2006` ignores ``var_bounds``, which these
+  processes do not use. It raised an error when ``var_bounds`` was None.
+- :func:`~arch.univariate.max_undetectable_understatement` names the argument when
+  ``tests`` is not a sequence, and the ``name`` of the result of a cointegration test
+  must be a string.
 
 Performance
 ~~~~~~~~~~~

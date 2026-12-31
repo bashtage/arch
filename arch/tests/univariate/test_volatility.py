@@ -2565,7 +2565,7 @@ def test_fiaparch_backcast_scale(setup):
         assert_allclose(fiaparch.backcast_transform(backcast), backcast)
         users = np.array([backcast, 2 * backcast])
         assert_allclose(fiaparch.backcast_transform(users), users)
-        with pytest.raises(ValueError, match=r"User backcast value must be strictly"):
+        with pytest.raises(ValueError, match=r"backcast must be a finite float > 0"):
             fiaparch.backcast_transform(-1.0)
 
 

@@ -246,25 +246,6 @@ def ewma_recursion(
     return sigma2
 
 
-def _float_backcast(backcast: Any) -> float | Float64Array1D:
-    """
-    Convert a backcast value to a float or a float64 1-d array.
-
-    Parameters
-    ----------
-    backcast : array_like
-        A scalar, or a 1-d array_like for models with multiple components.
-
-    Returns
-    -------
-    float or ndarray
-        A float if backcast is a scalar and otherwise a float64 1-d ndarray.
-    """
-    if np.ndim(backcast) == 0:
-        return float(backcast)
-    return ensure1d(backcast, "backcast")
-
-
 def _check_initial_value(
     initial_value: Any, size: int, lower: float | None
 ) -> float | Float64Array1D | None:
@@ -400,21 +381,21 @@ class VolatilityProcess(metaclass=ABCMeta):
 
     @property
     def start(self) -> int:
-        """Index to use to start variance subarray selection."""
+        """Index to use to start variance subarray selection. An integer >= 0."""
         return self._start
 
     @start.setter
     def start(self, value: int) -> None:
-        self._start = value
+        self._start = check_int("start", value, lower=0)
 
     @property
     def stop(self) -> int:
-        """Index to use to stop variance subarray selection."""
+        """Index to use to stop variance subarray selection. An integer >= -1."""
         return self._stop
 
     @stop.setter
     def stop(self, value: int) -> None:
-        self._stop = value
+        self._stop = check_int("stop", value, lower=-1)
 
     @property
     def num_params(self) -> int:
@@ -777,12 +758,11 @@ class VolatilityProcess(metaclass=ABCMeta):
         """
         t = resids.shape[0]
         _resids: Float64Array1D = to_array_1d(np.concatenate((resids, np.array([0.0]))))
-        _var_bounds: Float64Array2D = np.concatenate(
-            (var_bounds, np.array([[0, np.inf]]))
-        )
+        if self._uses_var_bounds:
+            var_bounds = np.concatenate((var_bounds, np.array([[0, np.inf]])))
         sigma2: Float64Array1D
         sigma2 = np.zeros(t + 1, dtype=float)
-        self.compute_variance(parameters, _resids, sigma2, backcast, _var_bounds)
+        self.compute_variance(parameters, _resids, sigma2, backcast, var_bounds)
         forecasts = np.zeros((t - start_index, horizon))
         forecasts[:, 0] = sigma2[start_index + 1 :]
         sigma2 = cast("Float64Array1D", sigma2[:-1])
@@ -945,22 +925,34 @@ class VolatilityProcess(metaclass=ABCMeta):
             on the conditional variance.
         power : float, optional
             Power used in the model. 2.0, the default corresponds to standard
-            ARCH models that evolve in squares.
+            ARCH models that evolve in squares. Must be positive. Ignored by
+            processes that have their own power.
 
         Returns
         -------
         var_bounds : ndarray
             Array containing columns of lower and upper bounds with the same
             number of elements as resids.
+
+        Raises
+        ------
+        TypeError
+            If resids cannot be converted to float64, or power is not a real
+            number.
+        ValueError
+            If resids is empty or not 1-d, or power is not positive and finite.
         """
-        resids = ensure1d(resids, "resids")
+        resids = check_array(
+            "resids", resids, ndim=1, min_length=1, allow_nan=True, allow_inf=True
+        )
+        power = check_float("power", power, lower=0, inclusive="neither")
         nobs = resids.shape[0]
 
         tau = min(75, nobs)
         w = 0.94 ** np.arange(tau)
         w = w / sum(w)
         var_bound = np.zeros(nobs)
-        initial_value = w.dot(resids[:tau] ** 2.0)
+        initial_value = float(w.dot(resids[:tau] ** 2.0))
         ewma_recursion(
             0.94, to_array_1d(resids), var_bound, resids.shape[0], initial_value
         )
@@ -1025,17 +1017,31 @@ class VolatilityProcess(metaclass=ABCMeta):
         Parameters
         ----------
         backcast : float or array_like
-            User-provided ``backcast`` that approximates sigma2[0].
+            User-provided ``backcast`` that approximates sigma2[0]. Must be positive
+            and finite. An array is transformed element by element, and is used by
+            processes with more than one component, such as RiskMetrics2006.
 
         Returns
         -------
         backcast : float or ndarray
             Backcast transformed to the model-appropriate scale.
+
+        Raises
+        ------
+        TypeError
+            If backcast is not a real number or an array of real numbers.
+        ValueError
+            If backcast is not positive and finite, or is an array that is empty, is
+            not 1-d or does not have one element for each component.
         """
-        backcast = _float_backcast(backcast)
-        if np.any(backcast < 0):
-            raise ValueError("User backcast value must be strictly positive.")
-        return backcast
+        if np.ndim(backcast) == 0:
+            return check_float("backcast", backcast, lower=0, inclusive="neither")
+        shape = (self._backcast_size,)
+        values = check_array("backcast", backcast, shape=shape, min_length=1)
+        if values.min() <= 0:
+            rule = "a 1-d array of finite numbers > 0"
+            _fail(ValueError, "backcast", rule, _describe(backcast))
+        return values
 
     @abstractmethod
     def bounds(self, resids: ArrayLike1D) -> list[tuple[float, float]]:
@@ -1405,13 +1411,6 @@ class ConstantVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     def constraints(self) -> tuple[Float64Array, Float64Array]:
         return np.ones((1, 1)), np.zeros(1)
 
-    def backcast_transform(
-        self, backcast: float | Float64Array1D
-    ) -> float | Float64Array1D:
-        backcast = _float_backcast(backcast)
-        backcast = super().backcast_transform(backcast)
-        return backcast
-
     def backcast(self, resids: ArrayLike1D) -> float | Float64Array1D:
         resids = ensure1d(resids, "resids")
         return float(np.var(resids))
@@ -1662,13 +1661,8 @@ class GARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     def backcast_transform(
         self, backcast: float | Float64Array1D
     ) -> float | Float64Array1D:
-        backcast = _float_backcast(backcast)
-        backcast = super().backcast_transform(backcast)
-        _backcast = np.sqrt(backcast) ** self.power
-        if np.isscalar(_backcast):
-            return float(cast("np.float64", _backcast))
-        else:
-            return to_array_1d(_backcast)
+        backcast = np.sqrt(super().backcast_transform(backcast)) ** self.power
+        return float(backcast) if np.ndim(backcast) == 0 else backcast
 
     def backcast(self, resids: ArrayLike1D) -> float | Float64Array1D:
         resids = ensure1d(resids, "resids")
@@ -1991,8 +1985,8 @@ def _check_harch_lags(lags: Any) -> Int32Array:
     TypeError
         If ``lags`` is not an integer or an array of integers.
     ValueError
-        If ``lags`` is empty, is not 1-d or contains an integer smaller than 1 or
-        larger than the largest int32.
+        If ``lags`` is empty, is not 1-d, or contains duplicates or an integer
+        smaller than 1 or larger than the largest int32.
     """
     rule = "a positive integer or a non-empty 1-d array of positive integers"
     try:
@@ -2018,6 +2012,9 @@ def _check_harch_lags(lags: Any) -> Int32Array:
         _fail(TypeError, "lags", rule, _describe(lags))
     if lags_arr.ndim != 1 or lags_arr.min() < 1 or lags_arr.max() > _INT_MAX:
         _fail(ValueError, "lags", rule, _describe(lags))
+    if np.unique(lags_arr).size < lags_arr.size:
+        rule = "a 1-d array of positive integers without duplicates"
+        _fail(ValueError, "lags", rule, _describe(lags))
     return lags_arr.astype(np.int32)
 
 
@@ -2029,15 +2026,16 @@ class HARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     ----------
     lags : int or array_like, optional
         List of lags to include in the model, or if scalar, includes all lags up to
-        the value. The lags must be positive integers, and the list cannot be empty.
+        the value. The lags must be positive integers, and the list cannot be empty or
+        contain duplicates.
 
     Raises
     ------
     TypeError
         If ``lags`` is not an integer or an array of integers.
     ValueError
-        If ``lags`` is smaller than 1, is empty, is not 1-d, or contains a lag
-        smaller than 1.
+        If ``lags`` is smaller than 1, is empty, is not 1-d, or contains duplicates
+        or a lag smaller than 1.
 
     Notes
     -----
@@ -3046,19 +3044,8 @@ class RiskMetrics2006(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     def backcast_transform(
         self, backcast: float | Float64Array1D
     ) -> float | Float64Array1D:
-        backcast = _float_backcast(backcast)
-        backcast = super().backcast_transform(backcast)
-        mus = self._ewma_smoothing_parameters()
-        backcast_arr = np.asarray(backcast)
-        if backcast_arr.ndim == 0:
-            backcast_arr = cast("Float64Array1D", backcast * np.ones(mus.shape[0]))
-        if backcast_arr.shape[0] != mus.shape[0] or backcast_arr.ndim != 1:
-            raise ValueError(
-                "User backcast must be either a scalar or a vector containing the "
-                "number of\ncomponent EWMAs in the model."
-            )
-
-        return cast("Float64Array1D", backcast_arr)
+        # A scalar is used for every component
+        return np.ones(self.kmax) * super().backcast_transform(backcast)
 
     def starting_values(self, resids: ArrayLike1D) -> Float64Array1D:
         return np.empty((0,))
@@ -3393,9 +3380,8 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     def backcast_transform(
         self, backcast: float | Float64Array1D
     ) -> float | Float64Array1D:
-        backcast = _float_backcast(backcast)
-        backcast = super().backcast_transform(backcast)
-        return float(np.log(backcast))
+        backcast = np.log(super().backcast_transform(backcast))
+        return float(backcast) if np.ndim(backcast) == 0 else backcast
 
     def backcast(self, resids: ArrayLike1D) -> float | Float64Array1D:
         resids = ensure1d(resids, "resids")
@@ -3970,13 +3956,8 @@ class FIGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     def backcast_transform(
         self, backcast: float | Float64Array1D
     ) -> float | Float64Array1D:
-        backcast = _float_backcast(backcast)
-        backcast = super().backcast_transform(backcast)
-        _backcast = np.sqrt(backcast) ** self.power
-        if np.isscalar(_backcast):
-            return float(cast("np.float64", _backcast))
-        else:
-            return to_array_1d(_backcast)
+        backcast = np.sqrt(super().backcast_transform(backcast)) ** self.power
+        return float(backcast) if np.ndim(backcast) == 0 else backcast
 
     def backcast(self, resids: ArrayLike1D) -> float | Float64Array1D:
         resids = ensure1d(resids, "resids")

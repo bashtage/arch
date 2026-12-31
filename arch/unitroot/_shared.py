@@ -400,7 +400,7 @@ class CointegrationTestResult:
 
     @name.setter
     def name(self, value: str) -> None:
-        self._name = value
+        self._name = check_str("name", value)
 
     @property
     def stat(self) -> float:

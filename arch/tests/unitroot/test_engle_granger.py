@@ -331,3 +331,13 @@ def test_critical_values_match_simulated_quantiles(trend, num_x, nobs):
     crit = engle_granger_cv(trend, num_x, nobs - 1)
     expected = SIMULATED_QUANTILES[trend, num_x, nobs]
     assert_allclose(crit.loc[[1, 5, 10]], expected, rtol=0, atol=0.01)
+
+
+def test_result_name():
+    rng = np.random.default_rng(0)
+    x = np.cumsum(rng.standard_normal((100, 1)), 0)
+    res = engle_granger(x[:, 0] + rng.standard_normal(100), x)
+    res.name = "My test"
+    assert res.name == "My test"
+    with pytest.raises(TypeError, match=r"^name must be a string; got 5 \(int\)$"):
+        res.name = 5

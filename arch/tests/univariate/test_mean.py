@@ -1230,7 +1230,7 @@ def test_backcast_error(simulated_data):
     with pytest.raises(ValueError, match=r"backcast must be a finite float > 0"):
         zm.fit(backcast=-1, disp=DISPLAY)
     zm = ZeroMean(simulated_data, volatility=RiskMetrics2006())
-    with pytest.raises(ValueError, match=r"User backcast must be either"):
+    with pytest.raises(ValueError, match=r"backcast must be a 1-d array"):
         zm.fit(backcast=np.ones(100), disp=DISPLAY)
 
 
@@ -1619,7 +1619,7 @@ def test_param_cov_riskmetrics_backcast_array():
     cov = res.model.compute_param_cov(res.params, backcast=bc_vec)
     assert_allclose(cov, res.param_cov.to_numpy())
 
-    with pytest.raises(ValueError, match=r"User backcast must be either"):
+    with pytest.raises(ValueError, match=r"backcast must be a 1-d array"):
         res.model.compute_param_cov(res.params, backcast=np.ones(vol.kmax + 1))
 
 
