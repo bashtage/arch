@@ -23,7 +23,7 @@
     
   
       
-        <title>arch.univariate.recursions.VolatilityUpdater - arch v9.0.1 (+250)</title>
+        <title>arch.univariate.recursions.VolatilityUpdater - arch v9.0.1 (+252)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="arch v9.0.1 (+250)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+252)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+252)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+250)
+            arch v9.0.1 (+252)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="arch v9.0.1 (+250)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+252)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+252)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+250)
+    arch v9.0.1 (+252)
   </label>
   
     <div class="md-nav__source">
@@ -1546,6 +1546,14 @@ update function that can then be used to improve performance. The
 subclasses of this abstract metaclass are all pure Python and
 model estimation performance is poor since loops are written
 in Python.</p>
+<p><code class="docutils literal notranslate"><span class="pre">update</span></code> is called for each observation and does not check its arguments.
+<code class="docutils literal notranslate"><span class="pre">initialize_update</span></code> must be called first, and <code class="docutils literal notranslate"><span class="pre">update</span></code> must then be called
+for t = 0, 1, …, nobs - 1 in order. The arrays must be C contiguous float64
+arrays and cannot be None. <code class="docutils literal notranslate"><span class="pre">parameters</span></code> must have an element for each parameter
+of the model, <code class="docutils literal notranslate"><span class="pre">resids</span></code> at least t elements, <code class="docutils literal notranslate"><span class="pre">sigma2</span></code> at least t + 1 elements,
+and <code class="docutils literal notranslate"><span class="pre">var_bounds</span></code> at least t + 1 rows and 2 columns. A shorter array, or t larger
+than nobs - 1, reads or writes past the end of an array, which can return wrong
+values or crash Python.</p>
 <p class="rubric">Methods</p>
 <table class="autosummary longtable docutils data align-default">
 <tbody>

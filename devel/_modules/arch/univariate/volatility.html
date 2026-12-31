@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.volatility - arch v9.0.1 (+250)</title>
+        <title>arch.univariate.volatility - arch v9.0.1 (+252)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+250)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+252)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+252)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+250)
+            arch v9.0.1 (+252)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+250)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+252)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+252)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+250)
+    arch v9.0.1 (+252)
   </label>
   
     <div class="md-nav__source">
@@ -743,11 +743,11 @@
 <span class="sd">    lam : float</span>
 <span class="sd">        Smoothing parameter.</span>
 <span class="sd">    resids : ndarray</span>
-<span class="sd">        Residuals to use in the recursion.</span>
+<span class="sd">        Residuals to use in the recursion, with at least nobs - 1 elements.</span>
 <span class="sd">    sigma2 : ndarray</span>
-<span class="sd">        Conditional variances with same shape as resids.</span>
+<span class="sd">        Conditional variances, with at least nobs elements. Modified in place.</span>
 <span class="sd">    nobs : int</span>
-<span class="sd">        Length of resids.</span>
+<span class="sd">        Number of variances to compute.</span>
 <span class="sd">    backcast : float</span>
 <span class="sd">        Value to use when initializing the recursion.</span>
 
@@ -755,6 +755,12 @@
 <span class="sd">    -------</span>
 <span class="sd">    ndarray</span>
 <span class="sd">        The conditional variances, sigma2, which are also modified in place.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    resids and sigma2 must be 1-d C contiguous float64 arrays. For speed, their</span>
+<span class="sd">    lengths are not checked. An array that is shorter than documented is read or</span>
+<span class="sd">    written past its end, which can return wrong values or crash Python.</span>
 <span class="sd">    """</span>
 
     <span class="c1"># Throw away bounds</span>
