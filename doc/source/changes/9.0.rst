@@ -364,6 +364,9 @@ Bug fixes
 - :class:`~arch.univariate.ARX` accepts ``lags`` in a ``uint64`` array, and so does
   :class:`~arch.univariate.HARX` with the 2-d format. A ``TypeError`` was raised.
   Contributed by Gavin-Meng (:issue:`1131`).
+- :class:`~arch.univariate.RiskMetrics2006` raises a ``ValueError`` if ``tau0`` is 1 or
+  less. The variances were NaN when ``tau0`` was 1, and the logarithmic weights were
+  negative before they were normalized when it was less than 1. Contributed by yinbowen-dc (:issue:`1106`).
 - :meth:`StudentsT.moment <arch.univariate.StudentsT.moment>` uses the closed form for
   the moments that exist. It relied on numerical integration in SciPy above order 4,
   which lost accuracy as the order increased. With 30 degrees of freedom the 20th moment
