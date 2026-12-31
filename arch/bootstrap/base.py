@@ -368,7 +368,7 @@ def _loo_jackknife(
         if extra_kwargs is not None:
             kwargs_copy.update(extra_kwargs)
         results.append(np.array(func(*args_copy, **kwargs_copy)))
-    return np.array(results)
+    return _copy_statistic(results)
 
 
 def _check_block_size(block_size: Any, integer: bool = True) -> int | float:
@@ -411,6 +411,17 @@ def _replication_dtype(base: np.ndarray) -> type:
     replications are stored.
     """
     return np.complex128 if base.dtype.kind == "c" else np.float64
+
+
+def _copy_statistic(value: Any) -> np.ndarray:
+    """
+    Copy the values returned by func to an array with the type of the replications.
+
+    The data keep their type, so func can return small integers, whose differences
+    can overflow, or Booleans, which cannot be subtracted.
+    """
+    arr = np.array(value)
+    return arr.astype(_replication_dtype(arr))
 
 
 def _check_real_statistic(base: np.ndarray) -> None:
@@ -1447,7 +1458,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         else:
             kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
             # Snapshot lists, tuples, scalars and arrays before evaluating func again.
-            base = np.array(func(*self._args, **kwargs))
+            base = _copy_statistic(func(*self._args, **kwargs))
         num_params = 1 if base.ndim == 0 else base.shape[0]
         null_values = _broadcast_null(null, null_arr, num_params)
         if not reused:
@@ -1654,7 +1665,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         if base is None:
             kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
             # Snapshot lists, tuples, scalars and arrays before evaluating func again.
-            base = np.array(func(*self._args, **kwargs))
+            base = _copy_statistic(func(*self._args, **kwargs))
         if real_only:
             _check_real_statistic(base)
 
