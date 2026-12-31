@@ -912,6 +912,8 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         y = np.zeros(nobs_and_burn)
         if initial_value is None:
             initial_value = 0.0
+        elif isinstance(initial_value, np.ndarray):
+            initial_value = initial_value[:nobs_and_burn]
         y[:max_lag] = initial_value
         k_x = x.shape[1]
 
@@ -1114,7 +1116,7 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         if lags.ndim == 1:
             lags = np.unique(lags)
             temp = cast("Int64Array2D", np.array([lags, lags], dtype=int))
-            if self.use_rotated:
+            if self.use_rotated and lags.size:
                 temp[0, 1:] = temp[0, 0:-1]
                 temp[0, 0] = 0
             else:
@@ -1122,7 +1124,7 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
             self._lags = temp
         else:
             ind = np.lexsort(np.flipud(lags))
-            lags = cast("Int64Array2D", lags[:, ind])
+            lags = cast("Int64Array2D", lags[:, ind].astype(np.int64))
             test_mat = np.zeros((lags.shape[1], np.max(lags)), dtype=int)
             # Subtract 1 so first is 0 indexed
             lags = lags - np.array([[1], [0]])
@@ -1519,7 +1521,9 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         #####################################
         # Back cast should use only the sample used in fitting
         resids = self.resids(mp)
-        backcast = self._volatility.backcast(resids)
+        backcast = self._fit_backcast
+        if backcast is None:
+            backcast = self._volatility.backcast(resids)
         full_resids = to_array_1d(
             self.resids(
                 mp,
@@ -2527,6 +2531,8 @@ class ARCHInMean(ARX):
         y = np.zeros(nobs_and_burn)
         if initial_value is None:
             initial_value = 0.0
+        elif isinstance(initial_value, np.ndarray):
+            initial_value = initial_value[:nobs_and_burn]
         y[:max_lag] = initial_value
         k_x = x.shape[1]
 
@@ -2769,6 +2775,10 @@ class MAMean(ARCHModel, metaclass=AbstractDocStringInheritor):
         self.constant: bool = constant
         self._r2_centered = constant
         self._name = "MA"
+        if self._y.shape[0] > self._hold_back:
+            # Use the complete sample, subject to hold_back, as fit does by
+            # default, so that the model can be used before it is fit
+            self._adjust_sample(None, None)
 
     def _model_description(self, include_lags: bool = True) -> dict[str, str]:
         """Generates the model description for use by __str__ and related
@@ -2898,7 +2908,7 @@ class MAMean(ARCHModel, metaclass=AbstractDocStringInheritor):
         self.volatility.start, self.volatility.stop = self._fit_indices
 
     def _scale_changed(self) -> None:
-        # Nothing is computed from the data when the model is created
+        # Only the sample depends on the scale, and fit sets it after this call
         pass
 
     def append(
@@ -3088,7 +3098,9 @@ class MAMean(ARCHModel, metaclass=AbstractDocStringInheritor):
         #####################################
         # Back cast should use only the sample used in fitting
         resids = self.resids(mp)
-        backcast = self._volatility.backcast(resids)
+        backcast = self._fit_backcast
+        if backcast is None:
+            backcast = self._volatility.backcast(resids)
         # The innovations start at 0 in the first observation of the fit sample
         full_resids = to_array_1d(
             self.resids(mp, cast("Float64Array1D", self._y[earliest:]))

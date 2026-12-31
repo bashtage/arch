@@ -8,6 +8,7 @@ from statsmodels.iolib.summary import Summary
 
 from arch.covariance.kernel import KERNELS, get_kernel_estimator
 from arch.unitroot.cointegration import CanonicalCointegratingReg, FullyModifiedOLS
+from arch.utility.timeseries import add_trend
 
 
 @pytest.mark.parametrize("trend", ["n", "ct", "ctt"])
@@ -370,6 +371,40 @@ def test_df_adjust_scaling(estimator):
     assert_allclose(res_adj.params, res.params)
 
 
+@pytest.mark.parametrize("estimator", [CanonicalCointegratingReg, FullyModifiedOLS])
+@pytest.mark.parametrize("trend", ["c", "ct", "ctt"])
+def test_deterministic_terms_added_to_y(trivariate_data, estimator, trend):
+    # Adding the deterministic terms of the cointegrating regression to y only
+    # changes their coefficients, by the amounts added, and not the residuals
+    y, x = trivariate_data
+    terms = add_trend(nobs=x.shape[0], trend=trend)
+    added = np.array([3.0, 0.05, 1e-4])[: terms.shape[1]]
+    res = estimator(y, x, trend=trend).fit(bandwidth=6)
+    res_added = estimator(y + (terms @ added)[:, None], x, trend=trend).fit(bandwidth=6)
+    expected = np.asarray(res.params) + np.r_[np.zeros(x.shape[1]), added]
+    assert_allclose(res_added.params, expected, rtol=1e-9)
+    assert_allclose(res_added.resid, res.resid, rtol=0, atol=1e-7)
+    assert_allclose(res_added.residual_variance, res.residual_variance, rtol=1e-9)
+
+
+@pytest.mark.parametrize("trend", ["ct", "ctt"])
+def test_ccr_resid_with_trend(trend):
+    rs = np.random.RandomState(0)
+    nobs = 500
+    t = np.arange(nobs, dtype=float)
+    x = np.cumsum(rs.standard_normal((nobs, 1)), axis=0)
+    y = 2.0 + 0.5 * t + 1.5 * x[:, 0] + rs.standard_normal(nobs)
+    if trend == "ctt":
+        y += 0.01 * t**2
+    ccr = CanonicalCointegratingReg(y, x, trend=trend).fit(bandwidth=4)
+    fmols = FullyModifiedOLS(y, x, trend=trend).fit(bandwidth=4)
+    # The residuals use the deterministic terms that the parameters were
+    # estimated with, so that they fit as well as the residuals of FMOLS
+    assert_allclose(ccr.residual_variance, fmols.residual_variance, rtol=1e-3)
+    assert_allclose(ccr.rsquared, fmols.rsquared, rtol=1e-6)
+    assert_allclose(ccr.rsquared_adj, fmols.rsquared_adj, rtol=1e-6)
+
+
 def test_ccr_summary_title(trivariate_data):
     y, x = trivariate_data
     res = CanonicalCointegratingReg(y, x).fit()
@@ -463,3 +498,36 @@ def test_bandwidth_method_spellings(trivariate_data, estimator, spelling, canoni
     expected = mod.fit(bandwidth_method=canonical)
     assert_allclose(res.bandwidth, expected.bandwidth, rtol=1e-13)
     assert_allclose(res.params, expected.params, rtol=1e-14)
+
+
+@pytest.mark.parametrize("trend", ["n", "c", "ct", "ctt"])
+@pytest.mark.parametrize("as_frame", [False, True])
+def test_ccr_initially_constant_regressor(trend, as_frame):
+    rs = np.random.RandomState(0)
+    nobs = 100
+    x = np.cumsum(rs.standard_normal((nobs, 2)), axis=0)
+    x[:10, 0] = 5.0
+    y = 2.0 + 1.5 * x[:, 0] - 0.5 * x[:, 1] + rs.standard_normal(nobs)
+    if as_frame:
+        y = pd.Series(y, name="y")
+        x = pd.DataFrame(x, columns=["a", "b"])
+        x_cols = ["a", "b"]
+    else:
+        x_cols = ["x1", "x2"]
+    trend_cols = {
+        "n": [],
+        "c": ["const"],
+        "ct": ["const", "trend"],
+        "ctt": ["const", "trend", "quadratic_trend"],
+    }[trend]
+    expected_cols = x_cols + trend_cols
+
+    fmols = FullyModifiedOLS(y, x, trend=trend).fit(bandwidth=4)
+    ccr = CanonicalCointegratingReg(y, x, trend=trend).fit(bandwidth=4)
+    assert list(ccr.params.index) == expected_cols
+    assert list(ccr.params.index) == list(fmols.params.index)
+    assert list(ccr.cov.index) == expected_cols
+    assert list(ccr.cov.columns) == expected_cols
+    assert np.all(np.isfinite(ccr.params))
+    assert np.all(np.isfinite(ccr.cov))
+    assert isinstance(ccr.summary(), Summary)

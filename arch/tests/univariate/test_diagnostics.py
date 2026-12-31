@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 from numpy.testing import assert_allclose, assert_equal
 import pytest
@@ -25,7 +27,40 @@ def test_excess_kurtosis():
 
 
 def test_excess_kurtosis_constant():
-    assert_equal(np.isnan(excess_kurtosis(np.ones(10))), True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert_equal(np.isnan(excess_kurtosis(np.ones(10))), True)
+        assert_equal(np.isnan(excess_kurtosis(np.zeros(10))), True)
+        assert_equal(np.isnan(excess_kurtosis(np.array([1.0]))), True)
+
+
+@pytest.mark.parametrize("value", [0.1, np.finfo(float).max])
+def test_excess_kurtosis_constant_before_demeaning(value):
+    # The sample mean can round away from a constant or overflow.
+    x = np.array([np.nan, value, value, value])
+    with np.errstate(all="raise"):
+        assert np.isnan(excess_kurtosis(x))
+
+
+@pytest.mark.parametrize("scale", [1e100, 1e-100, 1e200, 1e-200])
+def test_excess_kurtosis_scale_invariance(scale):
+    x = np.array([-1.5, -0.8, -0.4, 0.2, 0.7, 1.0, 1.8, 2.4])
+    expected = excess_kurtosis(x)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        scaled = excess_kurtosis(x * scale)
+    assert_allclose(scaled, expected)
+
+
+@pytest.mark.parametrize("power", [500, -500])
+def test_excess_kurtosis_power_of_two_invariance(power):
+    x = np.array([-1.5, -0.8, -0.4, 0.2, 0.7, 1.0, 1.8, 2.4])
+    demeaned = x - x.mean()
+    direct = float(np.mean(demeaned**4.0) / np.mean(demeaned**2.0) ** 2.0 - 3.0)
+    assert_allclose(excess_kurtosis(x), direct, rtol=1e-13)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert_allclose(excess_kurtosis(np.ldexp(x, power)), direct, rtol=1e-13)
 
 
 def test_excess_kurtosis_no_finite():

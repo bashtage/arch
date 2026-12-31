@@ -375,6 +375,36 @@ def test_simulate_initial_value_units(process, params, expected):
 
 
 @pytest.mark.parametrize(
+    "process",
+    [
+        ARCH(4),
+        GARCH(p=4, power=1.5),
+        EGARCH(p=4),
+        HARCH([1, 4]),
+        APARCH(p=4, delta=1.5),
+        NGARCH(p=4),
+    ],
+    ids=lambda process: type(process).__name__,
+)
+@pytest.mark.parametrize("burn", [0, 1])
+def test_simulate_short_path_with_vector_initial_value(process, burn):
+    # The simulation ends before the first update of the variance.
+    initial = np.array([0.4, 0.6, 0.8, 1.0])
+    params = np.full(process.num_params, 0.1)
+    errors = np.random.default_rng(1234).standard_normal(6)
+
+    def rng(size):
+        return errors[:size]
+
+    data, sigma2 = process.simulate(params, 2, rng, burn=burn, initial_value=initial)
+    full_data, full_sigma2 = process.simulate(
+        params, 6, rng, burn=0, initial_value=initial
+    )
+    assert_allclose(data, full_data[burn : burn + 2], rtol=1e-13)
+    assert_allclose(sigma2, full_sigma2[burn : burn + 2], rtol=1e-13)
+
+
+@pytest.mark.parametrize(
     ("mean", "message"),
     [
         (ConstantMean, "constant mean"),

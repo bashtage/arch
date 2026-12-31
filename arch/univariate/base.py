@@ -236,9 +236,11 @@ def implicit_constant(x: Float64Array) -> bool:
         If ``x`` is not 2-d or contains NaN or inf.
     """
     x = check_array("x", x, ndim=2)
-    nobs = x.shape[0]
+    nobs, nvars = x.shape
+    if nobs == 0 or nvars == 0:
+        return False
     rank = np.linalg.matrix_rank(np.hstack((np.ones((nobs, 1)), x)))
-    return rank == x.shape[1]
+    return bool(rank == np.linalg.matrix_rank(x))
 
 
 def _plot_index(index: pd.Index) -> pd.Index:
@@ -347,6 +349,8 @@ class ARCHModel(metaclass=ABCMeta):
         self.scale: float = 1.0
 
         self._backcast: float | Float64Array1D | None = None
+        # Backcast passed to fit, which forecasts must continue from
+        self._fit_backcast: float | Float64Array1D | None = None
         self._var_bounds: Float64Array | None = None
 
         volatility = check_instance(
@@ -436,6 +440,7 @@ class ARCHModel(metaclass=ABCMeta):
 
         # Everything computed using the previous sample is out-of-date
         self._backcast = None
+        self._fit_backcast = None
         self._var_bounds = None
         self._fit_indices = [0, int(self._y.shape[0])]
         self._fit_y = self._y
@@ -939,6 +944,7 @@ class ARCHModel(metaclass=ABCMeta):
         sigma2 = np.zeros(resids.shape[0], dtype=float)
         backcast = v.backcast(resids)
         self._backcast = backcast
+        self._fit_backcast = None
 
         var_bounds = v.variance_bounds(resids)
 
@@ -1149,9 +1155,11 @@ class ARCHModel(metaclass=ABCMeta):
 
         if backcast is None:
             backcast = v.backcast(resids)
+            self._fit_backcast = None
         else:
             assert backcast is not None
             backcast = v.backcast_transform(backcast)
+            self._fit_backcast = backcast
 
         if has_closed_form:
             try:
@@ -1438,7 +1446,7 @@ class ARCHModel(metaclass=ABCMeta):
         backcast: float | Float64Array1D | None = None,
         robust: bool = True,
     ) -> Float64Array:
-        """
+        r"""
         Compute parameter covariances using numerical derivatives.
 
         Parameters
@@ -1447,10 +1455,12 @@ class ARCHModel(metaclass=ABCMeta):
             Model parameters. Must have one finite element for each parameter of
             the model.
         backcast : float or array_like, optional
-            Value to use for pre-sample observations.  If not provided, the
-            backcast stored in the model is used and, if the model has none, it
-            is computed from the residuals. A float must be positive, and an
-            array must contain finite values.
+            Value to use for pre-sample observations. Should measure
+            :math:`\sigma^2_0` since model-specific non-linear transformations
+            are applied to the value before computing the variance recursions.
+            If not provided, the backcast stored in the model is used and, if
+            the model has none, it is computed from the residuals. A float must
+            be positive, and an array must contain finite values.
         robust : bool, optional
             Flag indicating whether to use robust standard errors (True) or
             classic MLE (False).
@@ -1483,6 +1493,8 @@ class ARCHModel(metaclass=ABCMeta):
             self._backcast = backcast
         elif backcast is None:
             backcast = self._backcast
+        else:
+            backcast = self.volatility.backcast_transform(backcast)
 
         kwargs = {
             "sigma2": np.zeros(resids.shape[0], dtype=float),
@@ -1529,22 +1541,30 @@ class ARCHModel(metaclass=ABCMeta):
             shape to the parameters computed by fitting the model.
         horizon : int, optional
             Number of steps to forecast. Must be positive.
-        start : int, str, date, datetime, Timestamp or Period, optional
-            An integer, date, datetime, Period or str indicating the first
-            observation to produce the forecast for.  Dates can only be used
-            with pandas inputs that have a DatetimeIndex or a PeriodIndex.
-            Strings must be convertible to a date time, such as in
-            '1945-01-01'. An integer must be in [-nobs, nobs], and a date must be
-            in the index. A negative integer counts from the end, as in Python
-            indexing, so that ``start=-1`` is the last observation.
+        start : int, str, date, datetime, datetime64, Timestamp or Period, optional
+            First forecast origin. An integer must be in [-nobs, nobs], where a
+            negative integer counts from the end of the input data. With an
+            increasing, unique DatetimeIndex or PeriodIndex, a date within its
+            range selects the first observation at or after that date.
+
+            The default is the last observation of the data, including any added
+            by ``append``. After a call to ``fit`` or ``fix`` that uses
+            ``last_obs``, it is the last observation of that sample, until
+            ``append`` resets the sample to all of the data or the model is fit
+            again.
+
+            The origin can be at most one observation before the first one in
+            the estimation sample, so the earliest position is
+            ``max(0, first_obs + hold_back - 1)``. By default, ``hold_back`` is
+            the largest lag of ``y`` in the mean, or 0 if there are none. An
+            earlier origin raises a ValueError. The volatility process does not
+            affect this limit. Bootstrap forecasts can require a later origin.
         align : {"origin", "target", "horizon"}, optional
-            Either 'origin' or 'target'.  When set of 'origin', the t-th row
-            of forecasts contains the forecasts for t+1, t+2, ..., t+h. When
-            set to 'target', the t-th row contains the 1-step ahead forecast
-            from time t-1, the 2 step from time t-2, ..., and the h-step from
-            time t-h.  'target' simplified computing forecast errors since the
-            realization and h-step forecast are aligned. 'horizon' is an alias
-            of 'target'. Not case sensitive.
+            With 'origin', row t contains forecasts made using data through t
+            for t+1, t+2, ..., t+h. With 'target', row t contains the one-step
+            forecast from t-1, the two-step forecast from t-2, and so on. This
+            aligns forecasts with the corresponding observations. The options
+            are case insensitive. 'horizon' is an alias of 'target'.
         method : {"analytic", "simulation", "bootstrap"}, optional
             Method to use when producing the forecast. The default is analytic.
             The method only affects the variance forecast generation.  Not all
@@ -1553,7 +1573,7 @@ class ARCHModel(metaclass=ABCMeta):
             support the 'analytic' method for horizons > 1. Not case sensitive.
         simulations : int, optional
             Number of simulations to run when computing the forecast using
-            either simulation or bootstrap. Must be positive.
+            either simulation or bootstrap. Must be positive for every method.
         rng : callable, optional
             Custom random number generator to use in simulation-based forecasts.
             Must produce random samples using the syntax `rng(size)` where size
@@ -1561,8 +1581,9 @@ class ARCHModel(metaclass=ABCMeta):
         random_state : RandomState, optional
             NumPy RandomState instance to use when method is 'bootstrap'.
         reindex : bool, optional
-            Whether to reindex the forecasts to have the same dimension as the series
-            being forecast.
+            Whether to use the full index of the original data and fill added
+            rows with NaN. By default, the output index starts at the first
+            forecast origin. The integers 0 and 1 are accepted as flags.
 
             .. versionchanged:: 6.2
 
@@ -1607,34 +1628,27 @@ class ARCHModel(metaclass=ABCMeta):
         ------
         TypeError
             If ``horizon`` or ``simulations`` is not an integer, ``reindex`` is not
-            a bool, ``rng`` is not callable, ``random_state`` is not a RandomState,
-            or ``start`` is not an integer or a date.
+            a boolean or integer flag, ``rng`` is not callable, ``random_state``
+            is not a RandomState, ``start`` is not an integer or a date, or
+            ``align`` or ``method`` is not a string.
         ValueError
             If ``horizon`` or ``simulations`` is less than 1, ``params`` does not
-            have one finite element for each parameter of the model, ``start`` is
-            outside the sample, or ``align`` or ``method`` is not one of the
-            options.
+            have one finite element for each parameter of the model, ``start``
+            is outside the allowed range or gives a date that cannot be used
+            with the index, ``reindex`` is an integer other than 0 or 1, or
+            ``align`` or ``method`` is not one of the options.
 
         Notes
         -----
-        The most basic 1-step ahead forecast will return a vector with the same
-        length as the original data, where the t-th value will be the time-t
-        forecast for time t + 1.  When the horizon is > 1, and when using the
-        default value for `align`, the forecast value in position [t, h] is the
-        time-t, h+1 step ahead forecast.
-
         If the model contains exogenous variables (``model.x is not None``),
         then `x` must be provided with the expected values of the exogenous
         variables for each step of the forecast horizon. Forecasts for any
         horizon are available.
 
-        If `align` is 'origin', forecast[t,h] contains the forecast made using
-        y[:t] (that is, up to but not including t) for horizon h + 1.  For
-        example, y[100,2] contains the 3-step ahead forecast using the first
-        100 data points, which will correspond to the realization y[100 + 2].
-        If `align` is 'target' (or its alias 'horizon'), then the same forecast is in
-        location [102, 2], so that it is aligned with the observation to use when
-        evaluating, but still in the same column.
+        For example, with ``reindex=True`` and ``align='origin'``, the forecast
+        at position [100, 2] uses data through ``y[100]`` to predict ``y[103]``
+        three steps ahead. With ``align='target'``, the same forecast is at
+        [103, 2] if that row exists.
 
         Examples
         --------
@@ -2081,22 +2095,27 @@ class ARCHModelFixedResult(_SummaryRepr):
             shape to the parameters computed by fitting the model.
         horizon : int, optional
             Number of steps to forecast. Must be positive.
-        start : int, str, date, datetime, Timestamp or Period, optional
-            An integer, date, datetime, Period or str indicating the first
-            observation to produce the forecast for.  Dates can only be used
-            with pandas inputs that have a DatetimeIndex or a PeriodIndex.
-            Strings must be convertible to a date time, such as in
-            '1945-01-01'. An integer must be in [-nobs, nobs], and a date must be
-            in the index. A negative integer counts from the end, as in Python
-            indexing, so that ``start=-1`` is the last observation.
+        start : int, str, date, datetime, datetime64, Timestamp or Period, optional
+            First forecast origin. An integer must be in [-nobs, nobs], where a
+            negative integer counts from the end of the input data. With an
+            increasing, unique DatetimeIndex or PeriodIndex, a date within its
+            range selects the first observation at or after that date.
+
+            The default is the last observation used in estimation. Appending
+            observations to the original model does not change it.
+
+            The origin can be at most one observation before the first one used
+            in estimation, so the earliest position is
+            ``max(0, first_obs + hold_back - 1)``. By default, ``hold_back`` is
+            the largest lag of ``y`` in the mean, or 0 if there are none. An
+            earlier origin raises a ValueError. The volatility process does not
+            affect this limit. Bootstrap forecasts can require a later origin.
         align : {"origin", "target", "horizon"}, optional
-            Either 'origin' or 'target'.  When set of 'origin', the t-th row
-            of forecasts contains the forecasts for t+1, t+2, ..., t+h. When
-            set to 'target', the t-th row contains the 1-step ahead forecast
-            from time t-1, the 2 step from time t-2, ..., and the h-step from
-            time t-h.  'target' simplified computing forecast errors since the
-            realization and h-step forecast are aligned. 'horizon' is an alias
-            of 'target'. Not case sensitive.
+            With 'origin', row t contains forecasts made using data through t
+            for t+1, t+2, ..., t+h. With 'target', row t contains the one-step
+            forecast from t-1, the two-step forecast from t-2, and so on. This
+            aligns forecasts with the corresponding observations. The options
+            are case insensitive. 'horizon' is an alias of 'target'.
         method : {"analytic", "simulation", "bootstrap"}, optional
             Method to use when producing the forecast. The default is analytic.
             The method only affects the variance forecast generation.  Not all
@@ -2105,7 +2124,7 @@ class ARCHModelFixedResult(_SummaryRepr):
             support the 'analytic' method for horizons > 1. Not case sensitive.
         simulations : int, optional
             Number of simulations to run when computing the forecast using
-            either simulation or bootstrap. Must be positive.
+            either simulation or bootstrap. Must be positive for every method.
         rng : callable, optional
             Custom random number generator to use in simulation-based forecasts.
             Must produce random samples using the syntax `rng(size)` where size
@@ -2113,8 +2132,9 @@ class ARCHModelFixedResult(_SummaryRepr):
         random_state : RandomState, optional
             NumPy RandomState instance to use when method is 'bootstrap'.
         reindex : bool, optional
-            Whether to reindex the forecasts to have the same dimension as the series
-            being forecast.
+            Whether to use the full index of the original data and fill added
+            rows with NaN. By default, the output index starts at the first
+            forecast origin. The integers 0 and 1 are accepted as flags.
 
             .. versionchanged:: 6.2
 
@@ -2157,34 +2177,27 @@ class ARCHModelFixedResult(_SummaryRepr):
         ------
         TypeError
             If ``horizon`` or ``simulations`` is not an integer, ``reindex`` is not
-            a bool, ``rng`` is not callable, ``random_state`` is not a RandomState,
-            or ``start`` is not an integer or a date.
+            a boolean or integer flag, ``rng`` is not callable, ``random_state``
+            is not a RandomState, ``start`` is not an integer or a date, or
+            ``align`` or ``method`` is not a string.
         ValueError
             If ``horizon`` or ``simulations`` is less than 1, ``params`` does not
-            have one finite element for each parameter of the model, ``start`` is
-            outside the sample, or ``align`` or ``method`` is not one of the
-            options.
+            have one finite element for each parameter of the model, ``start``
+            is outside the allowed range or gives a date that cannot be used
+            with the index, ``reindex`` is an integer other than 0 or 1, or
+            ``align`` or ``method`` is not one of the options.
 
         Notes
         -----
-        The most basic 1-step ahead forecast will return a vector with the same
-        length as the original data, where the t-th value will be the time-t
-        forecast for time t + 1.  When the horizon is > 1, and when using the
-        default value for `align`, the forecast value in position [t, h] is the
-        time-t, h+1 step ahead forecast.
-
         If the model contains exogenous variables (``model.x is not None``),
         then `x` must be provided with the expected values of the exogenous
         variables for each step of the forecast horizon. Forecasts for any
         horizon are available.
 
-        If `align` is 'origin', forecast[t,h] contains the forecast made using
-        y[:t] (that is, up to but not including t) for horizon h + 1.  For
-        example, y[100,2] contains the 3-step ahead forecast using the first
-        100 data points, which will correspond to the realization y[100 + 2].
-        If `align` is 'target' (or its alias 'horizon'), then the same forecast is in
-        location [102, 2], so that it is aligned with the observation to use when
-        evaluating, but still in the same column.
+        For example, with ``reindex=True`` and ``align='origin'``, the forecast
+        at position [100, 2] uses data through ``y[100]`` to predict ``y[103]``
+        three steps ahead. With ``align='target'``, the same forecast is at
+        [103, 2] if that row exists.
         """
         nobs = int(self.model._y.shape[0])
         if params is None:
@@ -2363,25 +2376,28 @@ class ARCHModelFixedResult(_SummaryRepr):
             y_values = np.asarray(self.conditional_volatility)
 
         plot_fn(x_values, y_values, linestyle="-", marker="")
-        first_obs = np.min(np.where(np.logical_not(np.isnan(forecasts.mean)))[0])
+        valid_obs = np.where(np.logical_not(np.isnan(forecasts.mean)))[0]
         spines = []
-        t = forecasts.mean.shape[0]
-        for i in range(first_obs, t, step):
-            if i + horizon + 1 > x_values.shape[0]:
-                continue
-            temp_x = x_values[i : i + horizon + 1]
-            if plot_mean:
-                spine_data = np.asarray(forecasts.mean.iloc[i], dtype=float)
-            else:
-                spine_data = np.asarray(
-                    np.sqrt(forecasts.variance.iloc[i]), dtype=float
-                )
-            temp_y = np.hstack([y_values[i], spine_data])
-            line = plot_fn(temp_x, temp_y, linewidth=3, linestyle="-", marker="")
-            spines.append(line)
-        color = spines[0][0].get_color()
-        for spine in spines[1:]:
-            spine[0].set_color(color)
+        if valid_obs.size > 0:
+            first_obs = int(np.min(valid_obs))
+            t = forecasts.mean.shape[0]
+            for i in range(first_obs, t, step):
+                if i + horizon + 1 > x_values.shape[0]:
+                    continue
+                temp_x = x_values[i : i + horizon + 1]
+                if plot_mean:
+                    spine_data = np.asarray(forecasts.mean.iloc[i], dtype=float)
+                else:
+                    spine_data = np.asarray(
+                        np.sqrt(forecasts.variance.iloc[i]), dtype=float
+                    )
+                temp_y = np.hstack([y_values[i], spine_data])
+                line = plot_fn(temp_x, temp_y, linewidth=3, linestyle="-", marker="")
+                spines.append(line)
+        if spines:
+            color = spines[0][0].get_color()
+            for spine in spines[1:]:
+                spine[0].set_color(color)
         plot_title = "Mean" if plot_mean else "Volatility"
         ax.set_title(self._dep_name + " " + plot_title + " Forecast Hedgehog Plot")
 
@@ -2749,6 +2765,8 @@ class ARCHModelResult(ARCHModelFixedResult):
         # freedom, since no mean is estimated
         df_total = self.nobs - int(self.model._r2_centered)
         df_resid = self.nobs - self.model.num_params
+        if df_resid <= 0:
+            return np.nan
         return 1 - (1 - self.rsquared) * df_total / df_resid
 
     @cached_property
