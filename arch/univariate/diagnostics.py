@@ -54,12 +54,17 @@ def excess_kurtosis(std_resid: Sequence[float] | ArrayLike1D) -> float:
     resids = _clean_std_resid(std_resid)
     if np.all(resids == resids[0]):
         return np.nan
-    demeaned = resids - resids.mean()
-    max_abs = float(np.max(np.abs(demeaned)))
-    _, exp = np.frexp(max_abs)
-    scaled = np.ldexp(demeaned, -int(exp))
-    variance = np.mean(scaled**2.0)
-    return float(np.mean(scaled**4.0) / variance**2.0 - 3.0)
+    # Scale before taking the mean so the sum cannot overflow.
+    _, exp = np.frexp(np.max(np.abs(resids)))
+    # Values that underflow at this scale cannot affect either moment.
+    with np.errstate(under="ignore"):
+        scaled = np.ldexp(resids, -int(exp))
+        scaled -= scaled.mean()
+        # Remove the rounding error in the mean when the spread is small
+        # compared with the common offset.
+        scaled -= scaled.mean()
+        variance = np.mean(scaled**2.0)
+        return float(np.mean(scaled**4.0) / variance**2.0 - 3.0)
 
 
 def hill_estimator(

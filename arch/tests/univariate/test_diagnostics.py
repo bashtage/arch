@@ -63,6 +63,26 @@ def test_excess_kurtosis_power_of_two_invariance(power):
         assert_allclose(excess_kurtosis(np.ldexp(x, power)), direct, rtol=1e-13)
 
 
+def test_excess_kurtosis_common_offset():
+    # The mean is not representable after adding the offset.
+    x = np.array([0.0, 0.0, 0.0, np.finfo(float).eps])
+    assert_allclose(excess_kurtosis(1.0 + x), -2.0 / 3.0, rtol=1e-14)
+
+
+@pytest.mark.parametrize(
+    "x",
+    [
+        [1e308, 1.5e308],
+        [0.0, np.finfo(float).smallest_subnormal],
+        [np.finfo(float).smallest_subnormal, np.finfo(float).max],
+    ],
+)
+def test_excess_kurtosis_extreme_pair(x):
+    # The deviations from the mean of two distinct values are opposites.
+    with np.errstate(all="raise"):
+        assert_allclose(excess_kurtosis(x), -2.0, rtol=1e-14)
+
+
 def test_excess_kurtosis_no_finite():
     with pytest.raises(ValueError, match="at least one finite"):
         excess_kurtosis(np.array([np.nan, np.inf]))
