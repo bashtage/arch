@@ -180,8 +180,12 @@ def add_trend(
         return np.asarray(trend_array, dtype=float)
     x_array = np.asarray(x)
     skipped_constant = False
-    if "c" in trend_name and np.any(
-        np.logical_and(np.ptp(x_array, axis=0) == 0, np.all(x_array != 0, axis=0))
+    if (
+        "c" in trend_name
+        and x_array.shape[0] > 0
+        and np.any(
+            np.logical_and(np.ptp(x_array, axis=0) == 0, np.all(x_array != 0, axis=0))
+        )
     ):
         if has_constant == "raise":
             raise ValueError("x already contains a constant")

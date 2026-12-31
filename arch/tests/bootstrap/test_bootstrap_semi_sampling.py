@@ -81,15 +81,19 @@ def test_studentized_nested_simulation_keywords(sampling, use_extra):
     assert ci.shape == (2, 1)
     assert np.all(np.isfinite(ci))
     simulated = sampling == "parametric"
-    # One call on the data, then per outer draw one call for the draw, one on
-    # the bootstrap sample (nested base) and nested_reps nested draws
-    assert len(calls) == 1 + reps * (2 + nested_reps)
+    # One call on the data, then per outer draw one call for the draw and
+    # nested_reps nested draws. The semi-parametric nested base needs one more call
+    # on the bootstrap sample, while the parametric one is the outer draw
+    nested_base = 0 if simulated else 1
+    block = 1 + nested_base + nested_reps
+    assert len(calls) == 1 + reps * block
     assert calls[0] == (False, False)
     for i in range(reps):
-        start = 1 + i * (2 + nested_reps)
+        start = 1 + i * block
         assert calls[start] == (True, simulated)
-        assert calls[start + 1] == (False, False)
-        for call in calls[start + 2 : start + 2 + nested_reps]:
+        if not simulated:
+            assert calls[start + 1] == (False, False)
+        for call in calls[start + 1 + nested_base : start + block]:
             assert call == (True, simulated)
 
 
@@ -131,6 +135,80 @@ def test_studentized_semiparametric_hand_computation():
     lower = base - outer_se * np.percentile(t, 100 * (1 - alpha))
     upper = base - outer_se * np.percentile(t, 100 * alpha)
     assert_allclose(ci.ravel(), [lower, upper], rtol=1e-10)
+
+
+def _simulated_variance(y, params=None, state=None):
+    # Parametric statistic: the variance of normal data
+    if params is not None:
+        y = np.sqrt(params) * state.standard_normal(y.shape[0])
+    return y.var(ddof=1)
+
+
+@pytest.mark.parametrize("scalar", [True, False], ids=["scalar", "1d"])
+def test_studentized_parametric_hand_computation(scalar):
+    # Independent computation of the studentized parametric interval, where the
+    # nested draws are simulated using the estimate of the outer draw
+    x = np.random.default_rng(12345).standard_normal(20)
+    reps, nested_reps, seed, size = 50, 30, 20240601, 0.9
+    nobs = x.shape[0]
+    shapes = set()
+
+    def func(y, params=None, state=None):
+        if params is not None:
+            shapes.add(np.shape(params))
+        stat = _simulated_variance(y, params, state)
+        return stat if scalar else np.atleast_1d(stat)
+
+    ci = IIDBootstrap(x, seed=seed).conf_int(
+        func,
+        reps,
+        method="studentized",
+        sampling="parametric",
+        studentize_reps=nested_reps,
+        size=size,
+    )
+    # The outer and the nested draws receive params with the shape of the statistic
+    assert shapes == {() if scalar else (1,)}
+
+    base = x.var(ddof=1)
+    theta = np.zeros(reps)
+    nested_se = np.zeros(reps)
+    bs = IIDBootstrap(x, seed=seed)
+    for i, _ in enumerate(bs.bootstrap(reps)):
+        draw = np.sqrt(base) * bs.generator.standard_normal(nobs)
+        theta[i] = draw.var(ddof=1)
+        # The bootstrap draws the seed of the nested bootstrap
+        nested_seed = int(bs.generator.integers(2**31 - 1, size=1, dtype=np.int64)[0])
+        nested = IIDBootstrap(x, seed=nested_seed)
+        nested_theta = np.zeros(nested_reps)
+        for j, _ in enumerate(nested.bootstrap(nested_reps)):
+            draw = np.sqrt(theta[i]) * nested.generator.standard_normal(nobs)
+            nested_theta[j] = draw.var(ddof=1)
+        nested_se[i] = nested_theta.std(ddof=0)
+    t = (theta - base) / nested_se
+    outer_se = theta.std(ddof=0)
+    alpha = (1 - size) / 2
+    lower = base - outer_se * np.percentile(t, 100 * (1 - alpha))
+    upper = base - outer_se * np.percentile(t, 100 * alpha)
+    assert_allclose(ci.ravel(), [lower, upper], rtol=1e-10)
+
+
+def test_studentized_parametric_nested_std_err():
+    # The standard error of the variance of normal data is proportional to the
+    # variance, and so the nested standard errors must follow the outer draws
+    x = np.random.default_rng(0).standard_normal(20)
+    bs = IIDBootstrap(x, seed=0)
+    bs.conf_int(
+        _simulated_variance,
+        200,
+        method="studentized",
+        sampling="parametric",
+        studentize_reps=100,
+    )
+    std_err = (bs._results - bs._base) / bs._studentized_results
+    expected = bs._results * np.sqrt(2 / (x.shape[0] - 1))
+    assert np.corrcoef(std_err.ravel(), expected.ravel())[0, 1] > 0.9
+    assert_allclose(np.mean(std_err / expected), 1.0, rtol=0.05)
 
 
 def test_studentized_semiparametric_std_err_func():

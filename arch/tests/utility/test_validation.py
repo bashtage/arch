@@ -926,6 +926,35 @@ def test_index_non_monotonic_index_is_a_value_error():
         check_index("first_obs", "2020-01-02", 3, index=index)
 
 
+@pytest.mark.parametrize(
+    "index",
+    [
+        pd.DatetimeIndex([]),
+        pd.DatetimeIndex([], tz="UTC"),
+        pd.PeriodIndex([], freq="D"),
+    ],
+    ids=["empty-datetime", "empty-datetime-tz", "empty-period"],
+)
+@pytest.mark.parametrize(
+    "value",
+    [
+        "2020-01-01",
+        pd.Timestamp("2020-01-01"),
+        pd.Timestamp("2020-01-01", tz="UTC"),
+        pd.Period("2020-01-01", freq="D"),
+    ],
+    ids=["str", "timestamp", "timestamp-tz", "period"],
+)
+def test_index_empty_date_index_raises_value_error(index, value):
+    with pytest.raises(
+        ValueError,
+        match=r"^first_obs must be an integer position in \[0, 0\], "
+        r"a date within the index or None; got ",
+    ) as e:
+        check_index("first_obs", value, 0, index=index)
+    assert_form(e, "first_obs")
+
+
 # The policy is made of these small functions
 
 

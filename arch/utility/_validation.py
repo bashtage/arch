@@ -1004,7 +1004,11 @@ def check_index(
             try:
                 when = _date_value(value)
                 values = _date_values(index)
-                if when is not None and values[0] <= when <= values[-1]:
+                if (
+                    when is not None
+                    and values.size > 0
+                    and values[0] <= when <= values[-1]
+                ):
                     return cutoff_to_index(cast("Any", value), index, 0)
             except ValueError:
                 pass  # date_to_index requires a monotonic, unique index
