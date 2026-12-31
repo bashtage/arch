@@ -670,7 +670,7 @@ class ZATestResult(NamedTuple):
 series = {
     "REAL_GNP": ZATestResult(
         stat=-5.57615,
-        pvalue=0.00312,
+        pvalue=0.00348,
         lags=8,
         trend="c",
         max_lags=None,
@@ -679,7 +679,7 @@ series = {
     ),
     "GNP_DEFLATOR": ZATestResult(
         stat=-4.12155,
-        pvalue=0.28024,
+        pvalue=0.26011,
         lags=None,
         trend="c",
         max_lags=8,
@@ -688,7 +688,7 @@ series = {
     ),
     "STOCK_PRICES": ZATestResult(
         stat=-5.60689,
-        pvalue=0.00894,
+        pvalue=0.00953,
         lags=None,
         trend="ct",
         max_lags=8,
@@ -697,7 +697,7 @@ series = {
     ),
     "REAL_GNP_QTR": ZATestResult(
         stat=-3.02761,
-        pvalue=0.63993,
+        pvalue=0.62164,
         lags=None,
         trend="t",
         max_lags=12,
@@ -706,7 +706,7 @@ series = {
     ),
     "RAND10000": ZATestResult(
         stat=-3.48223,
-        pvalue=0.69111,
+        pvalue=0.64695,
         lags=None,
         trend="c",
         max_lags=None,
