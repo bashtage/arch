@@ -215,11 +215,11 @@ def ewma_recursion(
     lam : float
         Smoothing parameter.
     resids : ndarray
-        Residuals to use in the recursion.
+        Residuals to use in the recursion, with at least nobs - 1 elements.
     sigma2 : ndarray
-        Conditional variances with same shape as resids.
+        Conditional variances, with at least nobs elements. Modified in place.
     nobs : int
-        Length of resids.
+        Number of variances to compute.
     backcast : float
         Value to use when initializing the recursion.
 
@@ -227,6 +227,12 @@ def ewma_recursion(
     -------
     ndarray
         The conditional variances, sigma2, which are also modified in place.
+
+    Notes
+    -----
+    resids and sigma2 must be 1-d C contiguous float64 arrays. For speed, their
+    lengths are not checked. An array that is shorter than documented is read or
+    written past its end, which can return wrong values or crash Python.
     """
 
     # Throw away bounds
