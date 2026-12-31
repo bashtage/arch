@@ -388,7 +388,7 @@ Bug fixes
   example the maximum of int8 data, could raise a ``RuntimeError`` that the jackknife
   variance is too small, since the range of the leave-one-out values overflowed, and a
   function that returns Booleans could raise a ``TypeError``. ``params`` is a float64
-  array when ``sampling`` is ``"semi"`` or ``"parametric"``.
+  array when ``sampling`` is ``"semi"`` or ``"parametric"`` (:issue:`1139`).
 
 Performance
 ~~~~~~~~~~~
