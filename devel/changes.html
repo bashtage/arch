@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+236)</title>
+        <title>Change Logs - arch v9.0.1 (+239)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+236)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+236)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+239)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+236)
+            arch v9.0.1 (+239)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+236)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+236)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+239)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+239)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+236)
+    arch v9.0.1 (+239)
   </label>
   
     <div class="md-nav__source">
@@ -1492,8 +1492,9 @@ small samples. With 50 observations and no lags, the 5% critical value changes f
 -2.30 to -2.27 with <code class="docutils literal notranslate"><span class="pre">trend=&quot;c&quot;</span></code> and from -3.22 to -3.19 with <code class="docutils literal notranslate"><span class="pre">trend=&quot;ct&quot;</span></code>. With 25
 observations, a test at 5% rejected 4.4% (<code class="docutils literal notranslate"><span class="pre">&quot;c&quot;</span></code>) and 4.3% (<code class="docutils literal notranslate"><span class="pre">&quot;ct&quot;</span></code>) of simulated
 random walks, and now rejects 5.0%. The changes are less than 0.01 from 200
-observations. The p-values do not change. Contributed by louis75aubin-prog
-(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1116">GH1116</a>).</p></li>
+observations. The critical values and p-values come from new simulations of this
+statistic, and the p-values change by less than 0.0003. Contributed by
+louis75aubin-prog (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1116">GH1116</a>).</p></li>
 <li><p>Lag selection with <code class="docutils literal notranslate"><span class="pre">method=&quot;t-stat&quot;</span></code> in <a class="reference internal" href="unitroot/generated/arch.unitroot.ADF.html#arch.unitroot.ADF" title="arch.unitroot.ADF (Python class) — Augmented Dickey-Fuller unit root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ADF</span></code></a>,
 <a class="reference internal" href="unitroot/generated/arch.unitroot.DFGLS.html#arch.unitroot.DFGLS" title="arch.unitroot.DFGLS (Python class) — Elliott, Rothenberg and Stock's (ers) GLS detrended Dickey-Fuller."><code class="xref py py-class docutils literal notranslate"><span class="pre">DFGLS</span></code></a>, <a class="reference internal" href="unitroot/generated/arch.unitroot.ZivotAndrews.html#arch.unitroot.ZivotAndrews" title="arch.unitroot.ZivotAndrews (Python class) — Zivot-Andrews structural-break unit-root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ZivotAndrews</span></code></a> and
 <a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a> uses the residual degrees of

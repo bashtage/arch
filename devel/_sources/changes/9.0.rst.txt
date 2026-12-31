@@ -84,8 +84,9 @@ Changes that alter results
   -2.30 to -2.27 with ``trend="c"`` and from -3.22 to -3.19 with ``trend="ct"``. With 25
   observations, a test at 5% rejected 4.4% (``"c"``) and 4.3% (``"ct"``) of simulated
   random walks, and now rejects 5.0%. The changes are less than 0.01 from 200
-  observations. The p-values do not change. Contributed by louis75aubin-prog
-  (:issue:`1116`).
+  observations. The critical values and p-values come from new simulations of this
+  statistic, and the p-values change by less than 0.0003. Contributed by
+  louis75aubin-prog (:issue:`1116`).
 - Lag selection with ``method="t-stat"`` in :class:`~arch.unitroot.ADF`,
   :class:`~arch.unitroot.DFGLS`, :class:`~arch.unitroot.ZivotAndrews` and
   :func:`~arch.unitroot.cointegration.engle_granger` uses the residual degrees of
