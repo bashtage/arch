@@ -1796,7 +1796,9 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
 
     Notes
     -----
-    H0 = unit root with a single structural break
+    H0 = unit root without a structural break
+
+    H1 = trend stationary with a single structural break
 
     Algorithm follows Baum (2004/2015) approximation to original
     Zivot-Andrews method. Rather than performing an autolag regression at
@@ -1847,7 +1849,7 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
         self._test_name = "Zivot-Andrews"
         self._all_stats = full(self._y.shape[0], nan)
         self._null_hypothesis = (
-            "The process contains a unit root with a single structural break."
+            "The process contains a unit root without a structural break."
         )
         self._alternative_hypothesis = "The process is trend and break stationary."
         self._validate()

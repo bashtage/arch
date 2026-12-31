@@ -736,6 +736,17 @@ def test_zivot_andrews(series_name):
     assert isinstance(za.__repr__(), str)
 
 
+def test_zivot_andrews_hypotheses():
+    # Zivot and Andrews (1992, p. 252): the null "is a unit-root process with drift
+    # that excludes any structural change". The break is only in the alternative.
+    y = np.random.default_rng(0).standard_normal(200).cumsum()
+    za = ZivotAndrews(y, lags=0)
+    null = "The process contains a unit root without a structural break."
+    assert za.null_hypothesis == null
+    assert za.alternative_hypothesis == "The process is trend and break stationary."
+    assert f"Null Hypothesis: {null}" in str(za)
+
+
 def test_zivot_andrews_error():
     series_name = "REAL_GNP"
     y = ZIVOT_ANDREWS_DATA[series_name].dropna()
