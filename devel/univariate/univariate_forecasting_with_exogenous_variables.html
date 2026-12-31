@@ -23,7 +23,7 @@
     
   
       
-        <title>Forecasting with Exogenous Regressors - arch v9.0.1 (+247)</title>
+        <title>Forecasting with Exogenous Regressors - arch v9.0.1 (+250)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+247)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+250)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+247)
+            arch v9.0.1 (+250)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+247)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+250)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+247)
+    arch v9.0.1 (+250)
   </label>
   
     <div class="md-nav__source">
@@ -1457,8 +1457,8 @@
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-array([5.29143939, 5.14571969, 5.07285985, 5.03642992, 5.01821496,
-       5.00910748, 5.00455374, 5.00227687, 5.00113844, 5.00056922])
+array([5.05130309, 5.02565154, 5.01282577, 5.00641289, 5.00320644,
+       5.00160322, 5.00080161, 5.00040081, 5.0002004 , 5.0001002 ])
 </pre></div></div>
 </div>
 <h2 id="Fitting-the-model">Fitting the model<a class="headerlink" href="#Fitting-the-model" title="Link to this heading">¶</a></h2>
@@ -1483,28 +1483,28 @@ array([5.29143939, 5.14571969, 5.07285985, 5.03642992, 5.01821496,
 ==============================================================================
 Dep. Variable:                   data   R-squared:                       0.991
 Mean Model:                      AR-X   Adj. R-squared:                  0.991
-Vol Model:                      GARCH   Log-Likelihood:               -1389.36
-Distribution:                  Normal   AIC:                           2792.72
-Method:            Maximum Likelihood   BIC:                           2827.07
+Vol Model:                      GARCH   Log-Likelihood:               -1428.03
+Distribution:                  Normal   AIC:                           2870.06
+Method:            Maximum Likelihood   BIC:                           2904.41
                                         No. Observations:                  999
 Date:                Thu, Dec 31 2026   Df Residuals:                      995
-Time:                        15:52:26   Df Model:                            4
+Time:                        15:55:52   Df Model:                            4
                                Mean Model
 ========================================================================
                  coef    std err          t      P&gt;|t|  95.0% Conf. Int.
 ------------------------------------------------------------------------
-Const          3.1759      0.161     19.718  1.498e-86 [  2.860,  3.492]
-data[1]        0.6985  3.855e-03    181.183      0.000 [  0.691,  0.706]
-x0             1.9984  2.244e-02     89.047      0.000 [  1.954,  2.042]
-x1            -2.0218  2.847e-02    -71.026      0.000 [ -2.078, -1.966]
-                               Volatility Model
-=============================================================================
-                 coef    std err          t      P&gt;|t|       95.0% Conf. Int.
------------------------------------------------------------------------------
-omega          0.0467  2.526e-02      1.851  6.421e-02 [-2.760e-03,9.625e-02]
-alpha[1]       0.0644  2.294e-02      2.808  4.989e-03    [1.945e-02,  0.109]
-beta[1]        0.8872  4.175e-02     21.251 3.226e-100      [  0.805,  0.969]
-=============================================================================
+Const          2.9818      0.151     19.716  1.574e-86 [  2.685,  3.278]
+data[1]        0.7039  3.458e-03    203.530      0.000 [  0.697,  0.711]
+x0             1.9961  2.121e-02     94.099      0.000 [  1.954,  2.038]
+x1            -2.0031  2.543e-02    -78.770      0.000 [ -2.053, -1.953]
+                             Volatility Model
+==========================================================================
+                 coef    std err          t      P&gt;|t|    95.0% Conf. Int.
+--------------------------------------------------------------------------
+omega          0.1335  3.736e-02      3.574  3.511e-04 [6.031e-02,  0.207]
+alpha[1]       0.1497  3.236e-02      4.626  3.737e-06 [8.625e-02,  0.213]
+beta[1]        0.7284  5.168e-02     14.096  3.999e-45   [  0.627,  0.830]
+==========================================================================
 
 Covariance estimator: robust
 </pre></div></div>
@@ -1613,133 +1613,133 @@ The shape is (2, 1, 10)
   <tbody>
     <tr>
       <th>990</th>
-      <td>17.311360</td>
-      <td>16.692728</td>
-      <td>15.821362</td>
-      <td>14.924053</td>
-      <td>14.097755</td>
-      <td>13.376687</td>
-      <td>12.765778</td>
-      <td>12.257212</td>
-      <td>11.838484</td>
-      <td>11.496203</td>
+      <td>-13.247656</td>
+      <td>-10.546289</td>
+      <td>-7.498752</td>
+      <td>-4.594533</td>
+      <td>-2.021766</td>
+      <td>0.172705</td>
+      <td>2.004613</td>
+      <td>3.514124</td>
+      <td>4.747855</td>
+      <td>5.750830</td>
     </tr>
     <tr>
       <th>991</th>
-      <td>14.792538</td>
-      <td>13.955346</td>
-      <td>13.322176</td>
-      <td>12.806168</td>
-      <td>12.369305</td>
-      <td>11.994340</td>
-      <td>11.672275</td>
-      <td>11.397064</td>
-      <td>11.163585</td>
-      <td>10.966994</td>
+      <td>-9.424601</td>
+      <td>-6.022367</td>
+      <td>-3.016094</td>
+      <td>-0.483858</td>
+      <td>1.594879</td>
+      <td>3.276780</td>
+      <td>4.626389</td>
+      <td>5.704314</td>
+      <td>6.563071</td>
+      <td>7.246369</td>
     </tr>
     <tr>
       <th>992</th>
-      <td>11.557331</td>
-      <td>10.760746</td>
-      <td>10.365389</td>
-      <td>10.172062</td>
-      <td>10.080276</td>
-      <td>10.039255</td>
-      <td>10.023318</td>
-      <td>10.019478</td>
-      <td>10.021189</td>
-      <td>10.025176</td>
+      <td>-2.766384</td>
+      <td>0.231629</td>
+      <td>2.363891</td>
+      <td>3.946852</td>
+      <td>5.159053</td>
+      <td>6.106879</td>
+      <td>6.857823</td>
+      <td>7.457513</td>
+      <td>7.938570</td>
+      <td>8.325372</td>
     </tr>
     <tr>
       <th>993</th>
-      <td>14.114803</td>
-      <td>14.795807</td>
-      <td>15.093765</td>
-      <td>15.056903</td>
-      <td>14.784157</td>
-      <td>14.370816</td>
-      <td>13.891412</td>
-      <td>13.397922</td>
-      <td>12.923370</td>
-      <td>12.486609</td>
+      <td>1.636919</td>
+      <td>4.310554</td>
+      <td>6.288048</td>
+      <td>7.688331</td>
+      <td>8.646040</td>
+      <td>9.280107</td>
+      <td>9.685237</td>
+      <td>9.932688</td>
+      <td>10.074165</td>
+      <td>10.146222</td>
     </tr>
     <tr>
       <th>994</th>
-      <td>23.879651</td>
-      <td>24.852917</td>
-      <td>24.405414</td>
-      <td>23.238955</td>
-      <td>21.765582</td>
-      <td>20.222156</td>
-      <td>18.739201</td>
-      <td>17.382905</td>
-      <td>16.181014</td>
-      <td>15.138881</td>
+      <td>2.520530</td>
+      <td>5.864454</td>
+      <td>8.329443</td>
+      <td>9.986477</td>
+      <td>11.005719</td>
+      <td>11.562271</td>
+      <td>11.803138</td>
+      <td>11.840464</td>
+      <td>11.754912</td>
+      <td>11.601995</td>
     </tr>
     <tr>
       <th>995</th>
-      <td>25.676677</td>
-      <td>24.791537</td>
-      <td>23.194449</td>
-      <td>21.402294</td>
-      <td>19.662615</td>
-      <td>18.083996</td>
-      <td>16.704073</td>
-      <td>15.525206</td>
-      <td>14.533223</td>
-      <td>13.707242</td>
+      <td>7.860752</td>
+      <td>11.498569</td>
+      <td>13.830010</td>
+      <td>15.105145</td>
+      <td>15.616964</td>
+      <td>15.620957</td>
+      <td>15.314063</td>
+      <td>14.837334</td>
+      <td>14.286305</td>
+      <td>13.722318</td>
     </tr>
     <tr>
       <th>996</th>
-      <td>17.784674</td>
-      <td>15.717415</td>
-      <td>14.305809</td>
-      <td>13.303373</td>
-      <td>12.568850</td>
-      <td>12.017728</td>
-      <td>11.597016</td>
-      <td>11.271887</td>
-      <td>11.018443</td>
-      <td>10.819670</td>
+      <td>10.308170</td>
+      <td>12.703026</td>
+      <td>14.102413</td>
+      <td>14.754406</td>
+      <td>14.893771</td>
+      <td>14.708811</td>
+      <td>14.337882</td>
+      <td>13.876635</td>
+      <td>13.387766</td>
+      <td>12.910045</td>
     </tr>
     <tr>
       <th>997</th>
-      <td>18.039228</td>
-      <td>16.997736</td>
-      <td>15.973900</td>
-      <td>15.033176</td>
-      <td>14.201446</td>
-      <td>13.483733</td>
-      <td>12.874525</td>
-      <td>12.363464</td>
-      <td>11.938470</td>
-      <td>11.587412</td>
+      <td>8.659730</td>
+      <td>9.176704</td>
+      <td>9.549449</td>
+      <td>9.800440</td>
+      <td>9.958627</td>
+      <td>10.050390</td>
+      <td>10.096840</td>
+      <td>10.113734</td>
+      <td>10.112300</td>
+      <td>10.100262</td>
     </tr>
     <tr>
       <th>998</th>
-      <td>14.157345</td>
-      <td>12.277368</td>
-      <td>11.003242</td>
-      <td>10.190204</td>
-      <td>9.706464</td>
-      <td>9.447049</td>
-      <td>9.334084</td>
-      <td>9.312417</td>
-      <td>9.344341</td>
-      <td>9.404882</td>
+      <td>7.089065</td>
+      <td>8.063074</td>
+      <td>9.042866</td>
+      <td>9.809311</td>
+      <td>10.330281</td>
+      <td>10.641726</td>
+      <td>10.796191</td>
+      <td>10.842598</td>
+      <td>10.819988</td>
+      <td>10.757021</td>
     </tr>
     <tr>
       <th>999</th>
-      <td>10.702830</td>
-      <td>9.688550</td>
-      <td>9.234231</td>
-      <td>9.075389</td>
-      <td>9.068756</td>
-      <td>9.136291</td>
-      <td>9.235522</td>
-      <td>9.343619</td>
-      <td>9.448706</td>
-      <td>9.545041</td>
+      <td>12.618163</td>
+      <td>13.175865</td>
+      <td>13.318174</td>
+      <td>13.208805</td>
+      <td>12.959122</td>
+      <td>12.642395</td>
+      <td>12.305065</td>
+      <td>11.975162</td>
+      <td>11.668404</td>
+      <td>11.392488</td>
     </tr>
   </tbody>
 </table>
@@ -1843,28 +1843,28 @@ np.float64(0.0)
 <div class="highlight"><pre>
                           AR-X - GARCH Model Results
 ==============================================================================
-Dep. Variable:                   data   R-squared:                       0.944
-Mean Model:                      AR-X   Adj. R-squared:                  0.944
-Vol Model:                      GARCH   Log-Likelihood:               -2295.92
-Distribution:                  Normal   AIC:                           4603.83
-Method:            Maximum Likelihood   BIC:                           4633.27
+Dep. Variable:                   data   R-squared:                       0.949
+Mean Model:                      AR-X   Adj. R-squared:                  0.949
+Vol Model:                      GARCH   Log-Likelihood:               -2319.47
+Distribution:                  Normal   AIC:                           4650.93
+Method:            Maximum Likelihood   BIC:                           4680.37
                                         No. Observations:                  999
 Date:                Thu, Dec 31 2026   Df Residuals:                      996
-Time:                        15:52:26   Df Model:                            3
+Time:                        15:55:52   Df Model:                            3
                                Mean Model
 ========================================================================
                  coef    std err          t      P&gt;|t|  95.0% Conf. Int.
 ------------------------------------------------------------------------
-Const         -6.0475      0.267    -22.692 5.380e-114 [ -6.570, -5.525]
-data[1]        0.7566  1.116e-02     67.799      0.000 [  0.735,  0.779]
-x0             1.7197  6.076e-02     28.304 3.098e-176 [  1.601,  1.839]
+Const         -6.2456      0.281    -22.238 1.473e-109 [ -6.796, -5.695]
+data[1]        0.7929  1.021e-02     77.643      0.000 [  0.773,  0.813]
+x0             1.6513  6.297e-02     26.224 1.409e-151 [  1.528,  1.775]
                              Volatility Model
 ==========================================================================
                  coef    std err          t      P&gt;|t|    95.0% Conf. Int.
 --------------------------------------------------------------------------
-omega          3.0373      2.377      1.278      0.201   [ -1.622,  7.696]
-alpha[1]       0.1014  4.580e-02      2.214  2.684e-02 [1.163e-02,  0.191]
-beta[1]        0.3809      0.438      0.870      0.384   [ -0.477,  1.239]
+omega          4.8726      1.692      2.880  3.972e-03   [  1.557,  8.188]
+alpha[1]       0.1322  4.155e-02      3.182  1.461e-03 [5.079e-02,  0.214]
+beta[1]        0.0777      0.284      0.274      0.784   [ -0.478,  0.634]
 ==========================================================================
 
 Covariance estimator: robust
@@ -1915,8 +1915,8 @@ Covariance estimator: robust
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-array([[0.80844526, 0.98168141, 1.09295686, 1.15178679, 1.20018517,
-        1.11981299, 1.17144091, 1.21117412, 1.086873  , 1.17583816]])
+array([[1.01527891, 1.25589857, 1.41903393, 1.51552171, 1.49125855,
+        1.61514648, 1.45242092, 1.42965549, 1.49532929, 1.35539284]])
 </pre></div></div>
 </div>
 <h3 id="Simulating-the-out-of-sample-x">Simulating the out-of-sample <code class="docutils literal notranslate"><span class="pre">x</span></code><a class="headerlink" href="#Simulating-the-out-of-sample-x" title="Link to this heading">¶</a></h3>
@@ -1964,8 +1964,8 @@ array([[0.80844526, 0.98168141, 1.09295686, 1.15178679, 1.20018517,
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-array([[3.00806702, 4.84574521, 6.47106416, 7.65766366, 8.40432814,
-        8.51488472, 8.63827825, 8.86596785, 8.97576839, 9.18476061]])
+array([[3.01369939, 4.80454778, 6.4703549 , 7.63662433, 8.42997003,
+        8.85837883, 8.88130132, 8.67538157, 8.84970251, 9.34675659]])
 </pre></div></div>
 </div>
 <h2 id="Conditional-Mean-Alignment-vs.-Forecast-Alignment">Conditional Mean Alignment vs. Forecast Alignment<a class="headerlink" href="#Conditional-Mean-Alignment-vs.-Forecast-Alignment" title="Link to this heading">¶</a></h2>
@@ -1990,16 +1990,16 @@ array([[3.00806702, 4.84574521, 6.47106416, 7.65766366, 8.40432814,
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 0            NaN
-1       5.774879
-2       7.272013
-3      10.627699
-4       7.304451
+1      12.356192
+2      11.127241
+3       6.770165
+4       6.294771
          ...
-995    24.960362
-996    20.140535
-997    20.028975
-998    16.079829
-999    12.765203
+995     3.862631
+996     7.364569
+997     7.652144
+998     6.227992
+999     9.742970
 Length: 1000, dtype: float64
 </pre></div></div>
 </div>
@@ -2062,23 +2062,23 @@ E[X_T\mid\mathcal{F}_{T-1}] &amp; E[X_{T+1}\mid\mathcal{F}_{T-1}] &amp; \cdots &
   <tbody>
     <tr>
       <th>0</th>
-      <td>5.774879</td>
+      <td>12.356192</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>7.272013</td>
+      <td>11.127241</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>10.627699</td>
+      <td>6.770165</td>
     </tr>
     <tr>
       <th>3</th>
-      <td>7.304451</td>
+      <td>6.294771</td>
     </tr>
     <tr>
       <th>4</th>
-      <td>4.176376</td>
+      <td>5.065597</td>
     </tr>
     <tr>
       <th>...</th>
@@ -2086,19 +2086,19 @@ E[X_T\mid\mathcal{F}_{T-1}] &amp; E[X_{T+1}\mid\mathcal{F}_{T-1}] &amp; \cdots &
     </tr>
     <tr>
       <th>995</th>
-      <td>20.140535</td>
+      <td>7.364569</td>
     </tr>
     <tr>
       <th>996</th>
-      <td>20.028975</td>
+      <td>7.652144</td>
     </tr>
     <tr>
       <th>997</th>
-      <td>16.079829</td>
+      <td>6.227992</td>
     </tr>
     <tr>
       <th>998</th>
-      <td>12.765203</td>
+      <td>9.742970</td>
     </tr>
     <tr>
       <th>999</th>
@@ -2158,23 +2158,23 @@ E[X_T\mid\mathcal{F}_{T-1}] &amp; E[X_{T+1}\mid\mathcal{F}_{T-1}] &amp; \cdots &
   <tbody>
     <tr>
       <th>0</th>
-      <td>4.776400</td>
+      <td>10.178882</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>4.113614</td>
+      <td>13.990856</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>9.767875</td>
+      <td>8.428689</td>
     </tr>
     <tr>
       <th>3</th>
-      <td>10.461006</td>
+      <td>6.795191</td>
     </tr>
     <tr>
       <th>4</th>
-      <td>5.040045</td>
+      <td>4.163219</td>
     </tr>
     <tr>
       <th>...</th>
@@ -2182,23 +2182,23 @@ E[X_T\mid\mathcal{F}_{T-1}] &amp; E[X_{T+1}\mid\mathcal{F}_{T-1}] &amp; \cdots &
     </tr>
     <tr>
       <th>995</th>
-      <td>25.901193</td>
+      <td>7.990437</td>
     </tr>
     <tr>
       <th>996</th>
-      <td>17.975550</td>
+      <td>10.427512</td>
     </tr>
     <tr>
       <th>997</th>
-      <td>18.230374</td>
+      <td>8.689752</td>
     </tr>
     <tr>
       <th>998</th>
-      <td>14.301065</td>
+      <td>7.055524</td>
     </tr>
     <tr>
       <th>999</th>
-      <td>10.855029</td>
+      <td>12.696881</td>
     </tr>
   </tbody>
 </table>
@@ -2261,16 +2261,16 @@ E[X_T\mid\mathcal{F}_{T-1}] &amp; E[X_{T+1}\mid\mathcal{F}_{T-1}] &amp; \cdots &
   <tbody>
     <tr>
       <th>999</th>
-      <td>10.855029</td>
-      <td>10.01651</td>
-      <td>9.733078</td>
-      <td>9.730117</td>
-      <td>9.861736</td>
-      <td>10.050206</td>
-      <td>10.254415</td>
-      <td>10.453184</td>
-      <td>10.636286</td>
-      <td>10.799526</td>
+      <td>12.696881</td>
+      <td>13.333798</td>
+      <td>13.553074</td>
+      <td>13.514621</td>
+      <td>13.327087</td>
+      <td>13.06246</td>
+      <td>12.767062</td>
+      <td>12.469588</td>
+      <td>12.186853</td>
+      <td>11.92783</td>
     </tr>
   </tbody>
 </table>

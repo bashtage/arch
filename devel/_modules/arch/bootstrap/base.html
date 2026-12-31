@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.bootstrap.base - arch v9.0.1 (+247)</title>
+        <title>arch.bootstrap.base - arch v9.0.1 (+250)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+247)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+250)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+247)
+            arch v9.0.1 (+250)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+247)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+250)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+247)
+    arch v9.0.1 (+250)
   </label>
   
     <div class="md-nav__source">
@@ -899,7 +899,7 @@
         <span class="k">if</span> <span class="n">extra_kwargs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">kwargs_copy</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">extra_kwargs</span><span class="p">)</span>
         <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args_copy</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs_copy</span><span class="p">)))</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_copy_statistic</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_block_size</span><span class="p">(</span><span class="n">block_size</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">integer</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span><span class="p">:</span>
@@ -942,6 +942,17 @@
 <span class="sd">    replications are stored.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">complex128</span> <span class="k">if</span> <span class="n">base</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"c"</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_copy_statistic</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Copy the values returned by func to an array with the type of the replications.</span>
+
+<span class="sd">    The data keep their type, so func can return small integers, whose differences</span>
+<span class="sd">    can overflow, or Booleans, which cannot be subtracted.</span>
+<span class="sd">    """</span>
+    <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">arr</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">_replication_dtype</span><span class="p">(</span><span class="n">arr</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_real_statistic</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1991,7 +2002,7 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_add_extra_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
             <span class="c1"># Snapshot lists, tuples, scalars and arrays before evaluating func again.</span>
-            <span class="n">base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+            <span class="n">base</span> <span class="o">=</span> <span class="n">_copy_statistic</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
         <span class="n">num_params</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">base</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">base</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">null_values</span> <span class="o">=</span> <span class="n">_broadcast_null</span><span class="p">(</span><span class="n">null</span><span class="p">,</span> <span class="n">null_arr</span><span class="p">,</span> <span class="n">num_params</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">reused</span><span class="p">:</span>
@@ -2205,7 +2216,7 @@
         <span class="k">if</span> <span class="n">base</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_add_extra_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kwargs</span><span class="p">,</span> <span class="n">extra_kwargs</span><span class="p">)</span>
             <span class="c1"># Snapshot lists, tuples, scalars and arrays before evaluating func again.</span>
-            <span class="n">base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+            <span class="n">base</span> <span class="o">=</span> <span class="n">_copy_statistic</span><span class="p">(</span><span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">real_only</span><span class="p">:</span>
             <span class="n">_check_real_statistic</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
 

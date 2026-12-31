@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+247)</title>
+        <title>Version 9 - arch v9.0.1 (+250)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+247)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+250)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+247)
+            arch v9.0.1 (+250)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+247)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+247)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+250)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+250)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+247)
+    arch v9.0.1 (+250)
   </label>
   
     <div class="md-nav__source">
@@ -909,6 +909,12 @@ processes do not use. It raised an error when <code class="docutils literal notr
 <li><p><a class="reference internal" href="../univariate/generated/arch.univariate.max_undetectable_understatement.html#arch.univariate.max_undetectable_understatement" title="arch.univariate.max_undetectable_understatement (Python function) — Maximum undetectable understatement of a VaR series."><code class="xref py py-func docutils literal notranslate"><span class="pre">max_undetectable_understatement()</span></code></a> names the argument when
 <code class="docutils literal notranslate"><span class="pre">tests</span></code> is not a sequence, and the <code class="docutils literal notranslate"><span class="pre">name</span></code> of the result of a cointegration test
 must be a string (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1138">GH1138</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">conf_int</span></code> and <code class="docutils literal notranslate"><span class="pre">pvalues</span></code> of the bootstraps compute with the values that <code class="docutils literal notranslate"><span class="pre">func</span></code>
+returns in float64. With <code class="docutils literal notranslate"><span class="pre">method=&quot;bca&quot;</span></code>, a function that returns small integers, for
+example the maximum of int8 data, could raise a <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> that the jackknife
+variance is too small, since the range of the leave-one-out values overflowed, and a
+function that returns Booleans could raise a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>. <code class="docutils literal notranslate"><span class="pre">params</span></code> is a float64
+array when <code class="docutils literal notranslate"><span class="pre">sampling</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;semi&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;parametric&quot;</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1139">GH1139</a>).</p></li>
 </ul>
 <h3 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h3>
 <ul class="simple">
