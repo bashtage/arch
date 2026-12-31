@@ -18,26 +18,24 @@ KEYS = list(TAU_STAR)
 # Mean over the 2000 simulation files engle-granger-results-trend-<trend>-NNNN.npz
 # (written by engle_granger_simulation.py in critical_values/simulation) of the 1, 5,
 # 10, 50 and 90 percentiles of the statistic with T=2000 observations, rounded to 4
-# decimals. The files divided the sum of squared residuals by T, and the percentiles
-# are multiplied by sqrt((T - 1) / T) to use T - 1, as engle_granger does. These are
-# the data that the p-value models are fit to, and are the reference for the accuracy
-# of the fitted p-values.
+# decimals. These are the data that the p-value models are fit to, and are the reference
+# for the accuracy of the fitted p-values.
 PERCENTILES = np.array([0.01, 0.05, 0.10, 0.50, 0.90])
 SIMULATED_QUANTILES = {
-    ("n", 1): [-3.3472, -2.7637, -2.4603, -1.4317, -0.2743],
-    ("n", 6): [-5.2532, -4.7099, -4.4261, -3.4581, -2.5285],
-    ("n", 11): [-6.4550, -5.9218, -5.6425, -4.6863, -3.7702],
-    ("c", 1): [-3.9019, -3.3392, -3.0465, -2.0533, -1.0085],
-    ("c", 6): [-5.5271, -4.9867, -4.7042, -3.7391, -2.8099],
-    ("c", 11): [-6.6629, -6.1310, -5.8523, -4.8970, -3.9806],
-    ("ct", 1): [-4.3352, -3.7854, -3.4998, -2.5368, -1.6027],
-    ("ct", 6): [-5.7823, -5.2447, -4.9635, -4.0023, -3.0792],
-    ("ct", 11): [-6.8623, -6.3313, -6.0531, -5.0991, -4.1840],
-    ("ctt", 1): [-4.7029, -4.1605, -3.8788, -2.9292, -2.0294],
-    ("ctt", 6): [-6.0255, -5.4902, -5.2103, -4.2532, -3.3365],
-    ("ctt", 11): [-7.0557, -6.5258, -6.2480, -5.2954, -4.3818],
+    ("n", 1): [-3.3475, -2.7637, -2.4603, -1.4317, -0.2743],
+    ("n", 6): [-5.2531, -4.7099, -4.4261, -3.4581, -2.5284],
+    ("n", 11): [-6.4548, -5.9217, -5.6425, -4.6862, -3.7701],
+    ("c", 1): [-3.9018, -3.3392, -3.0466, -2.0533, -1.0086],
+    ("c", 6): [-5.5274, -4.9867, -4.7043, -3.7391, -2.8097],
+    ("c", 11): [-6.6632, -6.1311, -5.8523, -4.8970, -3.9805],
+    ("ct", 1): [-4.3353, -3.7855, -3.4999, -2.5369, -1.6028],
+    ("ct", 6): [-5.7822, -5.2446, -4.9635, -4.0023, -3.0792],
+    ("ct", 11): [-6.8623, -6.3313, -6.0531, -5.0992, -4.1840],
+    ("ctt", 1): [-4.7026, -4.1604, -3.8786, -2.9291, -2.0293],
+    ("ctt", 6): [-6.0255, -5.4902, -5.2102, -4.2532, -3.3364],
+    ("ctt", 11): [-7.0554, -6.5257, -6.2479, -5.2953, -4.3817],
 }
-# The largest error seen is 2.7e-5 for the 1, 5 and 10 percentiles and 2.0e-3 for the
+# The largest error seen is 1.7e-5 for the 1, 5 and 10 percentiles and 2.8e-3 for the
 # 50 and 90 percentiles
 ATOL = np.array([1e-4, 1e-4, 1e-4, 4e-3, 4e-3])
 
