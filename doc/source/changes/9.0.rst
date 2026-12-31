@@ -95,6 +95,16 @@ Changes that alter results
   2,000 simulated random walks with 30 observations and a constant, the largest lag
   considered was selected 24.8% of the time, and is now selected 10.7% of the time. The
   other methods do not change. Contributed by casafeng (:issue:`1123`).
+- The p-values and critical values of :class:`~arch.unitroot.ZivotAndrews` come from new
+  simulations, with 20,000,000 replications instead of 100,000. The smallest quantiles
+  were wrong with ``trend="t"`` and ``trend="ct"``. The 0.1% quantile with ``trend="t"``
+  was -13.88 and is now -5.51, so a statistic of -6 had a p-value of 0.0035 instead of
+  0.0001. The 1% critical value with ``trend="t"`` changes from -5.03 to -4.90. With 500
+  observations and no lags, a test at 1% rejected 0.7% of 400,000 simulated random
+  walks, and now rejects 1.1%. The other critical values change by less than 0.03. The
+  p-values up to 0.10 change by less than 0.007, and larger ones by up to 0.05 with
+  ``trend="c"`` and 0.02 with the others. The statistics do not change. The simulations
+  use the default ``trim=0.15``. Contributed by Krrisha Patel (:issue:`1135`).
 - Refitting a model that was created with ``rescale=True`` chose the scale from
   residuals in the units of the previous fit and applied it to the original data. This
   affects models that are estimated more than once on different samples, for example

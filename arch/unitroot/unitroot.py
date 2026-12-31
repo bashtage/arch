@@ -1809,6 +1809,9 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
 
     No attempt has been made to characterize the size/power trade-off.
 
+    The p-values and critical values are simulated with trim=0.15 and no lags.
+    They are approximate for other values of trim.
+
     Based on the description in Zivot and Andrews [3]_. See [2]_ for
     a general discussion of unit root tests. Code tested against Baum [1]_.
 
