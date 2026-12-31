@@ -22,10 +22,10 @@ TRENDS = ["c", "ct"]
 # reference for the accuracy of the fitted p-values.
 PERCENTILES = np.array([0.01, 0.05, 0.10, 0.50, 0.90])
 SIMULATED_QUANTILES = {
-    "c": [-2.5767, -1.9525, -1.6294, -0.5198, 0.8639],
-    "ct": [-3.4171, -2.8558, -2.5676, -1.6297, -0.8062],
+    "c": [-2.5761, -1.9522, -1.6290, -0.5197, 0.8637],
+    "ct": [-3.4162, -2.8551, -2.5671, -1.6293, -0.8060],
 }
-# The largest error seen is 9.4e-5 for the 1, 5 and 10 percentiles and 6.5e-3 for the
+# The largest error seen is 1.2e-4 for the 1, 5 and 10 percentiles and 6.6e-3 for the
 # 50 and 90 percentiles
 ATOL = np.array([1.5e-4, 1.5e-4, 1.5e-4, 1e-2, 1e-2])
 

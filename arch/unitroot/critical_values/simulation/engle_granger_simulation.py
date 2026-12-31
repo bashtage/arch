@@ -162,22 +162,22 @@ if __name__ == "__main__":
     ncpu = cpu_count() - 1 if ncpu is None else ncpu
     print(f"Running on {ncpu} CPUs")
     entropy_bits = [
-        41526,
-        18062,
-        18883,
-        25265,
-        56208,
-        23325,
-        29606,
-        40099,
-        9776,
-        46303,
-        6333,
-        15881,
-        63110,
-        6022,
-        61267,
-        56526,
+        30563,
+        29781,
+        27664,
+        17773,
+        63689,
+        45575,
+        42015,
+        45634,
+        49097,
+        29318,
+        7636,
+        56680,
+        64501,
+        22706,
+        27374,
+        28318,
     ]
     entropy = sum(bits << (16 * i) for i, bits in enumerate(entropy_bits))
     seq = SeedSequence(entropy)
