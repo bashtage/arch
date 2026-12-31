@@ -383,6 +383,12 @@ Bug fixes
 - :func:`~arch.univariate.max_undetectable_understatement` names the argument when
   ``tests`` is not a sequence, and the ``name`` of the result of a cointegration test
   must be a string (:issue:`1138`).
+- ``conf_int`` and ``pvalues`` of the bootstraps compute with the values that ``func``
+  returns in float64. With ``method="bca"``, a function that returns small integers, for
+  example the maximum of int8 data, could raise a ``RuntimeError`` that the jackknife
+  variance is too small, since the range of the leave-one-out values overflowed, and a
+  function that returns Booleans could raise a ``TypeError``. ``params`` is a float64
+  array when ``sampling`` is ``"semi"`` or ``"parametric"``.
 
 Performance
 ~~~~~~~~~~~
