@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot.cointegration - arch v9.0.1 (+305)</title>
+        <title>arch.unitroot.cointegration - arch v9.0.1 (+307)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+305)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+305)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+307)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+307)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+305)
+            arch v9.0.1 (+307)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+305)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+305)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+307)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+307)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+305)
+    arch v9.0.1 (+307)
   </label>
   
     <div class="md-nav__source">
@@ -1109,6 +1109,11 @@
 <span class="sd">    the largest lag and lead under consideration. The selected model is</span>
 <span class="sd">    then fitted on all observations available for its orders.</span>
 
+<span class="sd">    If max_lag or max_lead is None, it is :math:`12 (T/100)^{1/4}` rounded up,</span>
+<span class="sd">    where T is the number of observations, or the largest smaller value that</span>
+<span class="sd">    leaves at least two observations for each parameter of the largest model in</span>
+<span class="sd">    the search.</span>
+
 <span class="sd">    The information criterion has the form</span>
 
 <span class="sd">    .. math::</span>
@@ -1242,10 +1247,17 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_order_limits</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Return the largest lag and lead used to form the estimation sample."""</span>
-        <span class="n">nobs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">default</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="mf">12.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">/</span> <span class="mi">100</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">4</span><span class="p">)))</span>
+        <span class="n">nobs</span><span class="p">,</span> <span class="n">num_x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_x</span><span class="o">.</span><span class="n">shape</span>
         <span class="n">lag</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lag</span>
         <span class="n">lead</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lead</span>
+        <span class="c1"># The largest lag + lead that leaves 2 observations for each parameter of the</span>
+        <span class="c1"># largest model, both counted as in _check_inputs, less the order that is given</span>
+        <span class="n">limit</span> <span class="o">=</span> <span class="n">nobs</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">num_x</span> <span class="o">+</span> <span class="n">_TREND_TERMS</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">])</span>
+        <span class="n">limit</span> <span class="o">=</span> <span class="n">limit</span> <span class="o">//</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">num_x</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="p">(</span><span class="n">lag</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-</span> <span class="p">(</span><span class="n">lead</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">lag</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">lead</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">limit</span> <span class="o">//=</span> <span class="mi">2</span>
+        <span class="n">default</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="mf">12.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">/</span> <span class="mi">100</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">4</span><span class="p">)))</span>
+        <span class="n">default</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">default</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">limit</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
         <span class="k">return</span> <span class="p">(</span><span class="n">default</span> <span class="k">if</span> <span class="n">lag</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">lag</span><span class="p">,</span> <span class="n">default</span> <span class="k">if</span> <span class="n">lead</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">lead</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_leads_and_lags</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>

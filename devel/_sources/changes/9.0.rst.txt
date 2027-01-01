@@ -213,6 +213,17 @@ Changes that alter results
   after differencing and accounting for lags and leads. Previously the search could
   select a model that fit the comparison sample exactly. Reduce ``max_lag`` or
   ``max_lead`` to use a smaller search. Contributed by JohnDReynolds (:issue:`1076`).
+- The default ``max_lag`` and ``max_lead`` of
+  :class:`~arch.unitroot.cointegration.DynamicOLS` are smaller in short samples, so
+  that the largest model in the search has at least two observations for each
+  parameter. They did not depend on the number of regressors. With a constant and one,
+  two or three regressors, the default search included models with at least as many
+  parameters as observations in samples of up to 44, 78 or 112 observations, and mostly
+  selected a nearly saturated model in samples that were slightly longer. In 200
+  simulated samples of 80 observations with two regressors, the root mean squared error
+  of the first coefficient was 3.1, and is now 0.06. Results do not change in samples
+  of at least 79, 151 or 225 observations, or when both orders or their maximums are
+  given.
 
 Bug fixes
 ~~~~~~~~~
