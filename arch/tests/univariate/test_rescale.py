@@ -3,7 +3,8 @@ from numpy.testing import assert_allclose
 import pandas as pd
 import pytest
 
-from arch.univariate import ARX, GARCH, Normal, ZeroMean
+from arch.data import sp500
+from arch.univariate import ARX, GARCH, Normal, ZeroMean, arch_model
 
 
 @pytest.fixture(scope="module")
@@ -79,3 +80,29 @@ def test_rescale_refit_window(amplitude, scale):
     forecast = result.forecast()
     assert_allclose(forecast.mean.iloc[-1, 0], params[0] + params[1] * window[-1])
     assert_allclose(forecast.variance.iloc[-1, 0], sigma2)
+
+
+@pytest.mark.parametrize("cov_type", ["robust", "classic"])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {},
+        {"mean": "AR", "lags": 1, "o": 1, "dist": "t"},
+        {"mean": "HAR", "lags": [1, 5], "vol": "HARCH", "p": [1, 5, 22]},
+    ],
+    ids=["garch", "ar-gjr-t", "har-harch"],
+)
+def test_decimal_returns(kwargs, cov_type):
+    # The optimizer stopped far from the optimum with data in decimals, and the
+    # standard errors were wrong by orders of magnitude
+    y = sp500.load()["Adj Close"].pct_change().dropna()
+    percent = arch_model(100 * y, **kwargs).fit(disp="off", cov_type=cov_type)
+    res = arch_model(y, rescale=False, **kwargs).fit(disp="off", cov_type=cov_type)
+    assert res.convergence_flag == 0
+    llf = percent.loglikelihood + percent.nobs * np.log(100)
+    assert_allclose(res.loglikelihood, llf, rtol=0, atol=1e-3)
+    units = pd.Series(1.0, index=percent.params.index)
+    units.iloc[0] = 100.0
+    units["omega"] = 100.0**2
+    assert_allclose(units * res.params, percent.params, rtol=5e-3, atol=1e-4)
+    assert_allclose(units * res.std_err, percent.std_err, rtol=5e-3)
