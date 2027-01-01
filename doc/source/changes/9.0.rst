@@ -75,6 +75,16 @@ Changes that alter results
   ``trend="n"``, and there is no option to restore the previous values. Results with
   ``trend="c"``, the default, ``debiased=False`` or ``overlap=False`` do not change.
   Contributed by QuantIntellect (:issue:`1043`).
+- :class:`~arch.unitroot.VarianceRatio` with ``overlap=False`` now uses ``robust``. It
+  was ignored, so the variance of the statistic was the homoskedastic one although
+  ``robust=True`` is the default, and the test rejected a random walk too often when the
+  increments are heteroskedastic. In 2,000 simulated random walks of 2,000 increments
+  that follow a GARCH(1,1) with Student's t errors, a test at 5% rejected 23.2%, 22.6%
+  and 21.2% of them with ``lags`` of 2, 5 and 10, and now rejects 4.5%, 5.4% and 5.3%.
+  With independent normal increments it rejects 5.0% to 5.9% before and after. ``stat``
+  and ``pvalue`` change with ``overlap=False``, and ``robust=False`` gives the previous
+  values. ``vr`` and the results with ``overlap=True``, the default, do not change.
+  Contributed by louis75aubin-prog (:issue:`1143`).
 - The critical values of :class:`~arch.unitroot.DFGLS`, which ``mackinnoncrit`` returns
   with ``dist_type="dfgls"``, are now those of the t-statistic that the test computes.
   The simulation divided the sum of squared residuals by the number of observations in
