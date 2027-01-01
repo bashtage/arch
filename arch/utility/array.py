@@ -270,7 +270,7 @@ def _object_values(
     # NumPy casts a string that contains a number, such as "1.5", to the number, but
     # strings are not numbers, as they are not in an array of strings
     is_text = np.frompyfunc(lambda v: isinstance(v, (str, bytes)), 1, 1)(values)
-    if np.any(is_text.astype(bool)):
+    if np.any(is_text):
         raise TypeError(
             f"{name} must contain real numbers that can be converted to float64; "
             f"got strings in {source} ({type(x).__name__})"
@@ -285,7 +285,7 @@ def _object_values(
             f"({exc})."
         ) from exc
     if not np.any(as_complex.imag):
-        return np.ascontiguousarray(as_complex.real)
+        return as_complex.real.copy()
     if not allow_complex:
         raise TypeError(
             f"{name} must contain real numbers that can be converted to float64; "
