@@ -4711,8 +4711,9 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         to lie in (0.05, 4.0).
     common_asym : bool, optional
         Restrict all asymmetry terms to share the same asymmetry
-        parameter. If False (default), then there are no restrictions
-        on the ``o`` asymmetry parameters.
+        parameter, which is named "gamma". If False (default), each of the
+        ``o`` asymmetry parameters is estimated separately. Has no effect when
+        ``o`` is 0.
 
     Raises
     ------
@@ -4794,7 +4795,12 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
     @property
     def common_asym(self) -> bool:
-        """The value of delta in the model. NaN is delta is estimated."""
+        """
+        Whether the asymmetry terms share a single parameter.
+
+        False if ``o`` is 0, even if ``common_asym=True`` was used to create
+        the model.
+        """
         return self._common_asym
 
     def _repack_parameters(self, parameters: Float64Array1D) -> Float64Array1D:
