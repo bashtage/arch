@@ -3269,7 +3269,11 @@ def arch_model(
     q : int, optional
         Lag order of lagged volatility or equivalent.  Must be at least 0.
     power : float, optional
-        Power to use with GARCH and related models.  Must be finite and positive.
+        Power to use when vol is 'garch' or 'figarch', where it must be finite
+        and positive.  Ignored for every other vol.  The 'aparch' and 'fiaparch'
+        models estimate their power, which can only be fixed by using the
+        ``delta`` argument of :class:`~arch.univariate.APARCH` or
+        :class:`~arch.univariate.FIAPARCH`.
     dist : str, optional
         Name of the error distribution.  Not case sensitive.  Currently
         supported options are:
