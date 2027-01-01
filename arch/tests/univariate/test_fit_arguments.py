@@ -6,7 +6,16 @@ from numpy.testing import assert_allclose
 import pandas as pd
 import pytest
 
-from arch.univariate import ARX, GARCH, ConstantMean, FixedVariance, MAMean, arch_model
+import arch.data.sp500
+from arch.univariate import (
+    ARX,
+    EGARCH,
+    GARCH,
+    ConstantMean,
+    FixedVariance,
+    MAMean,
+    arch_model,
+)
 from arch.utility.exceptions import ConvergenceWarning, StartingValueWarning
 
 
@@ -69,6 +78,14 @@ def test_valid_starting_values_used(returns):
         disp="off", starting_values=sv, options={"maxiter": 0}, show_warning=False
     )
     assert_allclose(res.params, sv)
+
+
+def test_failed_optimizer_returns_best_iterate():
+    # The optimizer fails for this sample after it leaves the region of the optimum
+    sp500 = 100 * arch.data.sp500.load()["Adj Close"].pct_change().dropna()
+    mod = ConstantMean(sp500.iloc[750:1750], volatility=EGARCH(2, 2, 2))
+    res = mod.fit(disp="off", show_warning=False)
+    assert res.loglikelihood > -1400
 
 
 def test_invalid_starting_values_fit_matches_default_fit(returns):

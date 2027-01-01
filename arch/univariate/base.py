@@ -1303,8 +1303,21 @@ class ARCHModel(metaclass=ABCMeta):
 
         scale = self._parameter_scale(sv, resids, backcast, var_bounds)
 
+        # The best iterate, which is returned if the optimizer fails after
+        # it moves away from it
+        best: list[Any] = [np.inf, sv / scale]
+        evaluated: dict[bytes, float] = {}
+
         def func(x: Float64Array1D, *args: Any) -> float:
-            return self._loglikelihood(x * scale, *args)
+            llf = evaluated[x.tobytes()] = self._loglikelihood(x * scale, *args)
+            return llf
+
+        def callback(x: Float64Array1D) -> None:
+            llf = evaluated.get(x.tobytes(), np.inf)
+            evaluated.clear()
+            if llf < best[0]:
+                best[:] = llf, x.copy()
+            _callback(x)
 
         args = (sigma2, backcast, var_bounds)
         ineq_constraints = constraint(a * scale, b)
@@ -1326,10 +1339,12 @@ class ARCHModel(metaclass=ABCMeta):
                 bounds=np.asarray(bounds, dtype=float) / scale[:, None],
                 constraints=ineq_constraints,
                 tol=tol,
-                callback=_callback,
+                callback=callback,
                 options=options,
             )
 
+        if opt.status != 0 and best[0] < opt.fun:
+            opt.fun, opt.x = best
         if opt.status != 0 and show_warning:
             warnings.warn(
                 convergence_warning.format(code=opt.status, string_message=opt.message),
