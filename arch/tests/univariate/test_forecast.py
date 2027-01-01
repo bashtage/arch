@@ -1616,3 +1616,12 @@ def test_forecast_clears_fit_backcast(mean, clear):
     variance = model.forecast(params, **kwargs).variance
     expected = expected_model.forecast(params, **kwargs).variance
     assert_allclose(variance, expected)
+
+
+@pytest.mark.parametrize("mean", [ConstantMean, MAMean])
+def test_forecast_pickled_with_9_0(mean):
+    res = mean(SP500, volatility=GARCH()).fit(disp="off")
+    expected = res.forecast(horizon=2).variance
+    # Models that were pickled with 9.0 do not have this attribute
+    del res.model.__dict__["_fit_backcast"]
+    assert_allclose(res.forecast(horizon=2).variance, expected)

@@ -313,6 +313,9 @@ class ARCHModel(metaclass=ABCMeta):
     # Whether the r-squared is centered, that is computed from the deviations of y
     # from its mean. Mean models without a constant use the uncentered r-squared.
     _r2_centered: bool = True
+    # Backcast passed to fit, which forecasts must continue from. Set in the class
+    # since models pickled with arch 9.0 do not have it.
+    _fit_backcast: float | Float64Array1D | None = None
 
     def __init__(
         self,
@@ -349,8 +352,6 @@ class ARCHModel(metaclass=ABCMeta):
         self.scale: float = 1.0
 
         self._backcast: float | Float64Array1D | None = None
-        # Backcast passed to fit, which forecasts must continue from
-        self._fit_backcast: float | Float64Array1D | None = None
         self._var_bounds: Float64Array | None = None
 
         volatility = check_instance(
@@ -2371,7 +2372,8 @@ class ARCHModelFixedResult(_SummaryRepr):
             plot_fn = _plot_date
         x_values = np.array(plot_index)
         if plot_mean:
-            y_values = np.asarray(self._dep_var)
+            # The forecasts are in the units of the rescaled data
+            y_values = self.model.scale * np.asarray(self._dep_var)
         else:
             y_values = np.asarray(self.conditional_volatility)
 

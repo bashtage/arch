@@ -286,6 +286,9 @@ Bug fixes
 - Fixed forecasts from :class:`~arch.univariate.HARCH` when the sample is shorter than
   the largest lag, for example with ``first_obs=-10``. Most of these sample sizes raised
   a ``ValueError``. Contributed by yinbowen-dc (:issue:`1090`).
+- Results pickled with 9.0 can be used to forecast. They do not contain the ``backcast``
+  passed to ``fit``, which ``forecast`` now uses, and so the default backcast is used,
+  as in 9.0.
 - Fixed the simulator of :class:`~arch.univariate.SkewStudent`, which raised a
   ``ValueError`` for ``eta`` below 2.05 or above 300, although these are valid
   parameters, and an ``AssertionError`` for ``size=()``. Contributed by yinbowen-dc
@@ -297,6 +300,10 @@ Bug fixes
   ``horizon`` steps ends inside the sample, for example with ``start=-5`` and the
   default ``horizon`` of 10. The data are now plotted without forecasts. Contributed by
   yinbowen-dc (:issue:`1108`).
+- ``hedgehog_plot`` with ``plot_type="mean"`` plots the data in the units of the
+  forecasts when the model has rescaled the data. With decimal returns and
+  ``rescale=True``, the data were plotted in the original units, and the forecasts,
+  which use the rescaled data, were 100 times larger.
 - Fixed ``simulate`` with a vector ``initial_value`` in ARCH, GARCH, EGARCH, HARCH,
   APARCH and NGARCH. When ``nobs + burn`` was smaller than the largest lag, assigning
   the full vector to the shorter path raised a broadcasting error. The simulation now
@@ -314,6 +321,12 @@ Bug fixes
   :class:`~arch.univariate.HARX` and :class:`~arch.univariate.ARCHInMean`, which raised
   an error when ``nobs + burn`` was smaller than the largest lag. Contributed by
   yinbowen-dc (:issue:`1093`).
+- :class:`~arch.univariate.ARCHInMean` raises a ``ValueError`` that names the volatility
+  process when it cannot be used, which is the case for
+  :class:`~arch.univariate.ConstantVariance`, the default,
+  :class:`~arch.univariate.FixedVariance` and :class:`~arch.univariate.APARCH`. A
+  ``NotImplementedError`` with the message "Subclasses may optionally implement" was
+  raised. ``updateable`` of these processes is now False.
 - Fixed :class:`~arch.unitroot.VarianceRatio` for data with changes larger than about
   1e75 or smaller than about 1e-79, which raised an ``InfeasibleTestException``.
   Contributed by yinbowen-dc (:issue:`1095`).
