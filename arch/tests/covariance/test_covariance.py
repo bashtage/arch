@@ -322,6 +322,13 @@ def test_kernel_estimators():
     assert ZeroLag not in KERNEL_ESTIMATORS.values()
 
 
+@pytest.mark.parametrize("cls", [*ESTIMATORS, ZeroLag])
+def test_estimator_name(cls: type[CovarianceEstimator]):
+    cov = cls(np.arange(10.0))
+    assert cov.name == cls.__name__
+    assert str(cov).startswith(f"Kernel: {cls.__name__}\n")
+
+
 @pytest.mark.parametrize(
     ("name", "expected"),
     [

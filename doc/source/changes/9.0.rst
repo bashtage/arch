@@ -76,6 +76,16 @@ Changes that alter results
   ``trend="n"``, and there is no option to restore the previous values. Results with
   ``trend="c"``, the default, ``debiased=False`` or ``overlap=False`` do not change.
   Contributed by QuantIntellect (:issue:`1043`).
+- :class:`~arch.unitroot.VarianceRatio` with ``overlap=False`` now uses ``robust``. It
+  was ignored, so the variance of the statistic was the homoskedastic one although
+  ``robust=True`` is the default, and the test rejected a random walk too often when the
+  increments are heteroskedastic. In 2,000 simulated random walks of 2,000 increments
+  that follow a GARCH(1,1) with Student's t errors, a test at 5% rejected 23.2%, 22.6%
+  and 21.2% of them with ``lags`` of 2, 5 and 10, and now rejects 4.5%, 5.4% and 5.3%.
+  With independent normal increments it rejects 5.0% to 5.9% before and after. ``stat``
+  and ``pvalue`` change with ``overlap=False``, and ``robust=False`` gives the previous
+  values. ``vr`` and the results with ``overlap=True``, the default, do not change.
+  Contributed by louis75aubin-prog (:issue:`1143`).
 - The critical values of :class:`~arch.unitroot.DFGLS`, which ``mackinnoncrit`` returns
   with ``dist_type="dfgls"``, are now those of the t-statistic that the test computes.
   The simulation divided the sum of squared residuals by the number of observations in
@@ -341,6 +351,10 @@ Bug fixes
 - Improved the accuracy of the weights of
   :class:`~arch.covariance.kernel.QuadraticSpectral` when ``bandwidth`` is very large,
   about 1,000,000 or more. Contributed by Chorispora (:issue:`1069`).
+- The ``name`` of the covariance estimators in :mod:`arch.covariance.kernel` and of
+  :class:`~arch.covariance.var.PreWhitenedRecolored` was empty, so ``str`` and ``repr``
+  showed ``Kernel:`` with nothing after it. It is now the name of the class, for example
+  ``Bartlett``.
 - Mean models with regressors accept a one-element NumPy array for ``x`` when ``y`` has
   one observation. An ``IndexError`` was raised. Contributed by yinbowen-dc
   (:issue:`1081`).
@@ -424,12 +438,20 @@ Bug fixes
 - The ``distribution_order`` of :func:`~arch.unitroot.cointegration.engle_granger` did
   not count ``y``, and was too small by 1. The statistic, p-value and critical values
   were correct and do not change. Contributed by resenorlando (:issue:`1122`).
+- The null hypothesis of :class:`~arch.unitroot.ZivotAndrews`, which
+  ``null_hypothesis`` returns and ``summary`` shows, said that the process contains a
+  unit root with a single structural break. The null is a unit root without a structural
+  break, and the break is only in the alternative. Only the text changes. Contributed by
+  resenorlando (:issue:`1145`).
 - ``conf_int`` of the bootstraps only calls ``std_err_func`` when ``method`` is
   ``"studentized"``. The other methods called it in every replication and did not use
   the result, and so an error in ``std_err_func`` stopped them. The intervals do not
   change. Contributed by Gavin-Meng (:issue:`1125`).
 - :class:`~arch.univariate.HARX` accepts ``lags=0`` with ``use_rotated=True``. An
   ``IndexError`` was raised. Contributed by Gavin-Meng (:issue:`1126`).
+- A one-element array of dtype object is accepted as data, as an array with more
+  elements is. An ``AttributeError`` was raised. Contributed by 0xKattyEye
+  (:issue:`1127`).
 - :func:`~arch.unitroot.cointegration.engle_granger`,
   :func:`~arch.unitroot.cointegration.phillips_ouliaris`,
   :class:`~arch.unitroot.cointegration.DynamicOLS`,
@@ -438,6 +460,11 @@ Bug fixes
   ``y`` when ``x`` is a pandas object whose index is not the default, for example dates.
   ``y`` now uses the index of ``x``. A ``ValueError`` was raised. Contributed by
   Gavin-Meng (:issue:`1129`).
+- :class:`~arch.unitroot.cointegration.DynamicOLS` named the contemporaneous difference
+  of a regressor ``x1`` ``D.D.x1.LEAD0`` in ``full_params``, ``full_cov`` and the
+  summary with ``full=True``. It is now ``D.x1``, next to ``D.x1.LAG1`` and
+  ``D.x1.LEAD1``. Code that selects this term by name must change. The estimates do not
+  change.
 - ``subset`` of :class:`~arch.bootstrap.SPA` accepts a column (k by 1) for ``selector``,
   for example a DataFrame with one column. ``compute`` raised an error after it. Other
   shapes that are not 1-d, such as a row, raise a ``ValueError`` in ``subset``.
@@ -511,6 +538,23 @@ Documentation and maintenance
   Clarified the default origin after appending data and the earliest
   permitted origin. Contributed by israelcervantes31416 (:issue:`1056`).
 
+Compatibility
+~~~~~~~~~~~~~
+- 9.1 supports the same versions of Python, 3.10 to 3.15, and the same minimum versions
+  of the dependencies as 9.0.
+- 9.1 is the last release that supports Python 3.10 and NumPy 1.x. The next release,
+  10.0, will require a newer Python and NumPy 2, and will raise the other minimum
+  versions accordingly.
+
+Contributors
+~~~~~~~~~~~~
+- Thanks to the contributors to this release: 0xKattyEye, atarutin, bycorekci, casafeng,
+  cgn2shs, chang-pro, Chorispora, CodingSelim, Cyber-Marty, Eoin-Houstoun, Fzufixer,
+  imeerkhurram, israelcervantes31416, jackiectl2, JohnDReynolds, krrishapatel,
+  leninworld, louis75aubin-prog, LuYuan-Zjyy, QuantIntellect, resenorlando,
+  saanvimundra, sarthakguptaquant, Sid3548, Swapnil-byte-798, wavebyrd, WeiLiuu,
+  yinbowen-dc, yqia03 and yuanshane76-lang.
+
 Release 9.0 (November 11, 2026)
 ===============================
 
@@ -561,7 +605,7 @@ Highlights
   ``float64``. Some calls that were accepted by earlier versions now raise. See
   "Backward-incompatible changes".
 - Python 3.10 to 3.15 are supported, with wheels for each of them. Wheels for Windows
-  on ARM (ARM64) are new, for Python 3.13 to 3.15. 9.0 is the last release that
+  on ARM (ARM64) are new, for Python 3.13 to 3.15. 9.1 is the last release that
   supports Python 3.10 and NumPy 1.x.
 
 New features
@@ -1875,7 +1919,7 @@ Compatibility
 ~~~~~~~~~~~~~
 - Python 3.10 to 3.15 are supported, and wheels are available for Linux (manylinux on
   x86-64 and aarch64, and musllinux on x86-64), Windows (AMD64) and macOS (arm64 and
-  x86-64) for each of them, and for Windows on ARM (ARM64) for Python 3.13 to 3.15. 9.0
+  x86-64) for each of them, and for Windows on ARM (ARM64) for Python 3.13 to 3.15. 9.1
   is the last release that supports Python 3.10 and NumPy 1.x. Later releases will
   raise the other minimum versions accordingly.
 - Wheels for Windows on ARM (ARM64) are new. They start at Python 3.13, the first

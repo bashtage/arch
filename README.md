@@ -211,8 +211,9 @@ that arch will work with older versions.
 - statsmodels (0.13.1+)
 - matplotlib (3+), optional
 
-arch 9.0 is the last release that supports Python 3.10 and NumPy 1.x. Later
-releases will raise the other minimum versions accordingly.
+arch 9.1 is the last release that supports Python 3.10 and NumPy 1.x. The next
+release, 10.0, will require a newer Python and NumPy 2, and will raise the other
+minimum versions accordingly.
 
 
 ### Optional Requirements

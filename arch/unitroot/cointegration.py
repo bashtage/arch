@@ -679,7 +679,7 @@ class DynamicOLS:
                 [f"D.{c}.{typ}{abs(lag)}" for c in lag_data.columns]
             )
             if lag == 0:
-                lag_data.columns = pd.Index([f"D.{c}" for c in lag_data.columns])
+                lag_data.columns = pd.Index([f"D.{c}" for c in delta_x.columns])
             data.append(lag_data)
         data_df: pd.DataFrame = pd.concat(data, axis=1).dropna()
         lhs, rhs = data_df.iloc[:, :1], data_df.iloc[:, 1:]

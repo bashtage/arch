@@ -1221,7 +1221,7 @@ class DFGLS(UnitRootTest, metaclass=AbstractDocStringInheritor):
     >>> print(f"{dfgls.stat:0.4f}")
     -2.9036
     >>> print(f"{dfgls.pvalue:0.4f}")
-    0.0442
+    0.0441
     """
 
     def __init__(
