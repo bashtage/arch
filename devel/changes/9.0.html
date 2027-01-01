@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+307)</title>
+        <title>Version 9 - arch v9.0.1 (+316)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+307)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+307)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+316)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+316)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+307)
+            arch v9.0.1 (+316)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+307)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+307)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+316)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+316)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+307)
+    arch v9.0.1 (+316)
   </label>
   
     <div class="md-nav__source">
@@ -598,6 +598,16 @@ simulated Gaussian random walks with <code class="docutils literal notranslate">
 <code class="docutils literal notranslate"><span class="pre">trend=&quot;n&quot;</span></code>, and there is no option to restore the previous values. Results with
 <code class="docutils literal notranslate"><span class="pre">trend=&quot;c&quot;</span></code>, the default, <code class="docutils literal notranslate"><span class="pre">debiased=False</span></code> or <code class="docutils literal notranslate"><span class="pre">overlap=False</span></code> do not change.
 Contributed by QuantIntellect (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1043">GH1043</a>).</p></li>
+<li><p><a class="reference internal" href="../unitroot/generated/arch.unitroot.VarianceRatio.html#arch.unitroot.VarianceRatio" title="arch.unitroot.VarianceRatio (Python class) — Variance Ratio test of a random walk."><code class="xref py py-class docutils literal notranslate"><span class="pre">VarianceRatio</span></code></a> with <code class="docutils literal notranslate"><span class="pre">overlap=False</span></code> now uses <code class="docutils literal notranslate"><span class="pre">robust</span></code>. It
+was ignored, so the variance of the statistic was the homoskedastic one although
+<code class="docutils literal notranslate"><span class="pre">robust=True</span></code> is the default, and the test rejected a random walk too often when the
+increments are heteroskedastic. In 2,000 simulated random walks of 2,000 increments
+that follow a GARCH(1,1) with Student’s t errors, a test at 5% rejected 23.2%, 22.6%
+and 21.2% of them with <code class="docutils literal notranslate"><span class="pre">lags</span></code> of 2, 5 and 10, and now rejects 4.5%, 5.4% and 5.3%.
+With independent normal increments it rejects 5.0% to 5.9% before and after. <code class="docutils literal notranslate"><span class="pre">stat</span></code>
+and <code class="docutils literal notranslate"><span class="pre">pvalue</span></code> change with <code class="docutils literal notranslate"><span class="pre">overlap=False</span></code>, and <code class="docutils literal notranslate"><span class="pre">robust=False</span></code> gives the previous
+values. <code class="docutils literal notranslate"><span class="pre">vr</span></code> and the results with <code class="docutils literal notranslate"><span class="pre">overlap=True</span></code>, the default, do not change.
+Contributed by louis75aubin-prog (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1143">GH1143</a>).</p></li>
 <li><p>The critical values of <a class="reference internal" href="../unitroot/generated/arch.unitroot.DFGLS.html#arch.unitroot.DFGLS" title="arch.unitroot.DFGLS (Python class) — Elliott, Rothenberg and Stock's (ers) GLS detrended Dickey-Fuller."><code class="xref py py-class docutils literal notranslate"><span class="pre">DFGLS</span></code></a>, which <code class="docutils literal notranslate"><span class="pre">mackinnoncrit</span></code> returns
 with <code class="docutils literal notranslate"><span class="pre">dist_type=&quot;dfgls&quot;</span></code>, are now those of the t-statistic that the test computes.
 The simulation divided the sum of squared residuals by the number of observations in
@@ -863,6 +873,10 @@ uses the first <code class="docutils literal notranslate"><span class="pre">nobs
 <li><p>Improved the accuracy of the weights of
 <a class="reference internal" href="../covariance/generated/arch.covariance.kernel.QuadraticSpectral.html#arch.covariance.kernel.QuadraticSpectral" title="arch.covariance.kernel.QuadraticSpectral (Python class) — Quadratic-Spectral (Andrews') kernel covariance estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">QuadraticSpectral</span></code></a> when <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> is very large,
 about 1,000,000 or more. Contributed by Chorispora (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1069">GH1069</a>).</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">name</span></code> of the covariance estimators in <a class="reference internal" href="../covariance/covariance.html#module-arch.covariance.kernel" title="arch.covariance.kernel: Kernel-based long-run covariance estimation"><code class="xref py py-mod docutils literal notranslate"><span class="pre">arch.covariance.kernel</span></code></a> and of
+<a class="reference internal" href="../covariance/generated/arch.covariance.var.PreWhitenedRecolored.html#arch.covariance.var.PreWhitenedRecolored" title="arch.covariance.var.PreWhitenedRecolored (Python class) — VAR-HAC and Pre-Whitened-Recolored Long-run covariance estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">PreWhitenedRecolored</span></code></a> was empty, so <code class="docutils literal notranslate"><span class="pre">str</span></code> and <code class="docutils literal notranslate"><span class="pre">repr</span></code>
+showed <code class="docutils literal notranslate"><span class="pre">Kernel:</span></code> with nothing after it. It is now the name of the class, for example
+<code class="docutils literal notranslate"><span class="pre">Bartlett</span></code>.</p></li>
 <li><p>Mean models with regressors accept a one-element NumPy array for <code class="docutils literal notranslate"><span class="pre">x</span></code> when <code class="docutils literal notranslate"><span class="pre">y</span></code> has
 one observation. An <code class="docutils literal notranslate"><span class="pre">IndexError</span></code> was raised. Contributed by yinbowen-dc
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1081">GH1081</a>).</p></li>
@@ -946,12 +960,20 @@ maximum that the break dates allow. Other series, and tests with <code class="do
 <li><p>The <code class="docutils literal notranslate"><span class="pre">distribution_order</span></code> of <a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a> did
 not count <code class="docutils literal notranslate"><span class="pre">y</span></code>, and was too small by 1. The statistic, p-value and critical values
 were correct and do not change. Contributed by resenorlando (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1122">GH1122</a>).</p></li>
+<li><p>The null hypothesis of <a class="reference internal" href="../unitroot/generated/arch.unitroot.ZivotAndrews.html#arch.unitroot.ZivotAndrews" title="arch.unitroot.ZivotAndrews (Python class) — Zivot-Andrews structural-break unit-root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ZivotAndrews</span></code></a>, which
+<code class="docutils literal notranslate"><span class="pre">null_hypothesis</span></code> returns and <code class="docutils literal notranslate"><span class="pre">summary</span></code> shows, said that the process contains a
+unit root with a single structural break. The null is a unit root without a structural
+break, and the break is only in the alternative. Only the text changes. Contributed by
+resenorlando (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1145">GH1145</a>).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">conf_int</span></code> of the bootstraps only calls <code class="docutils literal notranslate"><span class="pre">std_err_func</span></code> when <code class="docutils literal notranslate"><span class="pre">method</span></code> is
 <code class="docutils literal notranslate"><span class="pre">&quot;studentized&quot;</span></code>. The other methods called it in every replication and did not use
 the result, and so an error in <code class="docutils literal notranslate"><span class="pre">std_err_func</span></code> stopped them. The intervals do not
 change. Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1125">GH1125</a>).</p></li>
 <li><p><a class="reference internal" href="../univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> accepts <code class="docutils literal notranslate"><span class="pre">lags=0</span></code> with <code class="docutils literal notranslate"><span class="pre">use_rotated=True</span></code>. An
 <code class="docutils literal notranslate"><span class="pre">IndexError</span></code> was raised. Contributed by Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1126">GH1126</a>).</p></li>
+<li><p>A one-element array of dtype object is accepted as data, as an array with more
+elements is. An <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> was raised. Contributed by 0xKattyEye
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1127">GH1127</a>).</p></li>
 <li><p><a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a>,
 <a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html#arch.unitroot.cointegration.phillips_ouliaris" title="arch.unitroot.cointegration.phillips_ouliaris (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">phillips_ouliaris()</span></code></a>,
 <a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.DynamicOLS.html#arch.unitroot.cointegration.DynamicOLS" title="arch.unitroot.cointegration.DynamicOLS (Python class) — Dynamic OLS (DOLS) cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">DynamicOLS</span></code></a>,
@@ -960,6 +982,11 @@ change. Contributed by Gavin-Meng (<a class="extlink-issue reference external" h
 <code class="docutils literal notranslate"><span class="pre">y</span></code> when <code class="docutils literal notranslate"><span class="pre">x</span></code> is a pandas object whose index is not the default, for example dates.
 <code class="docutils literal notranslate"><span class="pre">y</span></code> now uses the index of <code class="docutils literal notranslate"><span class="pre">x</span></code>. A <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> was raised. Contributed by
 Gavin-Meng (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1129">GH1129</a>).</p></li>
+<li><p><a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.DynamicOLS.html#arch.unitroot.cointegration.DynamicOLS" title="arch.unitroot.cointegration.DynamicOLS (Python class) — Dynamic OLS (DOLS) cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">DynamicOLS</span></code></a> named the contemporaneous difference
+of a regressor <code class="docutils literal notranslate"><span class="pre">x1</span></code> <code class="docutils literal notranslate"><span class="pre">D.D.x1.LEAD0</span></code> in <code class="docutils literal notranslate"><span class="pre">full_params</span></code>, <code class="docutils literal notranslate"><span class="pre">full_cov</span></code> and the
+summary with <code class="docutils literal notranslate"><span class="pre">full=True</span></code>. It is now <code class="docutils literal notranslate"><span class="pre">D.x1</span></code>, next to <code class="docutils literal notranslate"><span class="pre">D.x1.LAG1</span></code> and
+<code class="docutils literal notranslate"><span class="pre">D.x1.LEAD1</span></code>. Code that selects this term by name must change. The estimates do not
+change.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">subset</span></code> of <a class="reference internal" href="../multiple-comparison/generated/arch.bootstrap.SPA.html#arch.bootstrap.SPA" title="arch.bootstrap.SPA (Python class) — Test of Superior Predictive Ability (SPA) of White and Hansen."><code class="xref py py-class docutils literal notranslate"><span class="pre">SPA</span></code></a> accepts a column (k by 1) for <code class="docutils literal notranslate"><span class="pre">selector</span></code>,
 for example a DataFrame with one column. <code class="docutils literal notranslate"><span class="pre">compute</span></code> raised an error after it. Other
 shapes that are not 1-d, such as a row, raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> in <code class="docutils literal notranslate"><span class="pre">subset</span></code>.
@@ -1033,6 +1060,23 @@ output alignment and reindexing, and the use of exogenous regressors.
 Clarified the default origin after appending data and the earliest
 permitted origin. Contributed by israelcervantes31416 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1056">GH1056</a>).</p></li>
 </ul>
+<h3 id="compatibility">Compatibility<a class="headerlink" href="#compatibility" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>9.1 supports the same versions of Python, 3.10 to 3.15, and the same minimum versions
+of the dependencies as 9.0.</p></li>
+<li><p>9.1 is the last release that supports Python 3.10 and NumPy 1.x. The next release,
+10.0, will require a newer Python and NumPy 2, and will raise the other minimum
+versions accordingly.</p></li>
+</ul>
+<h3 id="contributors">Contributors<a class="headerlink" href="#contributors" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Thanks to the contributors to this release: 0xKattyEye, atarutin, bycorekci, casafeng,
+cgn2shs, chang-pro, Chorispora, CodingSelim, Cyber-Marty, Eoin-Houstoun, Fzufixer,
+imeerkhurram, israelcervantes31416, jackiectl2, JohnDReynolds, krrishapatel,
+leninworld, louis75aubin-prog, LuYuan-Zjyy, QuantIntellect, resenorlando,
+saanvimundra, sarthakguptaquant, Sid3548, Swapnil-byte-798, wavebyrd, WeiLiuu,
+yinbowen-dc, yqia03 and yuanshane76-lang.</p></li>
+</ul>
 <h2 id="release-9-0-november-11-2026">Release 9.0 (November 11, 2026)<a class="headerlink" href="#release-9-0-november-11-2026" title="Link to this heading">¶</a></h2>
 <h3 id="highlights">Highlights<a class="headerlink" href="#highlights" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -1081,7 +1125,7 @@ options are not case sensitive, and integer, Boolean and list data are converted
 <code class="docutils literal notranslate"><span class="pre">float64</span></code>. Some calls that were accepted by earlier versions now raise. See
 “Backward-incompatible changes”.</p></li>
 <li><p>Python 3.10 to 3.15 are supported, with wheels for each of them. Wheels for Windows
-on ARM (ARM64) are new, for Python 3.13 to 3.15. 9.0 is the last release that
+on ARM (ARM64) are new, for Python 3.13 to 3.15. 9.1 is the last release that
 supports Python 3.10 and NumPy 1.x.</p></li>
 </ul>
 <h3 id="id1">New features<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h3>
@@ -2349,11 +2393,11 @@ extra does not exist. Install pytest 9 or later to run the test suite. The
 development dependencies are now dependency groups in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> (see
 “Documentation and maintenance”) (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1021">GH1021</a>).</p></li>
 </ul>
-<h3 id="compatibility">Compatibility<a class="headerlink" href="#compatibility" title="Link to this heading">¶</a></h3>
+<h3 id="id6">Compatibility<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Python 3.10 to 3.15 are supported, and wheels are available for Linux (manylinux on
 x86-64 and aarch64, and musllinux on x86-64), Windows (AMD64) and macOS (arm64 and
-x86-64) for each of them, and for Windows on ARM (ARM64) for Python 3.13 to 3.15. 9.0
+x86-64) for each of them, and for Windows on ARM (ARM64) for Python 3.13 to 3.15. 9.1
 is the last release that supports Python 3.10 and NumPy 1.x. Later releases will
 raise the other minimum versions accordingly.</p></li>
 <li><p>Wheels for Windows on ARM (ARM64) are new. They start at Python 3.13, the first
@@ -2380,7 +2424,7 @@ Python 3.10.</p></li>
 have not changed. Building from source requires Cython 3.1.0, and running the tests
 requires pytest 9.</p></li>
 </ul>
-<h3 id="contributors">Contributors<a class="headerlink" href="#contributors" title="Link to this heading">¶</a></h3>
+<h3 id="id7">Contributors<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Thanks to the contributors to this release: aeshef, albystack, antonsoo, galafis,
 gjunjie, heykav, jackiectl2, mkzung, pedrosfaria2, premdev1234, raashish1601,
