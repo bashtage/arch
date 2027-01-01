@@ -64,15 +64,12 @@ from arch.utility.array import append_same_type, to_array_1d
 
 if TYPE_CHECKING:
     # Fake path to satisfy mypy
-    from arch.univariate.recursions_python import ARCHInMeanRecursion, VolatilityUpdater
+    from arch.univariate.recursions_python import ARCHInMeanRecursion
 else:
     try:
-        from arch.univariate.recursions import ARCHInMeanRecursion, VolatilityUpdater
+        from arch.univariate.recursions import ARCHInMeanRecursion
     except ImportError:  # pragma: no cover
-        from arch.univariate.recursions_python import (
-            ARCHInMeanRecursion,
-            VolatilityUpdater,
-        )
+        from arch.univariate.recursions_python import ARCHInMeanRecursion
 
 from functools import cached_property
 
@@ -2340,15 +2337,39 @@ class ARCHInMean(ARX):
             self._form_power = float(form)
         self._form = form
 
-        if not self.volatility.updateable:
+        self._set_volatility(self.volatility)
+
+    @property
+    def volatility(self) -> VolatilityProcess:
+        """
+        Get or set the volatility process.
+
+        Volatility processes must be an updateable subclass of VolatilityProcess.
+        Setting a value of another type raises a TypeError, and setting a process
+        that is not updateable raises a ValueError.
+        """
+        return self._volatility
+
+    @volatility.setter
+    def volatility(self, value: VolatilityProcess) -> None:
+        self._set_volatility(check_instance("volatility", value, VolatilityProcess))
+
+    def _set_volatility(self, value: VolatilityProcess) -> None:
+        if not value.updateable:
             raise ValueError(
-                f"The volatility process {self.volatility.__class__} is not "
+                f"The volatility process {value.__class__} is not "
                 "updateable. Only time-varying processes that have implemented the "
                 "``update`` function and ``updateable`` returns True can be "
                 "used with ``ARCHInMean``, for example, ``volatility=GARCH()``."
             )
-        self._volatility_updater: VolatilityUpdater = self.volatility.volatility_updater
-        self._recursion = ARCHInMeanRecursion(self._volatility_updater)
+        updater = value.volatility_updater
+        recursion = ARCHInMeanRecursion(updater)
+        self._volatility = value
+        self._volatility_updater = updater
+        self._recursion = recursion
+        self._backcast = None
+        self._fit_backcast = None
+        self._var_bounds = None
 
     @property
     def form(self) -> int | float | Literal["log", "vol", "var"]:
