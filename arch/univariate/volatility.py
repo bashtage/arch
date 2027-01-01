@@ -1371,6 +1371,7 @@ class ConstantVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     Model has the same variance in all periods
     """
 
+    _updatable = False
     _uses_backcast = False
     _uses_var_bounds = False
 
@@ -3606,6 +3607,7 @@ class FixedVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     allowing GLS estimation.
     """
 
+    _updatable = False
     _uses_backcast = False
     _uses_var_bounds = False
 
@@ -4754,6 +4756,8 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
     >>> aparch = APARCH(p=1, o=1, q=1, delta=1.3)
     """
+
+    _updatable = False
 
     def __init__(
         self,

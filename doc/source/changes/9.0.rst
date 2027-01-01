@@ -314,6 +314,12 @@ Bug fixes
   :class:`~arch.univariate.HARX` and :class:`~arch.univariate.ARCHInMean`, which raised
   an error when ``nobs + burn`` was smaller than the largest lag. Contributed by
   yinbowen-dc (:issue:`1093`).
+- :class:`~arch.univariate.ARCHInMean` raises a ``ValueError`` that names the volatility
+  process when it cannot be used, which is the case for
+  :class:`~arch.univariate.ConstantVariance`, the default,
+  :class:`~arch.univariate.FixedVariance` and :class:`~arch.univariate.APARCH`. A
+  ``NotImplementedError`` with the message "Subclasses may optionally implement" was
+  raised. ``updateable`` of these processes is now False.
 - Fixed :class:`~arch.unitroot.VarianceRatio` for data with changes larger than about
   1e75 or smaller than about 1e-79, which raised an ``InfeasibleTestException``.
   Contributed by yinbowen-dc (:issue:`1095`).

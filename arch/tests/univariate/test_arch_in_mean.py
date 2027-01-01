@@ -8,6 +8,7 @@ from arch.data import sp500
 from arch.univariate import ARCHInMean, Normal
 from arch.univariate.recursions_python import ARCHInMeanRecursion
 from arch.univariate.volatility import (
+    APARCH,
     ARCH,
     EGARCH,
     FIAPARCH,
@@ -15,7 +16,9 @@ from arch.univariate.volatility import (
     GARCH,
     HARCH,
     NGARCH,
+    ConstantVariance,
     EWMAVariance,
+    FixedVariance,
     MIDASHyperbolic,
     RiskMetrics2006,
 )
@@ -221,6 +224,16 @@ def test_not_updateable():
         _ = nug.volatility_updater
     with pytest.raises(ValueError, match=r"The volatility process"):
         _ = ARCHInMean(SP500, volatility=nug)
+
+
+@pytest.mark.parametrize(
+    "volatility",
+    [None, ConstantVariance(), FixedVariance(np.ones(SP500.shape[0])), APARCH()],
+    ids=["default", "constant", "fixed", "aparch"],
+)
+def test_no_updater(volatility):
+    with pytest.raises(ValueError, match=r"not updateable.*, ``volatility=GARCH\(\)``"):
+        ARCHInMean(SP500, volatility=volatility)
 
 
 def test_wrong_process():
