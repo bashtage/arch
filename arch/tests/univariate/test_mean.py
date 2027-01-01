@@ -1023,6 +1023,8 @@ class TestMeanModel:
         finally:
             sys.stdout = orig_stdout
 
+    # The fit of 14 parameters to 25 observations may also not converge
+    @pytest.mark.filterwarnings("ignore::arch.utility.exceptions.ConvergenceWarning")
     def test_convergence_warning(self):
         y = np.array(
             [
