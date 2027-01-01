@@ -1086,6 +1086,17 @@ COMMON_DOCSTRING = r"""
                          \omega'_{12} & \Omega_{22}
                 \end{array} \right]
 
+    .. math::
+
+       \Lambda_0 = \left[\begin{array}{cc}
+                         \lambda_{11} & \lambda_{12} \\
+                         \lambda_{21} & \Lambda_{22}
+                \end{array} \right]
+
+    The estimates of the covariance matrices use the residuals
+    :math:`\hat{\eta}_t`, :math:`t=2,\ldots,T`, and divide the autocovariances
+    by T-1.
+
     The cointegrating vector is then estimated using modified data
 
 %(estimator)s
@@ -1100,12 +1111,18 @@ CCR_ESTIMATOR = r"""
         Y^\star_t & = Y_t - (\hat{\Sigma}^{-1} \hat{\Lambda}_2 \hat{\beta}
                            + \hat{\kappa})' \hat{\eta}_t
 
-    where :math:`\hat{\kappa} = (0,\hat{\Omega}_{22}^{-1}\hat{\Omega}'_{12})` and
-    the regression
+    where :math:`\hat{\Sigma}` is the estimate of the short-run covariance
+    :math:`E[\eta_t\eta_t']`, :math:`\hat{\Lambda}_2` contains the columns of
+    :math:`\hat{\Lambda}_0` that correspond to :math:`\eta_{2t}`,
+    :math:`\hat{\beta}` is the OLS estimate of :math:`\beta` and
+    :math:`\hat{\kappa} = (0,\hat{\Omega}_{22}^{-1}\hat{\omega}'_{12})`. The
+    regression
 
     .. math::
 
        Y^\star_t = D_{1t} \delta + X^\star_t \beta + \eta^\star_{1t}
+
+    is then estimated using OLS.
 
     See [1]_ for further details.
 
@@ -1120,25 +1137,25 @@ FMOLS_METHOD = "Fully Modified OLS"
 FMOLS_ESTIMATOR = r"""
     .. math::
 
-       Y^\star_t = Y_t - \hat{\omega}_{12}\hat{\Omega}_{22}\hat{\eta}_{2t}
+       Y^\star_t = Y_t - \hat{\omega}_{12}\hat{\Omega}_{22}^{-1}\hat{\eta}_{2t}
 
     as
 
     .. math::
 
-        \hat{\theta} = \left[\begin{array}{c}\hat{\gamma}_1 \\
-                       \hat{\beta} \end{array}\right]
+        \hat{\theta} = \left[\begin{array}{c}\hat{\beta} \\
+                       \hat{\delta} \end{array}\right]
                      = \left(\sum_{t=2}^T Z_tZ'_t\right)^{-1}
-                       \left(\sum_{t=2}^t Z_t Y^\star_t -
-                       T \left[\begin{array}{c} 0 \\ \lambda^{\star\prime}_{12}
-                       \end{array}\right]\right)
+                       \left(\sum_{t=2}^T Z_t Y^\star_t -
+                       (T-1) \left[\begin{array}{c} \hat{\lambda}^{\star\prime}_{12}
+                       \\ 0 \end{array}\right]\right)
 
-    where the bias term is defined
+    where :math:`Z_t = (X_t, D_{1t})'` and the bias term is defined
 
     .. math::
 
-       \lambda^\star_{12} = \hat{\lambda}_{12}
-                            - \hat{\omega}_{12}\hat{\Omega}_{22}\hat{\omega}_{21}
+       \hat{\lambda}^\star_{12} = \hat{\lambda}_{12}
+                            - \hat{\omega}_{12}\hat{\Omega}_{22}^{-1}\hat{\Lambda}_{22}
 
     See [1]_ for further details.
 
