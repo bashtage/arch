@@ -457,6 +457,15 @@ Compatibility
   10.0, will require a newer Python and NumPy 2, and will raise the other minimum
   versions accordingly.
 
+Contributors
+~~~~~~~~~~~~
+- Thanks to the contributors to this release: 0xKattyEye, atarutin, bycorekci, casafeng,
+  cgn2shs, chang-pro, Chorispora, CodingSelim, Cyber-Marty, Eoin-Houstoun, Fzufixer,
+  imeerkhurram, israelcervantes31416, jackiectl2, JohnDReynolds, krrishapatel,
+  leninworld, louis75aubin-prog, LuYuan-Zjyy, QuantIntellect, resenorlando,
+  saanvimundra, sarthakguptaquant, Sid3548, Swapnil-byte-798, wavebyrd, WeiLiuu,
+  yinbowen-dc, yqia03 and yuanshane76-lang.
+
 Release 9.0 (November 11, 2026)
 ===============================
 
