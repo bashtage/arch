@@ -66,10 +66,10 @@ def test_block_length_constant_column_raises():
     # ratio is 0 / 0 and the estimate used to be NaN
     with pytest.raises(ValueError, match="constant column"):
         optimal_block_length(np.ones(50))
+    frame = pd.DataFrame(
+        {"a": np.random.default_rng(0).standard_normal(50), "b": np.ones(50)}
+    )
     with pytest.raises(ValueError, match=r"constant column\(s\) \['b'\]"):
-        frame = pd.DataFrame(
-            {"a": np.random.default_rng(0).standard_normal(50), "b": np.ones(50)}
-        )
         optimal_block_length(frame)
     # A non-constant series still returns finite block lengths
     out = optimal_block_length(np.random.default_rng(0).standard_normal(50))
