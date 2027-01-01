@@ -588,7 +588,7 @@ class CovarianceEstimator(ABC):
         str
             The covariance estimator's name.
         """
-        return self._name
+        return self._name or type(self).__name__
 
     @property
     def bandwidth(self) -> float:

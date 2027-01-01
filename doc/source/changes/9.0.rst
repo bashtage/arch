@@ -301,6 +301,10 @@ Bug fixes
 - Improved the accuracy of the weights of
   :class:`~arch.covariance.kernel.QuadraticSpectral` when ``bandwidth`` is very large,
   about 1,000,000 or more. Contributed by Chorispora (:issue:`1069`).
+- The ``name`` of the covariance estimators in :mod:`arch.covariance.kernel` and of
+  :class:`~arch.covariance.var.PreWhitenedRecolored` was empty, so ``str`` and ``repr``
+  showed ``Kernel:`` with nothing after it. It is now the name of the class, for example
+  ``Bartlett``.
 - Mean models with regressors accept a one-element NumPy array for ``x`` when ``y`` has
   one observation. An ``IndexError`` was raised. Contributed by yinbowen-dc
   (:issue:`1081`).
