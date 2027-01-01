@@ -23,7 +23,7 @@
     
   
       
-        <title>arch.univariate.max_undetectable_understatement - arch v9.0.1 (+316)</title>
+        <title>arch.univariate.max_undetectable_understatement - arch v9.0.1 (+320)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="arch v9.0.1 (+316)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+316)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+320)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+320)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+316)
+            arch v9.0.1 (+320)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="arch v9.0.1 (+316)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+316)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+320)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+320)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+316)
+    arch v9.0.1 (+320)
   </label>
   
     <div class="md-nav__source">
@@ -1518,8 +1518,8 @@ how the inputs are aligned.</p>
 </dd>
 <dt id="arch.univariate.max_undetectable_understatement.p"><span class="n sig-name">p</span><span class="p">:</span><span class="w"> </span><span class="n"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></span></span><span class="w"> </span><span class="o">=</span><span class="w"> </span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.05</span></code><a class="headerlink" href="#arch.univariate.max_undetectable_understatement.p" title="Permalink to this definition">¶</a></dt><dd><p>The probability of an exception that the VaR is designed for, which is
 the size of the tail, in the interval (0, 0.5]. It is 0.05 for a 95%
-VaR and 0.01 for a 99% VaR. The default is 0.05, a 95% VaR, and is used
-by every selected test, including <cite>traffic_light</cite>.</p>
+VaR and 0.01 for a 99% VaR. The default is 0.05, a 95% VaR. It is also
+used by <cite>traffic_light</cite>, whose own default is 0.01.</p>
 </dd>
 <dt id="arch.univariate.max_undetectable_understatement.size"><span class="n sig-name">size</span><span class="p">:</span><span class="w"> </span><span class="n"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></span></span><span class="w"> </span><span class="o">=</span><span class="w"> </span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.05</span></code><a class="headerlink" href="#arch.univariate.max_undetectable_understatement.size" title="Permalink to this definition">¶</a></dt><dd><p>The size of the Kupiec and the Christoffersen tests, in (0, 1). The
 default is 0.05. <cite>traffic_light</cite> does not use a size, since its zones
@@ -1548,7 +1548,8 @@ default is 250.</p>
 </dd>
 <dt class="field-even" id="arch.univariate.max_undetectable_understatement-returns">Returns<span class="colon">:</span><a class="headerlink" href="#arch.univariate.max_undetectable_understatement-returns" title="Permalink to this headline">¶</a></dt>
 <dd class="field-even"><p>The largest fraction by which <cite>var</cite> could have been understated, and
-supporting information.</p>
+supporting information. The fraction is NaN if the reported VaR already
+fails a selected test.</p>
 </dd>
 <dt class="field-odd" id="arch.univariate.max_undetectable_understatement-return-type">Return type<span class="colon">:</span><a class="headerlink" href="#arch.univariate.max_undetectable_understatement-return-type" title="Permalink to this headline">¶</a></dt>
 <dd class="field-odd"><p><a class="reference internal" href="../utility.html#arch.univariate.MaxUndetectableUnderstatementResult" title="arch.univariate.MaxUndetectableUnderstatementResult (Python class) — Result of the maximum undetectable understatement backtest of VaR."><code class="xref py py-class docutils literal notranslate"><span class="pre">MaxUndetectableUnderstatementResult</span></code></a></p>
@@ -1581,9 +1582,9 @@ supporting information.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>The search is over the proportional scalings <span class="math notranslate nohighlight">\((1-s)\mathrm{VaR}_t\)</span> for
-<span class="math notranslate nohighlight">\(s\)</span> in <span class="math notranslate nohighlight">\([0, 1]\)</span>. An observation becomes an exception at
-<span class="math notranslate nohighlight">\(s = 1 - (-r_t/\mathrm{VaR}_t)\)</span>, so the exception set, and so every
-selected test, is constant between these breakpoints. The search evaluates
+<span class="math notranslate nohighlight">\(s\)</span> in <span class="math notranslate nohighlight">\([0, 1]\)</span>. An observation becomes an exception when
+<span class="math notranslate nohighlight">\(s\)</span> exceeds <span class="math notranslate nohighlight">\(1 - (-r_t/\mathrm{VaR}_t)\)</span>, so the exception set, and so
+every selected test, is constant between these breakpoints. The search evaluates
 the tests once at each distinct breakpoint, which is exact for this family
 of series and needs no optimizer.</p>
 <p>The scan starts at the reported VaR, <span class="math notranslate nohighlight">\(s = 0\)</span>, and moves toward larger
@@ -1593,8 +1594,11 @@ The independence test, and so the conditional coverage test, is not monotone
 in <span class="math notranslate nohighlight">\(s\)</span>, so a larger scaling beyond the first rejection can pass again,
 and is not reported. <cite>binding</cite> lists the tests that reject at that first
 rejected scaling.</p>
-<p>A test rejects when its p-value is at most <cite>size</cite>, as in the public tests,
-and the same rule is used for the reported VaR and for every scaling.</p>
+<p>The Kupiec and the Christoffersen tests reject when the p-value is at most
+<cite>size</cite>, and <cite>traffic_light</cite> rejects when the zone is yellow or red. The Basel
+framework does not treat the yellow zone as a failed backtest, but it is where the
+exceptions begin to show that the VaR is understated. The same rules are used for
+the reported VaR and for every scaling.</p>
 <p>This is a lower bound on what a series that is not a proportional scaling
 of <cite>var</cite> could hide. A series that understates the VaR on some days and
 overstates it on others can produce the same, or a smaller, number of

@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.backtest - arch v9.0.1 (+316)</title>
+        <title>arch.univariate.backtest - arch v9.0.1 (+320)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+316)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+316)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+320)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+320)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+316)
+            arch v9.0.1 (+320)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+316)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+316)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+320)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+320)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+316)
+    arch v9.0.1 (+320)
   </label>
   
     <div class="md-nav__source">
@@ -1167,7 +1167,8 @@
 <span class="sd">    understatement : float</span>
 <span class="sd">        The largest fraction by which ``var`` could have been scaled down such</span>
 <span class="sd">        that it, and every smaller scaling down, passes every selected test.</span>
-<span class="sd">        NaN if the reported VaR does not pass to begin with.</span>
+<span class="sd">        A value of 0.05 is a VaR that is 5% lower. It is 1 if no scaling down is</span>
+<span class="sd">        rejected, and NaN if the reported VaR already fails a selected test.</span>
 <span class="sd">    exceptions : int</span>
 <span class="sd">        The number of exceptions of the reported VaR.</span>
 <span class="sd">    extra_exceptions : int</span>
@@ -1193,7 +1194,8 @@
 <span class="sd">    understatement : float</span>
 <span class="sd">        The largest fraction by which ``var`` could have been scaled down such</span>
 <span class="sd">        that it, and every smaller scaling down, passes every selected test.</span>
-<span class="sd">        NaN if the reported VaR does not pass to begin with.</span>
+<span class="sd">        A value of 0.05 is a VaR that is 5% lower. It is 1 if no scaling down is</span>
+<span class="sd">        rejected, and NaN if the reported VaR already fails a selected test.</span>
 <span class="sd">    exceptions : int</span>
 <span class="sd">        The number of exceptions of the reported VaR.</span>
 <span class="sd">    extra_exceptions : int</span>
@@ -1262,8 +1264,8 @@
 <span class="sd">    p : float, optional</span>
 <span class="sd">        The probability of an exception that the VaR is designed for, which is</span>
 <span class="sd">        the size of the tail, in the interval (0, 0.5]. It is 0.05 for a 95%</span>
-<span class="sd">        VaR and 0.01 for a 99% VaR. The default is 0.05, a 95% VaR, and is used</span>
-<span class="sd">        by every selected test, including `traffic_light`.</span>
+<span class="sd">        VaR and 0.01 for a 99% VaR. The default is 0.05, a 95% VaR. It is also</span>
+<span class="sd">        used by `traffic_light`, whose own default is 0.01.</span>
 <span class="sd">    size : float, optional</span>
 <span class="sd">        The size of the Kupiec and the Christoffersen tests, in (0, 1). The</span>
 <span class="sd">        default is 0.05. `traffic_light` does not use a size, since its zones</span>
@@ -1292,7 +1294,8 @@
 <span class="sd">    -------</span>
 <span class="sd">    MaxUndetectableUnderstatementResult</span>
 <span class="sd">        The largest fraction by which `var` could have been understated, and</span>
-<span class="sd">        supporting information.</span>
+<span class="sd">        supporting information. The fraction is NaN if the reported VaR already</span>
+<span class="sd">        fails a selected test.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -1317,9 +1320,9 @@
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
 <span class="sd">    The search is over the proportional scalings :math:`(1-s)\mathrm{VaR}_t` for</span>
-<span class="sd">    :math:`s` in :math:`[0, 1]`. An observation becomes an exception at</span>
-<span class="sd">    :math:`s = 1 - (-r_t/\mathrm{VaR}_t)`, so the exception set, and so every</span>
-<span class="sd">    selected test, is constant between these breakpoints. The search evaluates</span>
+<span class="sd">    :math:`s` in :math:`[0, 1]`. An observation becomes an exception when</span>
+<span class="sd">    :math:`s` exceeds :math:`1 - (-r_t/\mathrm{VaR}_t)`, so the exception set, and so</span>
+<span class="sd">    every selected test, is constant between these breakpoints. The search evaluates</span>
 <span class="sd">    the tests once at each distinct breakpoint, which is exact for this family</span>
 <span class="sd">    of series and needs no optimizer.</span>
 
@@ -1331,8 +1334,11 @@
 <span class="sd">    and is not reported. `binding` lists the tests that reject at that first</span>
 <span class="sd">    rejected scaling.</span>
 
-<span class="sd">    A test rejects when its p-value is at most `size`, as in the public tests,</span>
-<span class="sd">    and the same rule is used for the reported VaR and for every scaling.</span>
+<span class="sd">    The Kupiec and the Christoffersen tests reject when the p-value is at most</span>
+<span class="sd">    `size`, and `traffic_light` rejects when the zone is yellow or red. The Basel</span>
+<span class="sd">    framework does not treat the yellow zone as a failed backtest, but it is where the</span>
+<span class="sd">    exceptions begin to show that the VaR is understated. The same rules are used for</span>
+<span class="sd">    the reported VaR and for every scaling.</span>
 
 <span class="sd">    This is a lower bound on what a series that is not a proportional scaling</span>
 <span class="sd">    of `var` could hide. A series that understates the VaR on some days and</span>
