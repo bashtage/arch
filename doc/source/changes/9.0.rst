@@ -21,7 +21,8 @@ New features
   significance level at which the interval excludes the null, for the basic,
   percentile, studentized, normal, bias-corrected and BCa intervals and for two-sided
   and one-sided alternatives. ``reuse=True`` reuses the replications of a previous call
-  to ``conf_int``. Contributed by LuYuan-Zjyy (:issue:`800`, :issue:`1023`).
+  to ``conf_int``. The arguments after ``func`` must be passed by keyword. Contributed
+  by LuYuan-Zjyy (:issue:`800`, :issue:`1023`).
 - :func:`~arch.unitroot.cointegration.engle_granger` accepts up to 12 regressors in
   ``x``, as :func:`~arch.unitroot.cointegration.phillips_ouliaris` does. It accepted up
   to 11.

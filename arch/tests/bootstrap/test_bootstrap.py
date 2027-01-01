@@ -540,6 +540,13 @@ def test_pvalues_complex_statistic(bs_setup):
         IIDBootstrap(bs_setup.x, seed=0).pvalues(complex_mean, reps=50)
 
 
+def test_pvalues_keyword_only(bs_setup):
+    # The second argument of conf_int is reps, and would be null here
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    with pytest.raises(TypeError, match="positional argument"):
+        bs.pvalues(bs_setup.func, 50)
+
+
 def test_pvalues_evaluates_func_once_on_data(bs_setup):
     func = _CountingMean()
     IIDBootstrap(bs_setup.x, seed=0).pvalues(func, reps=50)

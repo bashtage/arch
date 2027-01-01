@@ -1307,6 +1307,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     def pvalues(
         self,
         func: Callable[..., Float64Array],
+        *,
         null: float | ArrayLike = 0.0,
         alternative: Literal["two-sided", "less", "greater"] = "two-sided",
         reps: int = 1000,
@@ -1323,6 +1324,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     ) -> Float64Array:
         """
         Compute bootstrap p-values by inverting a confidence interval.
+
+        The arguments after ``func`` must be passed by keyword.
 
         Parameters
         ----------
