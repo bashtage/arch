@@ -297,6 +297,10 @@ Bug fixes
   ``horizon`` steps ends inside the sample, for example with ``start=-5`` and the
   default ``horizon`` of 10. The data are now plotted without forecasts. Contributed by
   yinbowen-dc (:issue:`1108`).
+- ``hedgehog_plot`` with ``plot_type="mean"`` plots the data in the units of the
+  forecasts when the model has rescaled the data. With decimal returns and
+  ``rescale=True``, the data were plotted in the original units, and the forecasts,
+  which use the rescaled data, were 100 times larger.
 - Fixed ``simulate`` with a vector ``initial_value`` in ARCH, GARCH, EGARCH, HARCH,
   APARCH and NGARCH. When ``nobs + burn`` was smaller than the largest lag, assigning
   the full vector to the shorter path raised a broadcasting error. The simulation now

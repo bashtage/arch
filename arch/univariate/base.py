@@ -2372,7 +2372,8 @@ class ARCHModelFixedResult(_SummaryRepr):
             plot_fn = _plot_date
         x_values = np.array(plot_index)
         if plot_mean:
-            y_values = np.asarray(self._dep_var)
+            # The forecasts are in the units of the rescaled data
+            y_values = self.model.scale * np.asarray(self._dep_var)
         else:
             y_values = np.asarray(self.conditional_volatility)
 
