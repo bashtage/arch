@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+303)</title>
+        <title>Change Logs - arch v9.0.1 (+305)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+303)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+303)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+305)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+305)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+303)
+            arch v9.0.1 (+305)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+303)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+303)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+305)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+305)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+303)
+    arch v9.0.1 (+305)
   </label>
   
     <div class="md-nav__source">
@@ -1592,6 +1592,14 @@ returns in basis points, or below 1e-4, the bounds could exclude the optimum, an
 fit stopped on a bound, often without a convergence warning. Estimates for such data
 can change, and estimates for other data do not. Contributed by louis75aubin-prog
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1080">GH1080</a>).</p></li>
+<li><p>The coefficients on the lagged log variance in <a class="reference internal" href="univariate/generated/arch.univariate.EGARCH.html#arch.univariate.EGARCH" title="arch.univariate.EGARCH (Python class) — EGARCH model estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">EGARCH</span></code></a> with
+<code class="docutils literal notranslate"><span class="pre">q</span></code> of 2 or more can be negative. They were bounded below by 0, although the log
+variance has no sign restriction, and some are negative in many stationary models, for
+example in the sum of a slow and a fast component. The bounds are now <code class="docutils literal notranslate"><span class="pre">-q</span></code> and
+<code class="docutils literal notranslate"><span class="pre">q</span></code>, and the sum is still at most 1. Estimates change mostly in models where a
+coefficient was held at 0. In a model of S&amp;P 500 returns with <code class="docutils literal notranslate"><span class="pre">p</span></code>, <code class="docutils literal notranslate"><span class="pre">o</span></code> and <code class="docutils literal notranslate"><span class="pre">q</span></code>
+of 2, the coefficients change from 0.97 and 0 to 1.87 and -0.87, and the
+log-likelihood from -6797.9 to -6769.8. Models with <code class="docutils literal notranslate"><span class="pre">q</span></code> of 0 or 1 do not change.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">rsquared</span></code> and <code class="docutils literal notranslate"><span class="pre">rsquared_adj</span></code> of models with regressors and <code class="docutils literal notranslate"><span class="pre">constant=False</span></code> now
 use the correct total sum of squares when the regressors are linearly dependent, for
 example with two full sets of dummy variables. Previously such a model was treated as
