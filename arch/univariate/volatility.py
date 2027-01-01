@@ -7,6 +7,7 @@ the same methods with the same inputs.
 
 from abc import ABCMeta, abstractmethod
 from collections.abc import Sequence
+from copy import copy
 import inspect
 import itertools
 from typing import TYPE_CHECKING, Any, cast
@@ -3626,6 +3627,12 @@ class FixedVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         self._name += " (Unit Scale)" if unit_scale else ""
         self._variance_series = ensure1d(variance, "variance", True)
         self._variance = ensure1d(variance, "variance")
+
+    def _rescaled(self, scale: float) -> "FixedVariance":
+        """Use the original variance series without modifying a shared process."""
+        result = copy(self)
+        result._variance = to_array_1d(self._variance_series.to_numpy() * scale**2)
+        return result
 
     def compute_variance(
         self,
