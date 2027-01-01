@@ -355,6 +355,13 @@ Bug fixes
   magnitudes, which returned NaN or a wrong bandwidth. A ``ValueError`` and not a
   ``ZeroDivisionError`` is raised when the bandwidth cannot be estimated, for example
   when ``y`` is all zeros. Contributed by yinbowen-dc (:issue:`1101`).
+- Fixed the automatic lag selection of :class:`~arch.unitroot.KPSS`, the default, for
+  series with negative autocorrelation. When the sum of the autocovariances that the
+  rule uses was negative, an ``InfeasibleTestException`` said that the residuals were
+  all zero. This happened for about half of simulated series of differenced white
+  noise, for 10% of MA(1) series with a coefficient of -0.5 and 100 observations, and
+  for the second difference of the log of core CPI. The number of lags of other series
+  does not change.
 - Calling ``update_indices`` of :class:`~arch.bootstrap.MovingBlockBootstrap` directly
   with a ``block_size`` larger than the number of observations raises the same error as
   the other methods. Contributed by yinbowen-dc (:issue:`1103`).
@@ -377,6 +384,13 @@ Bug fixes
   Contributed by yinbowen-dc (:issue:`1111`).
 - The error for collinear lags in the low-memory lag search of the unit root tests no
   longer reports a negative number of lags. Contributed by yinbowen-dc (:issue:`1112`).
+- :class:`~arch.unitroot.ZivotAndrews` with the default ``lags`` and ``max_lags`` raised
+  an ``InfeasibleTestException`` for some short series, when more lags were selected
+  than the first break date allows. This happened for 10% of simulated random walks with
+  50 observations, and could happen with up to 86 with ``trend="c"`` and 106 with
+  ``trend="t"``. The lags of these series are now selected again using the largest
+  maximum that the break dates allow. Other series, and tests with ``lags`` or
+  ``max_lags``, do not change.
 - The ``distribution_order`` of :func:`~arch.unitroot.cointegration.engle_granger` did
   not count ``y``, and was too small by 1. The statistic, p-value and critical values
   were correct and do not change. Contributed by resenorlando (:issue:`1122`).

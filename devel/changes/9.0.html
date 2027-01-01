@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+293)</title>
+        <title>Version 9 - arch v9.0.1 (+297)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+293)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+293)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+297)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+297)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+293)
+            arch v9.0.1 (+297)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+293)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+293)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+297)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+297)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+293)
+    arch v9.0.1 (+297)
   </label>
   
     <div class="md-nav__source">
@@ -877,6 +877,13 @@ the date appears more than once in the index. Contributed by yinbowen-dc
 magnitudes, which returned NaN or a wrong bandwidth. A <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and not a
 <code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code> is raised when the bandwidth cannot be estimated, for example
 when <code class="docutils literal notranslate"><span class="pre">y</span></code> is all zeros. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1101">GH1101</a>).</p></li>
+<li><p>Fixed the automatic lag selection of <a class="reference internal" href="../unitroot/generated/arch.unitroot.KPSS.html#arch.unitroot.KPSS" title="arch.unitroot.KPSS (Python class) — Kwiatkowski, Phillips, Schmidt and Shin (KPSS) stationarity test."><code class="xref py py-class docutils literal notranslate"><span class="pre">KPSS</span></code></a>, the default, for
+series with negative autocorrelation. When the sum of the autocovariances that the
+rule uses was negative, an <code class="docutils literal notranslate"><span class="pre">InfeasibleTestException</span></code> said that the residuals were
+all zero. This happened for about half of simulated series of differenced white
+noise, for 10% of MA(1) series with a coefficient of -0.5 and 100 observations, and
+for the second difference of the log of core CPI. The number of lags of other series
+does not change.</p></li>
 <li><p>Calling <code class="docutils literal notranslate"><span class="pre">update_indices</span></code> of <a class="reference internal" href="../bootstrap/generated/arch.bootstrap.MovingBlockBootstrap.html#arch.bootstrap.MovingBlockBootstrap" title="arch.bootstrap.MovingBlockBootstrap (Python class) — Bootstrap using blocks of the same length without wrap around."><code class="xref py py-class docutils literal notranslate"><span class="pre">MovingBlockBootstrap</span></code></a> directly
 with a <code class="docutils literal notranslate"><span class="pre">block_size</span></code> larger than the number of observations raises the same error as
 the other methods. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1103">GH1103</a>).</p></li>
@@ -899,6 +906,13 @@ observations. A <code class="docutils literal notranslate"><span class="pre">Zer
 Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1111">GH1111</a>).</p></li>
 <li><p>The error for collinear lags in the low-memory lag search of the unit root tests no
 longer reports a negative number of lags. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1112">GH1112</a>).</p></li>
+<li><p><a class="reference internal" href="../unitroot/generated/arch.unitroot.ZivotAndrews.html#arch.unitroot.ZivotAndrews" title="arch.unitroot.ZivotAndrews (Python class) — Zivot-Andrews structural-break unit-root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ZivotAndrews</span></code></a> with the default <code class="docutils literal notranslate"><span class="pre">lags</span></code> and <code class="docutils literal notranslate"><span class="pre">max_lags</span></code> raised
+an <code class="docutils literal notranslate"><span class="pre">InfeasibleTestException</span></code> for some short series, when more lags were selected
+than the first break date allows. This happened for 10% of simulated random walks with
+50 observations, and could happen with up to 86 with <code class="docutils literal notranslate"><span class="pre">trend=&quot;c&quot;</span></code> and 106 with
+<code class="docutils literal notranslate"><span class="pre">trend=&quot;t&quot;</span></code>. The lags of these series are now selected again using the largest
+maximum that the break dates allow. Other series, and tests with <code class="docutils literal notranslate"><span class="pre">lags</span></code> or
+<code class="docutils literal notranslate"><span class="pre">max_lags</span></code>, do not change.</p></li>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">distribution_order</span></code> of <a class="reference internal" href="../unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a> did
 not count <code class="docutils literal notranslate"><span class="pre">y</span></code>, and was too small by 1. The statistic, p-value and critical values
 were correct and do not change. Contributed by resenorlando (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1122">GH1122</a>).</p></li>

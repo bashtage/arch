@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot.unitroot - arch v9.0.1 (+293)</title>
+        <title>arch.unitroot.unitroot - arch v9.0.1 (+297)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+293)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+293)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+297)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+297)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+293)
+            arch v9.0.1 (+297)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+293)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+293)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+297)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+297)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+293)
+    arch v9.0.1 (+297)
   </label>
   
     <div class="md-nav__source">
@@ -675,6 +675,10 @@
     <span class="s2">"This happens when y is exactly a deterministic trend, alternates between "</span>
     <span class="s2">"values, or has differences that are exactly a deterministic trend."</span>
 <span class="p">)</span>
+
+<span class="c1"># The observations before the first break date of a Zivot-Andrews regression that the</span>
+<span class="c1"># lags cannot use, since its regressors are collinear without them</span>
+<span class="n">_ZA_MIN_BREAK_NOBS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"c"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"ct"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"t"</span><span class="p">:</span> <span class="mi">3</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_reduced_rank</span><span class="p">(</span>
@@ -1709,8 +1713,17 @@
 <span class="sd">    DFGLS differs from the ADF test in that an initial GLS detrending step</span>
 <span class="sd">    is used before a trend-less ADF regression is run.</span>
 
-<span class="sd">    Critical values and p-values when trend is "c" are identical to</span>
-<span class="sd">    the ADF.  When trend is set to "ct", they are from novel simulations.</span>
+<span class="sd">    The critical values and p-values are from simulations of this statistic for</span>
+<span class="sd">    each trend. When trend is "c", its asymptotic distribution is that of the ADF</span>
+<span class="sd">    statistic without trend components ("n"), and not that of the ADF statistic</span>
+<span class="sd">    with a constant.</span>
+
+<span class="sd">    The critical values depend on the number of observations. The p-values are</span>
+<span class="sd">    asymptotic, and are too small in small samples. Without lags, a test that</span>
+<span class="sd">    rejects when the p-value is below 5% rejects a random walk 17% of the time</span>
+<span class="sd">    with 25 observations and 7.5% of the time with 100, while a test that uses</span>
+<span class="sd">    the 5% critical value rejects it 5% of the time. Use the critical values to</span>
+<span class="sd">    judge whether to reject the null unless the sample is large.</span>
 
 <span class="sd">    References</span>
 <span class="sd">    ----------</span>
@@ -2271,7 +2284,7 @@
                 <span class="s2">"automatic bandwidth selection cannot be used. This happens when the "</span>
                 <span class="s2">"values of y are too large in scale (such as 1e300)."</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">s0</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">s0</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">InfeasibleTestException</span><span class="p">(</span>
                 <span class="s2">"Residuals are all zero and so automatic bandwidth selection cannot "</span>
                 <span class="s2">"be used. This is usually an indication that the series being tested "</span>
@@ -2316,7 +2329,10 @@
 <span class="sd">        excluded, int(nobs * trim), must be larger than the number of lags, so</span>
 <span class="sd">        that trim cannot be 0.</span>
 <span class="sd">    max_lags : int, optional</span>
-<span class="sd">        The maximum number of lags to use when selecting lag length.</span>
+<span class="sd">        The maximum number of lags to use when selecting lag length. If omitted</span>
+<span class="sd">        or None, the maximum number of lags is 12 * (nobs/100) ** (1/4), rounded</span>
+<span class="sd">        up. If more lags are selected than `trim` allows, which can happen in short</span>
+<span class="sd">        samples, they are selected again using the largest maximum that it allows.</span>
 <span class="sd">    method : {"aic", "bic", "t-stat", "maic"}, optional</span>
 <span class="sd">        The method to use when selecting the lag length. Not case sensitive.</span>
 
@@ -2431,11 +2447,9 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_nobs</span><span class="p">(</span><span class="s2">"Zivot-Andrews"</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
         <span class="c1"># The break dummies need observations before the first break date, which is</span>
-        <span class="c1"># int(nobs * trim) + 1. The regressors are collinear unless there are at</span>
-        <span class="c1"># least 1 (trend "c"), 2 (trend "ct") or 3 (trend "t") observations before the</span>
-        <span class="c1"># break that are not used by the lags.</span>
+        <span class="c1"># int(nobs * trim) + 1, that are not used by the lags</span>
         <span class="n">lags</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span>
-        <span class="n">required</span> <span class="o">=</span> <span class="n">lags</span> <span class="o">+</span> <span class="p">{</span><span class="s2">"c"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"ct"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"t"</span><span class="p">:</span> <span class="mi">3</span><span class="p">}[</span><span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">]</span>
+        <span class="n">required</span> <span class="o">=</span> <span class="n">lags</span> <span class="o">+</span> <span class="n">_ZA_MIN_BREAK_NOBS</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">]</span>
         <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">nobs</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trim</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">required</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">InfeasibleTestException</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"trim must be large enough that int(nobs * trim) is at least "</span>
@@ -2460,6 +2474,10 @@
             <span class="n">baselags</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">adf</span> <span class="o">=</span> <span class="n">ADF</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_y</span><span class="p">,</span> <span class="n">max_lags</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_max_lags</span><span class="p">,</span> <span class="n">trend</span><span class="o">=</span><span class="s2">"ct"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_method</span><span class="p">)</span>
+            <span class="n">max_lags</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">nobs</span> <span class="o">*</span> <span class="n">trim</span><span class="p">)</span> <span class="o">-</span> <span class="n">_ZA_MIN_BREAK_NOBS</span><span class="p">[</span><span class="n">trend</span><span class="p">]</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lags</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">adf</span><span class="o">.</span><span class="n">lags</span> <span class="o">&gt;</span> <span class="n">max_lags</span><span class="p">:</span>
+                <span class="c1"># The default maximum is too large for the first break date</span>
+                <span class="n">adf</span> <span class="o">=</span> <span class="n">ADF</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_y</span><span class="p">,</span> <span class="n">max_lags</span><span class="o">=</span><span class="n">max_lags</span><span class="p">,</span> <span class="n">trend</span><span class="o">=</span><span class="s2">"ct"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_method</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="o">=</span> <span class="n">baselags</span> <span class="o">=</span> <span class="n">adf</span><span class="o">.</span><span class="n">lags</span>
 
         <span class="n">trimcnt</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">nobs</span> <span class="o">*</span> <span class="n">trim</span><span class="p">)</span>
