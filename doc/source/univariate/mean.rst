@@ -30,7 +30,7 @@ distribution. The model is
    :nowrap:
 
    \begin{eqnarray}
-      y_t        & = & \mu + \epsilon_t + \theta_1 \epsilon_{t-1} + \ldots + \theta_q \epsilon_{t-q} \
+      y_t        & = & \mu + \epsilon_t + \theta_1 \epsilon_{t-1} + \ldots + \theta_q \epsilon_{t-q} \\
       \epsilon_t & = & \sigma_t e_t
    \end{eqnarray}
 
