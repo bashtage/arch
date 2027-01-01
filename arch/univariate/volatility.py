@@ -3333,7 +3333,9 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
             lower, upper = min(lower, 0.0), max(upper, 0.0)
         bounds = [(lower, upper)]
         bounds.extend([(-np.inf, np.inf)] * (self.p + self.o))
-        bounds.extend([(0.0, float(self.q))] * self.q)
+        # The betas of a stationary process can be negative when q > 1
+        beta_lower = 0.0 if self.q == 1 else -float(self.q)
+        bounds.extend([(beta_lower, float(self.q))] * self.q)
 
         return bounds
 

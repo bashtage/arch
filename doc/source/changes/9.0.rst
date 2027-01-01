@@ -183,6 +183,14 @@ Changes that alter results
   fit stopped on a bound, often without a convergence warning. Estimates for such data
   can change, and estimates for other data do not. Contributed by louis75aubin-prog
   (:issue:`1080`).
+- The coefficients on the lagged log variance in :class:`~arch.univariate.EGARCH` with
+  ``q`` of 2 or more can be negative. They were bounded below by 0, although the log
+  variance has no sign restriction, and some are negative in many stationary models, for
+  example in the sum of a slow and a fast component. The bounds are now ``-q`` and
+  ``q``, and the sum is still at most 1. Estimates change mostly in models where a
+  coefficient was held at 0. In a model of S&P 500 returns with ``p``, ``o`` and ``q``
+  of 2, the coefficients change from 0.97 and 0 to 1.87 and -0.87, and the
+  log-likelihood from -6797.9 to -6769.8. Models with ``q`` of 0 or 1 do not change.
 - ``rsquared`` and ``rsquared_adj`` of models with regressors and ``constant=False`` now
   use the correct total sum of squares when the regressors are linearly dependent, for
   example with two full sets of dummy variables. Previously such a model was treated as
