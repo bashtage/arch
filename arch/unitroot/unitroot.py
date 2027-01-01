@@ -2210,20 +2210,22 @@ class VarianceRatio(UnitRootTest, metaclass=AbstractDocStringInheritor):
             sigma2_q *= (nq * q) / m
             self._summary_text = ["Computed with overlapping blocks (de-biased)"]
 
-        if not overlap:
-            self._stat_variance = 2.0 * (q - 1)
-        elif not robust:
-            # GH 286, CLM 2.4.39
-            self._stat_variance = (2 * (2 * q - 1) * (q - 1)) / (3 * q)
-        else:
+        if robust:
             z2 = centered_1**2.0
             scale = sum(z2) ** 2.0
+            # GH 286, CLM 2.4.43. Without overlap, a share 1 - k / q of the pairs of
+            # increments k apart is in the same block, and each pair is used once
+            power = 2.0 if overlap else 1.0
             theta = 0.0
             for k in range(1, q):
                 delta = nq * z2[k:] @ z2[:-k] / scale
-                # GH 286, CLM 2.4.43
-                theta += 4 * (1 - k / q) ** 2.0 * delta
+                theta += 4 * (1 - k / q) ** power * delta
             self._stat_variance = theta
+        elif not overlap:
+            self._stat_variance = 2.0 * (q - 1)
+        else:
+            # GH 286, CLM 2.4.39
+            self._stat_variance = (2 * (2 * q - 1) * (q - 1)) / (3 * q)
         self._vr = sigma2_q / sigma2_1
         assert self._vr is not None
 
