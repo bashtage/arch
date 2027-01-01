@@ -772,7 +772,9 @@ def date_to_index(
     Parameters
     ----------
     date : str, datetime, datetime64 or Timestamp
-        Date to use when returning the index.
+        Date to use when returning the index. If date_index has a time zone, a
+        date without one is a time in the time zone of date_index. If only date
+        has a time zone, it is converted to UTC.
     date_index : DatetimeIndex, Series or ndarray
         Index data containing datetime64 values.
 
@@ -799,7 +801,11 @@ def date_to_index(
     are not within the index.
     """
     # Imported here because the validation module imports this module
-    from arch.utility._validation import _describe, _fail  # noqa: PLC0415
+    from arch.utility._validation import (  # noqa: PLC0415
+        _date_value,
+        _describe,
+        _fail,
+    )
 
     if not is_datetime64_any_dtype(date_index):
         _fail(
@@ -813,6 +819,7 @@ def date_to_index(
     dates = date_index
     if isinstance(dates, Series):
         dates = DatetimeIndex(dates)
+    tz = getattr(dates, "tz", None)
     if isinstance(dates, DatetimeIndex):
         if dates.tzinfo is not None:
             # The same UTC values without a time zone that .values returned. Using
@@ -843,6 +850,10 @@ def date_to_index(
             _describe(date),
         )
 
+    if tz is not None:
+        # In UTC, as values are. An invalid date is left for the errors below
+        when = _date_value(date, tz)
+        date = date if when is None else when
     if isinstance(date, Timestamp):
         # A naive Timestamp is used as is, like a date string
         if date.tzinfo is not None:
@@ -950,7 +961,7 @@ def cutoff_to_index(cutoff: int | DateLike | None, index: Index, default: int) -
                 "PeriodIndex",
                 _describe(cutoff),
             )
-        when = _date_value(cutoff)
+        when = _date_value(cutoff, index.tz)
         if nobs == 0 or when is None:
             first = last = "-"
         else:

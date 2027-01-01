@@ -171,6 +171,19 @@ def test_forecast_start_types(indexed, kind):
     assert_allclose(fcast.variance.to_numpy(), ref.variance.to_numpy())
 
 
+@pytest.mark.parametrize(
+    "tz", [None, "UTC", "Europe/London", "Asia/Tokyo", "America/New_York"]
+)
+def test_dates_are_in_time_zone_of_index(returns, tz):
+    # The same rows are selected in any time zone, in winter and in summer
+    y = returns.tz_localize(tz)
+    res = ConstantMean(y).fit(disp="off", first_obs="2000-01-01", last_obs="2001-07-01")
+    assert res.fit_start == 0
+    assert res.fit_stop == returns.index.get_loc("2001-07-01")
+    fcast = res.forecast(start="2000-07-01")
+    assert fcast.mean.index[0] == y.index[returns.index.get_loc("2000-07-01")]
+
+
 @pytest.mark.parametrize("kind", ["date", "period", "datetime"])
 def test_ma_mean_cutoff_types(indexed, kind):
     mod = MAMean(indexed, lags=1)
