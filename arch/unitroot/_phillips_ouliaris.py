@@ -214,7 +214,8 @@ def phillips_ouliaris(
         * "zt": The Zt test based on the t-statistic from an AR(1).
         * "pu": The Pᵤ variance-ratio test.
         * "pz": The Pz test of the trace of the product of an estimate of the
-          long-run residual variance and the inner-product of the data.
+          long-run residual variance and the inverse of the second moment matrix
+          of the data.
 
         See the notes for details on the test.
     kernel : str, optional
@@ -277,27 +278,31 @@ def phillips_ouliaris(
 
        y_t = x_t \beta + d_t \gamma + u_t
 
-    where :math:`d_t` are any included deterministic terms. Let
-    :math:`\hat{u}_t = y_t - x_t \hat{\beta} + d_t \hat{\gamma}`.
+    where :math:`d_t` are any included deterministic terms and T is the number of
+    observations. Let
+    :math:`\hat{u}_t = y_t - x_t \hat{\beta} - d_t \hat{\gamma}`.
 
     The Zα and Zt statistics are defined as
 
     .. math::
 
        \hat{Z}_\alpha & = T \times z \\
-       \hat{Z}_t & =  \frac{\hat{\sigma}_u}{\hat{\omega}^2} \times \sqrt{T} z \\
+       \hat{Z}_t & =  \frac{\hat{\sigma}_u}{\hat{\omega}} \times \sqrt{T} z \\
        z & = (\hat{\alpha} - 1) - \hat{\omega}^2_1 / \hat{\sigma}^2_u
 
-    where :math:`\hat{\sigma}^2_u=T^{-1}\sum_{t=2}^T \hat{u}_t^2`,
+    where :math:`\hat{\alpha}` is the OLS estimate in
+    :math:`\hat{u}_t = \alpha \hat{u}_{t-1} + k_t`,
+    :math:`\hat{\sigma}^2_u=T^{-1}\sum_{t=2}^T \hat{u}_{t-1}^2`,
     :math:`\hat{\omega}^2_1` is an estimate of the one-sided strict
-    autocovariance, and :math:`\hat{\omega}^2` is an estimate of the long-run
-    variance of the process.
+    autocovariance of the residuals :math:`\hat{k}_t`, which uses the lags 1 and
+    higher, and :math:`\hat{\omega}^2` is an estimate of the long-run variance of
+    :math:`\hat{k}_t`. The autocovariances in both are divided by T.
 
     The :math:`\hat{P}_u` variance-ratio statistic is defined as
 
     .. math::
 
-       \hat{P}_u = \frac{\hat{\omega}_{11\cdot2}}{\tilde{\sigma}^2_u}
+       \hat{P}_u = T \frac{\hat{\omega}_{11\cdot2}}{\tilde{\sigma}^2_u}
 
     where :math:`\tilde{\sigma}^2_u=T^{-1}\sum_{t=1}^T \hat{u}_t^2` and
 
@@ -316,12 +321,12 @@ def phillips_ouliaris(
                     \end{array}\right]
 
     is an estimate of the long-run covariance of :math:`\xi_t`, the residuals
-    from an VAR(1) on :math:`z_t=[y_t,z_t]` that includes and trends included
-    in the test.
+    from a VAR(1) on :math:`z_t=[y_t,x_t]` that includes any trends included
+    in the test. The autocovariances are divided by T.
 
     .. math::
 
-       z_t = \Phi z_{t-1} + \xi_\tau
+       z_t = \Phi z_{t-1} + \Psi d_t + \xi_t
 
     The final test statistic is defined
 
@@ -329,7 +334,7 @@ def phillips_ouliaris(
 
        \hat{P}_z = T \times \mathrm{tr}(\hat{\Omega} M_{zz}^{-1})
 
-    where :math:`M_{zz} = \sum_{t=1}^T \tilde{z}'_t \tilde{z}_t`,
+    where :math:`M_{zz} = T^{-1}\sum_{t=1}^T \tilde{z}'_t \tilde{z}_t`,
     :math:`\tilde{z}_t` is the vector of data :math:`z_t=[y_t,x_t]` detrended
     using any trend terms included in the test,
     :math:`\tilde{z}_t = z_t - d_t \hat{\kappa}` and :math:`\hat{\Omega}` is
