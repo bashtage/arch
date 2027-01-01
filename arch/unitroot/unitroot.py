@@ -1175,8 +1175,17 @@ class DFGLS(UnitRootTest, metaclass=AbstractDocStringInheritor):
     DFGLS differs from the ADF test in that an initial GLS detrending step
     is used before a trend-less ADF regression is run.
 
-    Critical values and p-values when trend is "c" are identical to
-    the ADF.  When trend is set to "ct", they are from novel simulations.
+    The critical values and p-values are from simulations of this statistic for
+    each trend. When trend is "c", its asymptotic distribution is that of the ADF
+    statistic without trend components ("n"), and not that of the ADF statistic
+    with a constant.
+
+    The critical values depend on the number of observations. The p-values are
+    asymptotic, and are too small in small samples. Without lags, a test that
+    rejects when the p-value is below 5% rejects a random walk 17% of the time
+    with 25 observations and 7.5% of the time with 100, while a test that uses
+    the 5% critical value rejects it 5% of the time. Use the critical values to
+    judge whether to reject the null unless the sample is large.
 
     References
     ----------
