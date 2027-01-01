@@ -51,11 +51,12 @@ This function can then be used to perform a semiparametric bootstrap
 .. code-block:: python
 
     from arch.bootstrap import IIDBootstrap
-    x = np.random.randn(100, 3)
-    e = np.random.randn(100, 1)
-    b = np.arange(1, 4)[:, None]
+    rng = np.random.default_rng(0)
+    x = rng.standard_normal((100, 3))
+    e = rng.standard_normal(100)
+    b = np.arange(1, 4)
     y = x.dot(b) + e
-    bs = IIDBootstrap(y, x)
+    bs = IIDBootstrap(y, x, seed=rng)
     ci = bs.conf_int(ols, 1000, method='percentile',
                      sampling='semi', extra_kwargs={'x_orig': x})
 
@@ -100,7 +101,7 @@ previous method.
 .. code-block:: python
 
     resids = y - x.dot(ols_semi_v2(y,x))
-    bs = IIDBootstrap(y, x, resids=resids)
+    bs = IIDBootstrap(y, x, resids=resids, seed=rng)
     bs.conf_int(ols_semi_v2, 1000, sampling='semi', extra_kwargs={'x_orig': x})
 
 .. note::
@@ -130,8 +131,9 @@ pseudo-random number generator.
 Implementing a parametric bootstrap, like implementing a semi-parametric
 bootstrap, requires specific keyword arguments. The first is ``params``,
 which, when present, will contain the parameters estimated on the original
-data.  The second is ``rng`` which will contain the
-:class:`numpy.random.RandomState` instance that is used by the bootstrap.
+data.  The second is ``state`` which will contain the
+:class:`numpy.random.Generator` instance that is used by the bootstrap (a
+:class:`numpy.random.RandomState` if one was passed as ``seed``).
 This is provided to facilitate simulation in a reproducible manner.
 
 A parametric bootstrap function must:
@@ -165,7 +167,7 @@ This function can then be used to form parametric bootstrap confidence intervals
 
 .. code-block:: python
 
-    bs = IIDBootstrap(y,x)
+    bs = IIDBootstrap(y, x, seed=rng)
     ci = bs.conf_int(ols_para, 1000, method='percentile',
                      sampling='parametric', extra_kwargs={'x_orig': x})
 
