@@ -619,7 +619,8 @@ class MaxUndetectableUnderstatementResult:  # numpydoc ignore=PR02
     understatement : float
         The largest fraction by which ``var`` could have been scaled down such
         that it, and every smaller scaling down, passes every selected test.
-        NaN if the reported VaR does not pass to begin with.
+        A value of 0.05 is a VaR that is 5% lower. It is 1 if no scaling down is
+        rejected, and NaN if the reported VaR already fails a selected test.
     exceptions : int
         The number of exceptions of the reported VaR.
     extra_exceptions : int
@@ -645,7 +646,8 @@ class MaxUndetectableUnderstatementResult:  # numpydoc ignore=PR02
     understatement : float
         The largest fraction by which ``var`` could have been scaled down such
         that it, and every smaller scaling down, passes every selected test.
-        NaN if the reported VaR does not pass to begin with.
+        A value of 0.05 is a VaR that is 5% lower. It is 1 if no scaling down is
+        rejected, and NaN if the reported VaR already fails a selected test.
     exceptions : int
         The number of exceptions of the reported VaR.
     extra_exceptions : int
@@ -711,8 +713,8 @@ def max_undetectable_understatement(
     p : float, optional
         The probability of an exception that the VaR is designed for, which is
         the size of the tail, in the interval (0, 0.5]. It is 0.05 for a 95%
-        VaR and 0.01 for a 99% VaR. The default is 0.05, a 95% VaR, and is used
-        by every selected test, including `traffic_light`.
+        VaR and 0.01 for a 99% VaR. The default is 0.05, a 95% VaR. It is also
+        used by `traffic_light`, whose own default is 0.01.
     size : float, optional
         The size of the Kupiec and the Christoffersen tests, in (0, 1). The
         default is 0.05. `traffic_light` does not use a size, since its zones
@@ -741,7 +743,8 @@ def max_undetectable_understatement(
     -------
     MaxUndetectableUnderstatementResult
         The largest fraction by which `var` could have been understated, and
-        supporting information.
+        supporting information. The fraction is NaN if the reported VaR already
+        fails a selected test.
 
     Raises
     ------
@@ -766,9 +769,9 @@ def max_undetectable_understatement(
     Notes
     -----
     The search is over the proportional scalings :math:`(1-s)\mathrm{VaR}_t` for
-    :math:`s` in :math:`[0, 1]`. An observation becomes an exception at
-    :math:`s = 1 - (-r_t/\mathrm{VaR}_t)`, so the exception set, and so every
-    selected test, is constant between these breakpoints. The search evaluates
+    :math:`s` in :math:`[0, 1]`. An observation becomes an exception when
+    :math:`s` exceeds :math:`1 - (-r_t/\mathrm{VaR}_t)`, so the exception set, and so
+    every selected test, is constant between these breakpoints. The search evaluates
     the tests once at each distinct breakpoint, which is exact for this family
     of series and needs no optimizer.
 
@@ -780,8 +783,11 @@ def max_undetectable_understatement(
     and is not reported. `binding` lists the tests that reject at that first
     rejected scaling.
 
-    A test rejects when its p-value is at most `size`, as in the public tests,
-    and the same rule is used for the reported VaR and for every scaling.
+    The Kupiec and the Christoffersen tests reject when the p-value is at most
+    `size`, and `traffic_light` rejects when the zone is yellow or red. The Basel
+    framework does not treat the yellow zone as a failed backtest, but it is where the
+    exceptions begin to show that the VaR is understated. The same rules are used for
+    the reported VaR and for every scaling.
 
     This is a lower bound on what a series that is not a proportional scaling
     of `var` could hide. A series that understates the VaR on some days and

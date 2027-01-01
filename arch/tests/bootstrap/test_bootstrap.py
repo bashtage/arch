@@ -540,6 +540,13 @@ def test_pvalues_complex_statistic(bs_setup):
         IIDBootstrap(bs_setup.x, seed=0).pvalues(complex_mean, reps=50)
 
 
+def test_pvalues_keyword_only(bs_setup):
+    # The second argument of conf_int is reps, and would be null here
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    with pytest.raises(TypeError, match="positional argument"):
+        bs.pvalues(bs_setup.func, 50)
+
+
 def test_pvalues_evaluates_func_once_on_data(bs_setup):
     func = _CountingMean()
     IIDBootstrap(bs_setup.x, seed=0).pvalues(func, reps=50)
@@ -741,6 +748,48 @@ def test_pvalues_tied_replications(method):
                 else:
                     assert bool(ci[0, 0] <= null <= ci[1, 0]) is contains
     assert tested > 10
+
+
+def test_pvalues_proportion():
+    # 10 of 50, where the reflected null 2 * 0.2 - 0.1 is not 15 / 50 in floats
+    x = np.r_[np.ones(10), np.zeros(40)]
+    bs = IIDBootstrap(x, seed=0)
+    bs.conf_int(np.mean, reps=9999)
+    greater = stats.binom.sf(14, 50, 0.2)
+    less = stats.binom.cdf(15, 50, 0.2)
+    expected = {"greater": greater, "less": less, "two-sided": 2 * greater}
+    for alternative in ALTERNATIVES:
+        p = bs.pvalues(
+            np.mean, null=0.1, alternative=alternative, reps=9999, reuse=True
+        )
+        assert_allclose(p, expected[alternative], rtol=0, atol=0.01)
+
+
+@pytest.mark.parametrize("method", ["basic", "percentile"])
+def test_pvalues_difference_of_proportions(method):
+    def diff(x, y):
+        return x.mean() - y.mean()
+
+    # Equal differences of counts have different rounding errors
+    x = np.r_[np.ones(30), np.zeros(20)]
+    y = np.r_[np.ones(25), np.zeros(25)]
+    bs = IndependentSamplesBootstrap(x, y, seed=0)
+    bs.conf_int(diff, reps=999)
+    counts = np.rint(50 * bs._results[:, 0])
+    if method == "basic":
+        counts = 2 * 5 - counts
+    # The null is a difference of 2 in 50
+    expected = {"greater": np.mean(counts <= 2), "less": np.mean(counts >= 2)}
+    for alternative, value in expected.items():
+        p = bs.pvalues(
+            diff,
+            null=0.04,
+            alternative=alternative,
+            reps=999,
+            method=method,
+            reuse=True,
+        )
+        assert_allclose(p, value, rtol=0, atol=2 / 999)
 
 
 def test_pvalues_norm_far_from_estimate(bs_setup):
@@ -1708,6 +1757,41 @@ def test_generator(seed):
         assert isinstance(state, dict)
     else:
         assert isinstance(state, tuple)
+
+
+@pytest.mark.parametrize(
+    ("bootstrap", "args"),
+    [
+        (IIDBootstrap, ()),
+        (IndependentSamplesBootstrap, ()),
+        (StationaryBootstrap, (3,)),
+    ],
+)
+@pytest.mark.parametrize("original", [np.random.default_rng, RandomState])
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        np.random.default_rng,
+        RandomState,
+        lambda seed: np.random.Generator(np.random.Philox(seed)),
+    ],
+    ids=["pcg64", "randomstate", "philox"],
+)
+def test_reset_after_replacing_generator(bootstrap, args, original, replacement):
+    x = np.arange(20)
+    bs = bootstrap(*args, x, y=x + 100, seed=original(1))
+    gen = replacement(2)
+    # Capture the state at assignment, rather than the generator's seed state.
+    gen.random(5)
+    bs.generator = gen
+    expected = bs.apply(lambda x, y: np.r_[x, y], reps=4)
+    bs.reset()
+    assert bs.generator is gen
+    assert_equal(bs.pos_data[0], x)
+    assert_equal(bs.kw_data["y"], x + 100)
+    assert_equal(bs.apply(lambda x, y: np.r_[x, y], reps=4), expected)
+    bs.reset()
+    assert_equal(bs.apply(lambda x, y: np.r_[x, y], reps=4), expected)
 
 
 def test_staionary_seed(bs_setup, seed):

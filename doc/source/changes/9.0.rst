@@ -12,16 +12,18 @@ New features
   returns, such that it and every smaller scaling down pass the selected backtests.
   The search over proportional scalings is exact, since the exceptions only change at
   the points where a loss crosses the scaled VaR, and is a lower bound on what a
-  non-proportional series could hide. The result is a
-  :class:`~arch.univariate.MaxUndetectableUnderstatementResult` with the limit, the
-  binding test, and the exceptions it would add. Contributed by sarthakguptaquant (:issue:`904`, :issue:`1015`).
+  non-proportional series could hide. The yellow zone of the Basel traffic light
+  counts as detected, and the limit is NaN if the reported VaR already fails. The
+  result is a :class:`~arch.univariate.MaxUndetectableUnderstatementResult` with the
+  limit, the binding test, and the exceptions it would add. Contributed by sarthakguptaquant (:issue:`904`, :issue:`1015`).
 - Added :meth:`~arch.bootstrap.IIDBootstrap.pvalues` to the bootstraps, which computes
   bootstrap p-values by inverting the confidence intervals of
   :meth:`~arch.bootstrap.IIDBootstrap.conf_int`. The p-value is the smallest
   significance level at which the interval excludes the null, for the basic,
   percentile, studentized, normal, bias-corrected and BCa intervals and for two-sided
   and one-sided alternatives. ``reuse=True`` reuses the replications of a previous call
-  to ``conf_int``. Contributed by LuYuan-Zjyy (:issue:`800`, :issue:`1023`).
+  to ``conf_int``. The arguments after ``func`` must be passed by keyword. Contributed
+  by LuYuan-Zjyy (:issue:`800`, :issue:`1023`).
 - :func:`~arch.unitroot.cointegration.engle_granger` accepts up to 12 regressors in
   ``x``, as :func:`~arch.unitroot.cointegration.phillips_ouliaris` does. It accepted up
   to 11.
@@ -75,6 +77,16 @@ Changes that alter results
   ``trend="n"``, and there is no option to restore the previous values. Results with
   ``trend="c"``, the default, ``debiased=False`` or ``overlap=False`` do not change.
   Contributed by QuantIntellect (:issue:`1043`).
+- :class:`~arch.unitroot.VarianceRatio` with ``overlap=False`` now uses ``robust``. It
+  was ignored, so the variance of the statistic was the homoskedastic one although
+  ``robust=True`` is the default, and the test rejected a random walk too often when the
+  increments are heteroskedastic. In 2,000 simulated random walks of 2,000 increments
+  that follow a GARCH(1,1) with Student's t errors, a test at 5% rejected 23.2%, 22.6%
+  and 21.2% of them with ``lags`` of 2, 5 and 10, and now rejects 4.5%, 5.4% and 5.3%.
+  With independent normal increments it rejects 5.0% to 5.9% before and after. ``stat``
+  and ``pvalue`` change with ``overlap=False``, and ``robust=False`` gives the previous
+  values. ``vr`` and the results with ``overlap=True``, the default, do not change.
+  Contributed by louis75aubin-prog (:issue:`1143`).
 - The critical values of :class:`~arch.unitroot.DFGLS`, which ``mackinnoncrit`` returns
   with ``dist_type="dfgls"``, are now those of the t-statistic that the test computes.
   The simulation divided the sum of squared residuals by the number of observations in
@@ -183,6 +195,34 @@ Changes that alter results
   fit stopped on a bound, often without a convergence warning. Estimates for such data
   can change, and estimates for other data do not. Contributed by louis75aubin-prog
   (:issue:`1080`).
+- Fits of univariate models to data with a small variance, for example daily returns in
+  decimals instead of percent, stopped far from the optimum and often reported
+  convergence. The constant in the variance of such data is near 1e-6, and the steps of
+  the optimizer and of the numerical derivatives used for the standard errors were
+  larger than this. When the variance of the residuals is below 0.1 or at least 10,000,
+  which are the cases that issue a ``DataScaleWarning`` unless ``rescale`` is set, both
+  now use parameters divided by the size of their effect on the residuals or the
+  variance. With a GARCH(1,1) model of S&P 500 returns in decimals, the log-likelihood
+  is now 16227.3 instead of 16082.8, ``mu`` is 0.00056 instead of -0.00041, and the
+  t-statistic of ``omega`` is 3.7 instead of 1,370,506. These match a fit to returns in
+  percent. Estimates, standard errors and forecasts change for such data, also with
+  ``rescale=False``, and the results are still in the units of the data. Results for
+  other data and with ``rescale=True`` do not change, and there is no option to restore
+  the previous behavior.
+- The coefficients on the lagged log variance in :class:`~arch.univariate.EGARCH` with
+  ``q`` of 2 or more can be negative. They were bounded below by 0, although the log
+  variance has no sign restriction, and some are negative in many stationary models, for
+  example in the sum of a slow and a fast component. The bounds are now ``-q`` and
+  ``q``, and the sum is still at most 1. Estimates change mostly in models where a
+  coefficient was held at 0. In a model of S&P 500 returns with ``p``, ``o`` and ``q``
+  of 2, the coefficients change from 0.97 and 0 to 1.87 and -0.87, and the
+  log-likelihood from -6797.9 to -6769.8. Models with ``q`` of 0 or 1 do not change.
+- ``fit`` now returns the best point of the optimizer's line searches when the
+  optimizer fails. It returned the last point, which can be far from the best one. In
+  an :class:`~arch.univariate.EGARCH` model with ``p``, ``o`` and ``q`` of 2 fitted to
+  1,000 S&P 500 returns, the optimizer failed at a point with a log-likelihood of
+  -305,956 after a point with -1,304.6. Only fits that issue a ``ConvergenceWarning``
+  can change.
 - ``rsquared`` and ``rsquared_adj`` of models with regressors and ``constant=False`` now
   use the correct total sum of squares when the regressors are linearly dependent, for
   example with two full sets of dummy variables. Previously such a model was treated as
@@ -199,9 +239,28 @@ Changes that alter results
   1 have at most ``nobs`` elements when ``bandwidth`` is larger than ``nobs - 1``. The
   covariance estimates do not change, and a very large ``bandwidth`` no longer raises a
   ``MemoryError``. Contributed by yinbowen-dc (:issue:`1094`).
+- :class:`~arch.unitroot.cointegration.DynamicOLS` now raises a ``ValueError`` if the
+  largest model in the search has at least as many parameters as observations left
+  after differencing and accounting for lags and leads. Previously the search could
+  select a model that fit the comparison sample exactly. Reduce ``max_lag`` or
+  ``max_lead`` to use a smaller search. Contributed by JohnDReynolds (:issue:`1076`).
+- The default ``max_lag`` and ``max_lead`` of
+  :class:`~arch.unitroot.cointegration.DynamicOLS` are smaller in short samples, so
+  that the largest model in the search has at least two observations for each
+  parameter. They did not depend on the number of regressors. With a constant and one,
+  two or three regressors, the default search included models with at least as many
+  parameters as observations in samples of up to 44, 78 or 112 observations, and mostly
+  selected a nearly saturated model in samples that were slightly longer. In 200
+  simulated samples of 80 observations with two regressors, the root mean squared error
+  of the first coefficient was 3.1, and is now 0.06. Results do not change in samples
+  of at least 79, 151 or 225 observations, or when both orders or their maximums are
+  given.
 
 Bug fixes
 ~~~~~~~~~
+- Setting :attr:`~arch.bootstrap.IIDBootstrap.generator` now records the new
+  generator's current state, so :meth:`~arch.bootstrap.IIDBootstrap.reset`
+  correctly replays it instead of attempting to restore the old generator state.
 - The regressions of :class:`~arch.unitroot.ADF`,
   :class:`~arch.unitroot.PhillipsPerron` and :class:`~arch.unitroot.KPSS`, the
   cointegrating regressions of :func:`~arch.unitroot.cointegration.engle_granger`,
@@ -219,7 +278,17 @@ Bug fixes
   series whose variation is small compared with its level, for example 5.3 plus
   noise with a standard deviation of 1e-12, and the ``regression`` of
   :class:`~arch.unitroot.PhillipsPerron` returned minimum-norm estimates instead of
-  the estimates of its regression (:issue:`1032`, :issue:`1033`).
+  the estimates of its regression. The automatic lag selection of ADF, the default,
+  removes the mean of the data when the trend includes a constant. It raised the same
+  error for these series, or selected other lags (:issue:`1032`, :issue:`1033`).
+- The automatic lag selection of :class:`~arch.unitroot.ADF` and
+  :class:`~arch.unitroot.ZivotAndrews` no longer depends on the units of the data. The
+  check that the regressors are not collinear depended on the size of the data compared
+  with that of the constant and the trend, and raised an ``InfeasibleTestException`` for
+  ordinary series. Examples are US real GDP in dollars instead of billions of dollars
+  with ``trend="ct"``, the market capitalization of the S&P 500 in dollars, and the log
+  of an exchange rate at 30,000 one-minute intervals with ``trend="ctt"``. The lags
+  selected for other series do not change.
 - A pandas Series without a name is given the name of the argument, for example ``y``,
   as a NumPy array is. Previously its name was ``"None"``, which was shown as the
   dependent variable in summaries, in the names of the lags of an AR model
@@ -278,6 +347,9 @@ Bug fixes
 - Fixed forecasts from :class:`~arch.univariate.HARCH` when the sample is shorter than
   the largest lag, for example with ``first_obs=-10``. Most of these sample sizes raised
   a ``ValueError``. Contributed by yinbowen-dc (:issue:`1090`).
+- Results pickled with 9.0 can be used to forecast. They do not contain the ``backcast``
+  passed to ``fit``, which ``forecast`` now uses, and so the default backcast is used,
+  as in 9.0.
 - Fixed the simulator of :class:`~arch.univariate.SkewStudent`, which raised a
   ``ValueError`` for ``eta`` below 2.05 or above 300, although these are valid
   parameters, and an ``AssertionError`` for ``size=()``. Contributed by yinbowen-dc
@@ -289,6 +361,10 @@ Bug fixes
   ``horizon`` steps ends inside the sample, for example with ``start=-5`` and the
   default ``horizon`` of 10. The data are now plotted without forecasts. Contributed by
   yinbowen-dc (:issue:`1108`).
+- ``hedgehog_plot`` with ``plot_type="mean"`` plots the data in the units of the
+  forecasts when the model has rescaled the data. With decimal returns and
+  ``rescale=True``, the data were plotted in the original units, and the forecasts,
+  which use the rescaled data, were 100 times larger.
 - Fixed ``simulate`` with a vector ``initial_value`` in ARCH, GARCH, EGARCH, HARCH,
   APARCH and NGARCH. When ``nobs + burn`` was smaller than the largest lag, assigning
   the full vector to the shorter path raised a broadcasting error. The simulation now
@@ -296,16 +372,34 @@ Bug fixes
 - Improved the accuracy of the weights of
   :class:`~arch.covariance.kernel.QuadraticSpectral` when ``bandwidth`` is very large,
   about 1,000,000 or more. Contributed by Chorispora (:issue:`1069`).
+- The ``name`` of the covariance estimators in :mod:`arch.covariance.kernel` and of
+  :class:`~arch.covariance.var.PreWhitenedRecolored` was empty, so ``str`` and ``repr``
+  showed ``Kernel:`` with nothing after it. It is now the name of the class, for example
+  ``Bartlett``.
 - Mean models with regressors accept a one-element NumPy array for ``x`` when ``y`` has
   one observation. An ``IndexError`` was raised. Contributed by yinbowen-dc
   (:issue:`1081`).
 - Passing a date to ``fit``, ``fix`` or ``forecast`` of a model whose data has a date
   index and no observations raises a ``ValueError`` and not an ``IndexError``.
   Contributed by yinbowen-dc (:issue:`1085`).
+- A date without a time zone that is used as ``first_obs``, ``last_obs`` or ``start`` of
+  ``fit``, ``fix`` or ``forecast`` is a time in the time zone of the index. It was used
+  as a time in UTC. With daily data in Europe/London, ``first_obs="2020-07-01"`` and
+  ``last_obs="2021-07-01"`` selected 2020-07-02 to 2021-07-01. They now select
+  2020-07-01 to 2021-06-30, as they do when the index has no time zone. In
+  America/New_York, using the first date in the index raised a ``ValueError``. Nothing
+  changes for dates that have a time zone, or when the index is in UTC or has no time
+  zone.
 - Fixed ``simulate`` with a vector ``initial_value`` in :class:`~arch.univariate.ARX`,
   :class:`~arch.univariate.HARX` and :class:`~arch.univariate.ARCHInMean`, which raised
   an error when ``nobs + burn`` was smaller than the largest lag. Contributed by
   yinbowen-dc (:issue:`1093`).
+- :class:`~arch.univariate.ARCHInMean` raises a ``ValueError`` that names the volatility
+  process when it cannot be used, which is the case for
+  :class:`~arch.univariate.ConstantVariance`, the default,
+  :class:`~arch.univariate.FixedVariance` and :class:`~arch.univariate.APARCH`. A
+  ``NotImplementedError`` with the message "Subclasses may optionally implement" was
+  raised. ``updateable`` of these processes is now False.
 - Fixed :class:`~arch.unitroot.VarianceRatio` for data with changes larger than about
   1e75 or smaller than about 1e-79, which raised an ``InfeasibleTestException``.
   Contributed by yinbowen-dc (:issue:`1095`).
@@ -320,10 +414,19 @@ Bug fixes
 - ``arch.utility.array.find_index`` raises a ``ValueError`` and not a ``TypeError`` when
   the date appears more than once in the index. Contributed by yinbowen-dc
   (:issue:`1100`).
+- ``arch.utility.array.find_index`` finds a date without a time zone in an index that
+  has one, as a time in the time zone of the index. It always raised a ``ValueError``.
 - Fixed :func:`~arch.unitroot.auto_bandwidth` for data with very large or very small
   magnitudes, which returned NaN or a wrong bandwidth. A ``ValueError`` and not a
   ``ZeroDivisionError`` is raised when the bandwidth cannot be estimated, for example
   when ``y`` is all zeros. Contributed by yinbowen-dc (:issue:`1101`).
+- Fixed the automatic lag selection of :class:`~arch.unitroot.KPSS`, the default, for
+  series with negative autocorrelation. When the sum of the autocovariances that the
+  rule uses was negative, an ``InfeasibleTestException`` said that the residuals were
+  all zero. This happened for about half of simulated series of differenced white
+  noise, for 10% of MA(1) series with a coefficient of -0.5 and 100 observations, and
+  for the second difference of the log of core CPI. The number of lags of other series
+  does not change.
 - Calling ``update_indices`` of :class:`~arch.bootstrap.MovingBlockBootstrap` directly
   with a ``block_size`` larger than the number of observations raises the same error as
   the other methods. Contributed by yinbowen-dc (:issue:`1103`).
@@ -333,6 +436,12 @@ Bug fixes
 - ``index`` of :class:`~arch.bootstrap.IndependentSamplesBootstrap` is a tuple of a list
   and a dict before the first replication, as documented, and not a 1-d array.
   Contributed by yinbowen-dc (:issue:`1109`).
+- The acceleration of BCa intervals and p-values of
+  :class:`~arch.bootstrap.IndependentSamplesBootstrap` with two or more samples is
+  computed by leaving out one observation of one sample at a time. The same row was left
+  out of every sample, so the interval depended on the order of the rows. For the
+  difference between the means of two samples of 50 exponential draws, a bound changes
+  by about 0.4% of the width of the interval, and by more than 1.4% in one of ten cases.
 - ``rsquared_adj`` is NaN, and ``summary`` works, when a model has as many parameters as
   observations. A ``ZeroDivisionError`` was raised. Contributed by yinbowen-dc
   (:issue:`1110`).
@@ -340,15 +449,30 @@ Bug fixes
   Contributed by yinbowen-dc (:issue:`1111`).
 - The error for collinear lags in the low-memory lag search of the unit root tests no
   longer reports a negative number of lags. Contributed by yinbowen-dc (:issue:`1112`).
+- :class:`~arch.unitroot.ZivotAndrews` with the default ``lags`` and ``max_lags`` raised
+  an ``InfeasibleTestException`` for some short series, when more lags were selected
+  than the first break date allows. This happened for 10% of simulated random walks with
+  50 observations, and could happen with up to 86 with ``trend="c"`` and 106 with
+  ``trend="t"``. The lags of these series are now selected again using the largest
+  maximum that the break dates allow. Other series, and tests with ``lags`` or
+  ``max_lags``, do not change.
 - The ``distribution_order`` of :func:`~arch.unitroot.cointegration.engle_granger` did
   not count ``y``, and was too small by 1. The statistic, p-value and critical values
   were correct and do not change. Contributed by resenorlando (:issue:`1122`).
+- The null hypothesis of :class:`~arch.unitroot.ZivotAndrews`, which
+  ``null_hypothesis`` returns and ``summary`` shows, said that the process contains a
+  unit root with a single structural break. The null is a unit root without a structural
+  break, and the break is only in the alternative. Only the text changes. Contributed by
+  resenorlando (:issue:`1145`).
 - ``conf_int`` of the bootstraps only calls ``std_err_func`` when ``method`` is
   ``"studentized"``. The other methods called it in every replication and did not use
   the result, and so an error in ``std_err_func`` stopped them. The intervals do not
   change. Contributed by Gavin-Meng (:issue:`1125`).
 - :class:`~arch.univariate.HARX` accepts ``lags=0`` with ``use_rotated=True``. An
   ``IndexError`` was raised. Contributed by Gavin-Meng (:issue:`1126`).
+- A one-element array of dtype object is accepted as data, as an array with more
+  elements is. An ``AttributeError`` was raised. Contributed by 0xKattyEye
+  (:issue:`1127`).
 - :func:`~arch.unitroot.cointegration.engle_granger`,
   :func:`~arch.unitroot.cointegration.phillips_ouliaris`,
   :class:`~arch.unitroot.cointegration.DynamicOLS`,
@@ -357,6 +481,11 @@ Bug fixes
   ``y`` when ``x`` is a pandas object whose index is not the default, for example dates.
   ``y`` now uses the index of ``x``. A ``ValueError`` was raised. Contributed by
   Gavin-Meng (:issue:`1129`).
+- :class:`~arch.unitroot.cointegration.DynamicOLS` named the contemporaneous difference
+  of a regressor ``x1`` ``D.D.x1.LEAD0`` in ``full_params``, ``full_cov`` and the
+  summary with ``full=True``. It is now ``D.x1``, next to ``D.x1.LAG1`` and
+  ``D.x1.LEAD1``. Code that selects this term by name must change. The estimates do not
+  change.
 - ``subset`` of :class:`~arch.bootstrap.SPA` accepts a column (k by 1) for ``selector``,
   for example a DataFrame with one column. ``compute`` raised an error after it. Other
   shapes that are not 1-d, such as a row, raise a ``ValueError`` in ``subset``.
@@ -397,6 +526,9 @@ Bug fixes
   constant column(s) when the data contain a constant column, since the optimal block
   length of a constant series is not defined. It previously returned NaN for that
   column. Contributed by Jelly-RayTian (:issue:`1146`).
+- :class:`~arch.unitroot.cointegration.DynamicOLS` now uses fixed ``lags`` and
+  ``leads`` when checking the sample size. Previously the unused maxima could rule
+  out a feasible model on a short series. Contributed by JohnDReynolds (:issue:`1076`).
 
 Performance
 ~~~~~~~~~~~
@@ -430,6 +562,23 @@ Documentation and maintenance
   output alignment and reindexing, and the use of exogenous regressors.
   Clarified the default origin after appending data and the earliest
   permitted origin. Contributed by israelcervantes31416 (:issue:`1056`).
+
+Compatibility
+~~~~~~~~~~~~~
+- 9.1 supports the same versions of Python, 3.10 to 3.15, and the same minimum versions
+  of the dependencies as 9.0.
+- 9.1 is the last release that supports Python 3.10 and NumPy 1.x. The next release,
+  10.0, will require a newer Python and NumPy 2, and will raise the other minimum
+  versions accordingly.
+
+Contributors
+~~~~~~~~~~~~
+- Thanks to the contributors to this release: 0xKattyEye, atarutin, bycorekci, casafeng,
+  cgn2shs, chang-pro, Chorispora, CodingSelim, Cyber-Marty, Eoin-Houstoun, Fzufixer,
+  imeerkhurram, israelcervantes31416, jackiectl2, JohnDReynolds, krrishapatel,
+  leninworld, louis75aubin-prog, LuYuan-Zjyy, QuantIntellect, resenorlando,
+  saanvimundra, sarthakguptaquant, Sid3548, Swapnil-byte-798, wavebyrd, WeiLiuu,
+  yinbowen-dc, yqia03 and yuanshane76-lang.
 
 Release 9.0 (November 11, 2026)
 ===============================
@@ -481,7 +630,7 @@ Highlights
   ``float64``. Some calls that were accepted by earlier versions now raise. See
   "Backward-incompatible changes".
 - Python 3.10 to 3.15 are supported, with wheels for each of them. Wheels for Windows
-  on ARM (ARM64) are new, for Python 3.13 to 3.15. 9.0 is the last release that
+  on ARM (ARM64) are new, for Python 3.13 to 3.15. 9.1 is the last release that
   supports Python 3.10 and NumPy 1.x.
 
 New features
@@ -1795,7 +1944,7 @@ Compatibility
 ~~~~~~~~~~~~~
 - Python 3.10 to 3.15 are supported, and wheels are available for Linux (manylinux on
   x86-64 and aarch64, and musllinux on x86-64), Windows (AMD64) and macOS (arm64 and
-  x86-64) for each of them, and for Windows on ARM (ARM64) for Python 3.13 to 3.15. 9.0
+  x86-64) for each of them, and for Windows on ARM (ARM64) for Python 3.13 to 3.15. 9.1
   is the last release that supports Python 3.10 and NumPy 1.x. Later releases will
   raise the other minimum versions accordingly.
 - Wheels for Windows on ARM (ARM64) are new. They start at Python 3.13, the first

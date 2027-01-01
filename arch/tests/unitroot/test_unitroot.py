@@ -631,6 +631,8 @@ kpss_autolag_data = (
     (dataset_loader(nile)["volume"], "c", 5),
     (dataset_loader(randhie)["lncoins"], "ct", 75),
     (dataset_loader(modechoice)["invt"], "ct", 18),
+    # Differenced noise, where the sum of the autocovariances is negative
+    (np.diff(np.random.default_rng(7).standard_normal(101)), "c", 25),
 )
 
 
@@ -745,6 +747,16 @@ def test_zivot_andrews_hypotheses():
     assert za.null_hypothesis == null
     assert za.alternative_hypothesis == "The process is trend and break stationary."
     assert f"Null Hypothesis: {null}" in str(za)
+
+
+@pytest.mark.parametrize(("trend", "max_lags"), [("c", 6), ("ct", 5), ("t", 4)])
+def test_zivot_andrews_default_lags_short_series(trend, max_lags):
+    # The ADF selects 9 of at most 11 lags, and the first break is after 7 observations
+    y = np.random.default_rng(34).standard_normal(50).cumsum()
+    assert_equal(ADF(y, trend="ct").lags, 9)
+    za = ZivotAndrews(y, trend=trend)
+    assert np.isfinite(za.stat)
+    assert_equal(za.lags, ADF(y, trend="ct", max_lags=max_lags).lags)
 
 
 def test_zivot_andrews_error():
@@ -1069,3 +1081,24 @@ def test_variance_ratio_nobs_without_overlap():
     assert first.nobs == 97
     assert_allclose(vr.stat, first.stat, rtol=1e-12)
     assert_allclose(vr.vr, first.vr, rtol=1e-12)
+
+
+@pytest.mark.parametrize("trend", ["n", "c"])
+@pytest.mark.parametrize("q", [2, 5])
+def test_variance_ratio_robust_without_overlap(q, trend):
+    # robust was ignored when overlap is False. VR - 1 is a sum over the pairs of
+    # increments that are in the same block, 1 - k / q of the pairs k apart
+    rng = np.random.default_rng(0)
+    e = rng.standard_normal(500) * np.repeat([1.0, 3.0], 250)
+    y = np.r_[0.0, np.cumsum(e)]
+    vr = VarianceRatio(y, lags=q, trend=trend, overlap=False, robust=True)
+
+    z2 = (e - (e.mean() if trend == "c" else 0.0)) ** 2
+    delta = [500 * z2[k:] @ z2[:-k] / z2.sum() ** 2 for k in range(1, q)]
+    theta = 4 * sum((1 - k / q) * d for k, d in enumerate(delta, 1))
+    assert_allclose(vr.stat, np.sqrt(500) * (vr.vr - 1) / np.sqrt(theta), rtol=1e-10)
+
+    # The variance is unchanged if robust is False
+    vr = VarianceRatio(y, lags=q, trend=trend, overlap=False, robust=False)
+    expected = np.sqrt(500) * (vr.vr - 1) / np.sqrt(2 * (q - 1))
+    assert_allclose(vr.stat, expected, rtol=1e-10)

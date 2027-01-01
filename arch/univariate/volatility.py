@@ -1371,6 +1371,7 @@ class ConstantVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     Model has the same variance in all periods
     """
 
+    _updatable = False
     _uses_backcast = False
     _uses_var_bounds = False
 
@@ -3333,7 +3334,9 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
             lower, upper = min(lower, 0.0), max(upper, 0.0)
         bounds = [(lower, upper)]
         bounds.extend([(-np.inf, np.inf)] * (self.p + self.o))
-        bounds.extend([(0.0, float(self.q))] * self.q)
+        # The betas of a stationary process can be negative when q > 1
+        beta_lower = 0.0 if self.q == 1 else -float(self.q)
+        bounds.extend([(beta_lower, float(self.q))] * self.q)
 
         return bounds
 
@@ -3465,9 +3468,7 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         svs = []
         var_bounds = self.variance_bounds(resids)
         backcast = self.backcast(resids)
-        llfs = np.zeros(len(agbs))
-        for i, values in enumerate(agbs):
-            alpha, gamma, beta = values
+        for alpha, gamma, beta in agbs:
             sv = (1.0 - beta) * target * np.ones(p + o + q + 1)
             if p > 0:
                 sv[1 : 1 + p] = alpha / p
@@ -3476,7 +3477,19 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
             if q > 0:
                 sv[1 + p + o : 1 + p + o + q] = beta / q
             svs.append(sv)
-            llfs[i] = self._gaussian_loglikelihood(sv, resids, backcast, var_bounds)
+        if p > 0 and q > 1:
+            # Autoregressive roots of 0.98 and 0.5, so that the second beta is negative
+            for alpha, gamma in itertools.product(alphas, gammas):
+                sv = np.zeros(p + o + q + 1)
+                sv[0] = (1.0 - 0.98) * (1.0 - 0.5) * target
+                sv[1] = alpha
+                if o > 0:
+                    sv[1 + p] = gamma
+                sv[1 + p + o : 3 + p + o] = 0.98 + 0.5, -0.98 * 0.5
+                svs.append(sv)
+        llfs = [
+            self._gaussian_loglikelihood(sv, resids, backcast, var_bounds) for sv in svs
+        ]
         loc = np.argmax(llfs)
 
         return svs[int(loc)]
@@ -3606,6 +3619,7 @@ class FixedVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     allowing GLS estimation.
     """
 
+    _updatable = False
     _uses_backcast = False
     _uses_var_bounds = False
 
@@ -4711,8 +4725,9 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         to lie in (0.05, 4.0).
     common_asym : bool, optional
         Restrict all asymmetry terms to share the same asymmetry
-        parameter. If False (default), then there are no restrictions
-        on the ``o`` asymmetry parameters.
+        parameter, which is named "gamma". If False (default), each of the
+        ``o`` asymmetry parameters is estimated separately. Has no effect when
+        ``o`` is 0.
 
     Raises
     ------
@@ -4755,6 +4770,8 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     >>> aparch = APARCH(p=1, o=1, q=1, delta=1.3)
     """
 
+    _updatable = False
+
     def __init__(
         self,
         p: int = 1,
@@ -4794,7 +4811,12 @@ class APARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
 
     @property
     def common_asym(self) -> bool:
-        """The value of delta in the model. NaN is delta is estimated."""
+        """
+        Whether the asymmetry terms share a single parameter.
+
+        False if ``o`` is 0, even if ``common_asym=True`` was used to create
+        the model.
+        """
         return self._common_asym
 
     def _repack_parameters(self, parameters: Float64Array1D) -> Float64Array1D:

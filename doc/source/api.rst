@@ -77,6 +77,8 @@ VaR Backtests
    ~arch.univariate.christoffersen_conditional_coverage
    ~arch.univariate.traffic_light
    ~arch.univariate.TrafficLightResult
+   ~arch.univariate.max_undetectable_understatement
+   ~arch.univariate.MaxUndetectableUnderstatementResult
 
 Model Results and Forecasts
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~

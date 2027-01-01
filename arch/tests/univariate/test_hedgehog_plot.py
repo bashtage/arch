@@ -262,6 +262,16 @@ def test_hedgehog_period_index(period_data, plot_type, agg_backend):
         assert_allclose(line[:, 1], np.hstack([first, values]), rtol=1e-10)
 
 
+def test_hedgehog_rescaled_data(data, agg_backend):
+    res = arch_model(data / 100, rescale=True).fit(disp="off", show_warning=False)
+    assert res.scale == 100.0
+    fig = res.hedgehog_plot(horizon=3, plot_type="mean")
+    lines = hedgehog_lines(fig)
+    # The data have the units of the forecasts
+    assert_allclose(lines[0][:, 1], data)
+    assert_allclose(lines[1][:, 1], [data.iloc[0]] + 3 * [res.params["mu"]])
+
+
 def test_hedgehog_type_keyword_removed(data, agg_backend):
     res = arch_model(data, mean="AR", lags=2).fit(disp="off", show_warning=False)
     with pytest.raises(TypeError, match="unexpected keyword argument 'type'"):

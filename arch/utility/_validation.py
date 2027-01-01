@@ -903,8 +903,12 @@ def _date_values(index: pd.Index) -> np.ndarray:
     return dates.to_numpy()
 
 
-def _date_value(value: Any) -> np.datetime64 | None:
-    """Convert a date-like value to naive datetime64 in UTC, or None if invalid."""
+def _date_value(value: Any, tz: dt.tzinfo | None) -> np.datetime64 | None:
+    """
+    Convert a date-like value to naive datetime64 in UTC, or None if invalid.
+
+    A value without a time zone is a time in ``tz``, the time zone of the index.
+    """
     if isinstance(value, np.datetime64) and np.isnat(value):
         return None
     if isinstance(value, pd.Period):
@@ -915,6 +919,8 @@ def _date_value(value: Any) -> np.datetime64 | None:
         value = pd.to_datetime(value, errors="coerce")
         if value is pd.NaT:
             return None
+    if tz is not None and getattr(value, "tzinfo", None) is None:
+        value = pd.Timestamp(value).tz_localize(tz)
     if isinstance(value, pd.Timestamp):
         if value.tzinfo is not None:
             value = value.tz_convert("GMT").tz_localize(None)
@@ -1002,7 +1008,7 @@ def check_index(
         exc = ValueError
         if isinstance(index, (pd.DatetimeIndex, pd.PeriodIndex)):
             try:
-                when = _date_value(value)
+                when = _date_value(value, getattr(index, "tz", None))
                 values = _date_values(index)
                 if (
                     when is not None

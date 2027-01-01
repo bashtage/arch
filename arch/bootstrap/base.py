@@ -5,6 +5,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from functools import partial
 from typing import Any, NamedTuple, Union, cast
 import warnings
 
@@ -749,6 +750,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         """
         Set or get the instance PRNG.
 
+        Assigning a generator saves its current state for subsequent resets.
+
         Returns
         -------
         Generator or RandomState
@@ -760,6 +763,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     @generator.setter
     def generator(self, value: Generator | RandomState) -> None:
         self._generator = check_instance("generator", value, (Generator, RandomState))
+        self._initial_state = _get_prng_state(self._generator)
 
     @property
     def index(self) -> BootstrapIndexT:
@@ -801,14 +805,14 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         Reset the bootstrap to its initial state.
 
         The generator is reset to the state it had when the bootstrap was
-        created, which is the state determined by the seed if one was provided,
-        and the data are restored to their original order.
+        created or when a replacement generator was last assigned, and the data
+        are restored to their original order.
 
         Parameters
         ----------
         use_seed : bool, optional
-            This argument is not used. The generator is always reset to the
-            state it had when the bootstrap was created.
+            This argument is not used. The generator is always reset to its
+            saved state.
 
         Raises
         ------
@@ -1032,6 +1036,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         leave-one-out jackknife of the observations in the original data. It is
         the iid jackknife for all bootstraps, including the block bootstraps,
         and so does not take account of serial dependence or the block size.
+        :class:`~arch.bootstrap.IndependentSamplesBootstrap` leaves out one
+        observation of one sample at a time.
 
         When ``std_err_func`` is not provided, the standard error used by
         'studentized' is estimated in each bootstrap sample using a nested
@@ -1299,6 +1305,17 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         """
         if not np.isfinite(null):
             return np.nan
+        # The bounds at the replications of a discrete statistic can be equal to
+        # null up to rounding error, and the interval contains null at these ties
+        assert self._base is not None
+        assert self._results is not None
+        base = np.atleast_1d(self._base)[param]
+        bounds = self._results[:, param]
+        if method == "basic":
+            bounds = 2.0 * base - bounds
+        ties = bounds[np.abs(bounds - null) <= 1e-12 * (abs(base) + abs(null))]
+        min_null = min([null, *ties])
+        max_null = max([null, *ties])
         low = 0.0
         high = 1.0
         for _ in range(60):
@@ -1309,7 +1326,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             if np.isnan(lower) or np.isnan(upper):
                 return np.nan
             # The one-sided intervals have an infinite bound
-            if lower <= null <= upper:
+            if lower <= max_null and min_null <= upper:
                 high = size
             else:
                 low = size
@@ -1318,6 +1335,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     def pvalues(
         self,
         func: Callable[..., Float64Array],
+        *,
         null: float | ArrayLike = 0.0,
         alternative: Literal["two-sided", "less", "greater"] = "two-sided",
         reps: int = 1000,
@@ -1334,6 +1352,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     ) -> Float64Array:
         """
         Compute bootstrap p-values by inverting a confidence interval.
+
+        The arguments after ``func`` must be passed by keyword.
 
         Parameters
         ----------
@@ -1412,7 +1432,9 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         interval that contains ``null``, which is the p-value of the test that
         rejects the null if the interval does not contain it. "less" uses the
         upper bound (``tail="upper"``), "greater" the lower bound
-        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  If
+        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  A bound
+        that equals ``null`` up to rounding error does not exclude it, which
+        matters for discrete statistics, for example a proportion.  If
         :meth:`conf_int` then uses the same replications, for example with
         ``reuse=True``, the interval with a ``size`` of 1 minus the p-value has
         ``null`` on its bound when the p-value is between 0 and 1. The
@@ -2149,14 +2171,14 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         Reset the bootstrap to its initial state.
 
         The generator is reset to the state it had when the bootstrap was
-        created, which is the state determined by the seed if one was provided,
-        and the data are restored to their original order.
+        created or when a replacement generator was last assigned, and the data
+        are restored to their original order.
 
         Parameters
         ----------
         use_seed : bool, optional
-            This argument is not used. The generator is always reset to the
-            state it had when the bootstrap was created.
+            This argument is not used. The generator is always reset to its
+            saved state.
 
         Raises
         ------
@@ -2204,6 +2226,29 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         self.kw_data = named_data
         self.data = (self.pos_data, named_data)
         return self.data
+
+    def _bca_acceleration(
+        self, func: Callable[..., Float64Array], extra_kwags: dict[str, Any] | None
+    ) -> Float64Array2D:
+        samples = [*self._args, *self._kwargs.values()]
+
+        def replace_sample(pos: int, sample: ArrayLike) -> Float64Array:
+            data = [*samples[:pos], sample, *samples[pos + 1 :]]
+            kwargs = dict(zip(self._kwargs, data[self._num_args :], strict=True))
+            kwargs = _add_extra_kwargs(kwargs, extra_kwags)
+            return func(*data[: self._num_args], **kwargs)
+
+        # Row i is not related across samples, so the jackknife leaves one
+        # observation out of one sample. The estimates of each sample are shifted
+        # to a common mean, since the deviations are from the mean of the sample.
+        jk_params = [
+            _loo_jackknife(partial(replace_sample, i), len(sample), [sample], {})
+            for i, sample in enumerate(samples)
+        ]
+        mean = jk_params[0].mean(0)
+        return _get_acceleration(
+            np.concatenate([jk + (mean - jk.mean(0)) for jk in jk_params])
+        )
 
 
 class CircularBlockBootstrap(IIDBootstrap):

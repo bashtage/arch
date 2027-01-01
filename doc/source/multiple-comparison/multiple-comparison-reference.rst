@@ -16,7 +16,7 @@ smaller than those from the benchmark.  Formally, it tests the null
 
 .. math::
 
-    H_0: \max_i E[L_i] \geq E[L_{bm}]
+    H_0: \min_i E[L_i] \geq E[L_{bm}]
 
 where :math:`L_i` is the loss from model *i* and :math:`L_{bm}` is the loss
 from the benchmark model.  The alternative is
@@ -144,8 +144,8 @@ Model Confidence Set (MCS)
 The Model Confidence Set (Hansen, Lunde & Nason (2011)) differs from other
 multiple comparison procedures in that there is no benchmark.  The MCS attempts
 to identify the set of models which produce the same expected loss, while
-controlling the probability that a model that is worse than the best model is
-in the model confidence set.  Like the other MCPs, it controls the
+controlling the probability that one of the best models is excluded from the
+model confidence set.  Like the other MCPs, it controls the
 Familywise Error Rate rather than the usual test size.
 
 .. autosummary::

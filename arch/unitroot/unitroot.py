@@ -148,6 +148,10 @@ _UNIT_ROOT_SINGULAR = (
     "values, or has differences that are exactly a deterministic trend."
 )
 
+# The observations before the first break date of a Zivot-Andrews regression that the
+# lags cannot use, since its regressors are collinear without them
+_ZA_MIN_BREAK_NOBS = {"c": 1, "ct": 2, "t": 3}
+
 
 def _is_reduced_rank(
     x: Float64Array | DataFrame,
@@ -162,7 +166,9 @@ def _is_reduced_rank(
     elif sum(amax(x, axis=0) == amin(x, axis=0)) > 1:
         return True, None
     else:
-        x_rank = matrix_rank(x)
+        # Scale the columns so that the rank does not depend on the units of the data
+        scale = amax(abs(x), axis=0)
+        x_rank = matrix_rank(x / np.where(scale > 0, scale, 1.0))
         return x_rank < x.shape[1], x_rank
 
 
@@ -489,6 +495,9 @@ def _df_select_lags(
                 stacklevel=2,
             )
     assert max_lags is not None
+    if trend != "n":
+        # The regressions have a constant, so the mean of y only adds rounding error
+        y = y - y.mean()
     if low_memory:
         out = _autolag_ols_low_memory(y, max_lags, trend, method)
         return out
@@ -1171,8 +1180,17 @@ class DFGLS(UnitRootTest, metaclass=AbstractDocStringInheritor):
     DFGLS differs from the ADF test in that an initial GLS detrending step
     is used before a trend-less ADF regression is run.
 
-    Critical values and p-values when trend is "c" are identical to
-    the ADF.  When trend is set to "ct", they are from novel simulations.
+    The critical values and p-values are from simulations of this statistic for
+    each trend. When trend is "c", its asymptotic distribution is that of the ADF
+    statistic without trend components ("n"), and not that of the ADF statistic
+    with a constant.
+
+    The critical values depend on the number of observations. The p-values are
+    asymptotic, and are too small in small samples. Without lags, a test that
+    rejects when the p-value is below 5% rejects a random walk 17% of the time
+    with 25 observations and 7.5% of the time with 100, while a test that uses
+    the 5% critical value rejects it 5% of the time. Use the critical values to
+    judge whether to reject the null unless the sample is large.
 
     References
     ----------
@@ -1203,7 +1221,7 @@ class DFGLS(UnitRootTest, metaclass=AbstractDocStringInheritor):
     >>> print(f"{dfgls.stat:0.4f}")
     -2.9036
     >>> print(f"{dfgls.pvalue:0.4f}")
-    0.0442
+    0.0441
     """
 
     def __init__(
@@ -1727,7 +1745,7 @@ class KPSS(UnitRootTest, metaclass=AbstractDocStringInheritor):
                 "automatic bandwidth selection cannot be used. This happens when the "
                 "values of y are too large in scale (such as 1e300)."
             )
-        if s0 <= 0:
+        if s0 == 0:
             raise InfeasibleTestException(
                 "Residuals are all zero and so automatic bandwidth selection cannot "
                 "be used. This is usually an indication that the series being tested "
@@ -1769,7 +1787,10 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
         excluded, int(nobs * trim), must be larger than the number of lags, so
         that trim cannot be 0.
     max_lags : int, optional
-        The maximum number of lags to use when selecting lag length.
+        The maximum number of lags to use when selecting lag length. If omitted
+        or None, the maximum number of lags is 12 * (nobs/100) ** (1/4), rounded
+        up. If more lags are selected than `trim` allows, which can happen in short
+        samples, they are selected again using the largest maximum that it allows.
     method : {"aic", "bic", "t-stat", "maic"}, optional
         The method to use when selecting the lag length. Not case sensitive.
 
@@ -1884,11 +1905,9 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
 
         self._check_nobs("Zivot-Andrews", limit)
         # The break dummies need observations before the first break date, which is
-        # int(nobs * trim) + 1. The regressors are collinear unless there are at
-        # least 1 (trend "c"), 2 (trend "ct") or 3 (trend "t") observations before the
-        # break that are not used by the lags.
+        # int(nobs * trim) + 1, that are not used by the lags
         lags = 0 if self._lags is None else self._lags
-        required = lags + {"c": 1, "ct": 2, "t": 3}[self._trend]
+        required = lags + _ZA_MIN_BREAK_NOBS[self._trend]
         if int(nobs * self._trim) < required:
             raise InfeasibleTestException(
                 f"trim must be large enough that int(nobs * trim) is at least "
@@ -1913,6 +1932,10 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
             baselags = self._lags
         else:
             adf = ADF(self._y, max_lags=self._max_lags, trend="ct", method=self._method)
+            max_lags = int(nobs * trim) - _ZA_MIN_BREAK_NOBS[trend]
+            if self._max_lags is None and adf.lags > max_lags:
+                # The default maximum is too large for the first break date
+                adf = ADF(self._y, max_lags=max_lags, trend="ct", method=self._method)
             self._lags = baselags = adf.lags
 
         trimcnt = int(nobs * trim)
@@ -2210,20 +2233,22 @@ class VarianceRatio(UnitRootTest, metaclass=AbstractDocStringInheritor):
             sigma2_q *= (nq * q) / m
             self._summary_text = ["Computed with overlapping blocks (de-biased)"]
 
-        if not overlap:
-            self._stat_variance = 2.0 * (q - 1)
-        elif not robust:
-            # GH 286, CLM 2.4.39
-            self._stat_variance = (2 * (2 * q - 1) * (q - 1)) / (3 * q)
-        else:
+        if robust:
             z2 = centered_1**2.0
             scale = sum(z2) ** 2.0
+            # GH 286, CLM 2.4.43. Without overlap, a share 1 - k / q of the pairs of
+            # increments k apart is in the same block, and each pair is used once
+            power = 2.0 if overlap else 1.0
             theta = 0.0
             for k in range(1, q):
                 delta = nq * z2[k:] @ z2[:-k] / scale
-                # GH 286, CLM 2.4.43
-                theta += 4 * (1 - k / q) ** 2.0 * delta
+                theta += 4 * (1 - k / q) ** power * delta
             self._stat_variance = theta
+        elif not overlap:
+            self._stat_variance = 2.0 * (q - 1)
+        else:
+            # GH 286, CLM 2.4.39
+            self._stat_variance = (2 * (2 * q - 1) * (q - 1)) / (3 * q)
         self._vr = sigma2_q / sigma2_1
         assert self._vr is not None
 
