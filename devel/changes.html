@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+297)</title>
+        <title>Change Logs - arch v9.0.1 (+300)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+297)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+297)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+300)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+300)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+297)
+            arch v9.0.1 (+300)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+297)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+297)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+300)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+300)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+297)
+    arch v9.0.1 (+300)
   </label>
   
     <div class="md-nav__source">
@@ -1735,6 +1735,14 @@ one observation. An <code class="docutils literal notranslate"><span class="pre"
 <li><p>Passing a date to <code class="docutils literal notranslate"><span class="pre">fit</span></code>, <code class="docutils literal notranslate"><span class="pre">fix</span></code> or <code class="docutils literal notranslate"><span class="pre">forecast</span></code> of a model whose data has a date
 index and no observations raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and not an <code class="docutils literal notranslate"><span class="pre">IndexError</span></code>.
 Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1085">GH1085</a>).</p></li>
+<li><p>A date without a time zone that is used as <code class="docutils literal notranslate"><span class="pre">first_obs</span></code>, <code class="docutils literal notranslate"><span class="pre">last_obs</span></code> or <code class="docutils literal notranslate"><span class="pre">start</span></code> of
+<code class="docutils literal notranslate"><span class="pre">fit</span></code>, <code class="docutils literal notranslate"><span class="pre">fix</span></code> or <code class="docutils literal notranslate"><span class="pre">forecast</span></code> is a time in the time zone of the index. It was used
+as a time in UTC. With daily data in Europe/London, <code class="docutils literal notranslate"><span class="pre">first_obs=&quot;2020-07-01&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">last_obs=&quot;2021-07-01&quot;</span></code> selected 2020-07-02 to 2021-07-01. They now select
+2020-07-01 to 2021-06-30, as they do when the index has no time zone. In
+America/New_York, using the first date in the index raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. Nothing
+changes for dates that have a time zone, or when the index is in UTC or has no time
+zone.</p></li>
 <li><p>Fixed <code class="docutils literal notranslate"><span class="pre">simulate</span></code> with a vector <code class="docutils literal notranslate"><span class="pre">initial_value</span></code> in <a class="reference internal" href="univariate/generated/arch.univariate.ARX.html#arch.univariate.ARX" title="arch.univariate.ARX (Python class) — Autoregressive model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARX</span></code></a>,
 <a class="reference internal" href="univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> and <a class="reference internal" href="univariate/generated/arch.univariate.ARCHInMean.html#arch.univariate.ARCHInMean" title="arch.univariate.ARCHInMean (Python class) — (G)ARCH-in-mean model and simulation."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARCHInMean</span></code></a>, which raised
 an error when <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">+</span> <span class="pre">burn</span></code> was smaller than the largest lag. Contributed by
@@ -1759,6 +1767,8 @@ yuanshane76-lang (<a class="extlink-issue reference external" href="https://gith
 <li><p><code class="docutils literal notranslate"><span class="pre">arch.utility.array.find_index</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and not a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> when
 the date appears more than once in the index. Contributed by yinbowen-dc
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1100">GH1100</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">arch.utility.array.find_index</span></code> finds a date without a time zone in an index that
+has one, as a time in the time zone of the index. It always raised a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
 <li><p>Fixed <a class="reference internal" href="unitroot/generated/arch.unitroot.auto_bandwidth.html#arch.unitroot.auto_bandwidth" title="arch.unitroot.auto_bandwidth (Python function) — Automatic bandwidth selection of Andrews (1991) and Newey &amp; West (1994)."><code class="xref py py-func docutils literal notranslate"><span class="pre">auto_bandwidth()</span></code></a> for data with very large or very small
 magnitudes, which returned NaN or a wrong bandwidth. A <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and not a
 <code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code> is raised when the bandwidth cannot be estimated, for example

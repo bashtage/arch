@@ -327,6 +327,14 @@ Bug fixes
 - Passing a date to ``fit``, ``fix`` or ``forecast`` of a model whose data has a date
   index and no observations raises a ``ValueError`` and not an ``IndexError``.
   Contributed by yinbowen-dc (:issue:`1085`).
+- A date without a time zone that is used as ``first_obs``, ``last_obs`` or ``start`` of
+  ``fit``, ``fix`` or ``forecast`` is a time in the time zone of the index. It was used
+  as a time in UTC. With daily data in Europe/London, ``first_obs="2020-07-01"`` and
+  ``last_obs="2021-07-01"`` selected 2020-07-02 to 2021-07-01. They now select
+  2020-07-01 to 2021-06-30, as they do when the index has no time zone. In
+  America/New_York, using the first date in the index raised a ``ValueError``. Nothing
+  changes for dates that have a time zone, or when the index is in UTC or has no time
+  zone.
 - Fixed ``simulate`` with a vector ``initial_value`` in :class:`~arch.univariate.ARX`,
   :class:`~arch.univariate.HARX` and :class:`~arch.univariate.ARCHInMean`, which raised
   an error when ``nobs + burn`` was smaller than the largest lag. Contributed by
@@ -351,6 +359,8 @@ Bug fixes
 - ``arch.utility.array.find_index`` raises a ``ValueError`` and not a ``TypeError`` when
   the date appears more than once in the index. Contributed by yinbowen-dc
   (:issue:`1100`).
+- ``arch.utility.array.find_index`` finds a date without a time zone in an index that
+  has one, as a time in the time zone of the index. It always raised a ``ValueError``.
 - Fixed :func:`~arch.unitroot.auto_bandwidth` for data with very large or very small
   magnitudes, which returned NaN or a wrong bandwidth. A ``ValueError`` and not a
   ``ZeroDivisionError`` is raised when the bandwidth cannot be estimated, for example

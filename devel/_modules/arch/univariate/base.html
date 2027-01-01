@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.base - arch v9.0.1 (+297)</title>
+        <title>arch.univariate.base - arch v9.0.1 (+300)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+297)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+297)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+300)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+300)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+297)
+            arch v9.0.1 (+300)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+297)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+297)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+300)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+300)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+297)
+    arch v9.0.1 (+300)
   </label>
   
     <div class="md-nav__source">
@@ -1584,7 +1584,8 @@
 <span class="sd">        first_obs : int, str, date, datetime, Timestamp or Period, optional</span>
 <span class="sd">            First observation to use when estimating model. Dates, strings and</span>
 <span class="sd">            periods can only be used with pandas inputs that have a</span>
-<span class="sd">            DatetimeIndex or a PeriodIndex. An integer must be in [-nobs, nobs],</span>
+<span class="sd">            DatetimeIndex or a PeriodIndex. A date without a time zone is a time</span>
+<span class="sd">            in the time zone of the index. An integer must be in [-nobs, nobs],</span>
 <span class="sd">            and a date must be in the index. A negative integer counts from the</span>
 <span class="sd">            end, as in a slice, so that ``first_obs=-100`` uses the last 100</span>
 <span class="sd">            observations.</span>
