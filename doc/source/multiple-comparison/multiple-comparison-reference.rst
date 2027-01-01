@@ -16,7 +16,7 @@ smaller than those from the benchmark.  Formally, it tests the null
 
 .. math::
 
-    H_0: \max_i E[L_i] \geq E[L_{bm}]
+    H_0: \min_i E[L_i] \geq E[L_{bm}]
 
 where :math:`L_i` is the loss from model *i* and :math:`L_{bm}` is the loss
 from the benchmark model.  The alternative is
