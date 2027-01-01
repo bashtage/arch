@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.volatility - arch v9.0.1 (+276)</title>
+        <title>arch.univariate.volatility - arch v9.0.1 (+288)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+276)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+288)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+276)
+            arch v9.0.1 (+288)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+276)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+288)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+276)
+    arch v9.0.1 (+288)
   </label>
   
     <div class="md-nav__source">
@@ -5543,8 +5543,9 @@
 <span class="sd">        to lie in (0.05, 4.0).</span>
 <span class="sd">    common_asym : bool, optional</span>
 <span class="sd">        Restrict all asymmetry terms to share the same asymmetry</span>
-<span class="sd">        parameter. If False (default), then there are no restrictions</span>
-<span class="sd">        on the ``o`` asymmetry parameters.</span>
+<span class="sd">        parameter, which is named "gamma". If False (default), each of the</span>
+<span class="sd">        ``o`` asymmetry parameters is estimated separately. Has no effect when</span>
+<span class="sd">        ``o`` is 0.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -5628,7 +5629,12 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">common_asym</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""The value of delta in the model. NaN is delta is estimated."""</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Whether the asymmetry terms share a single parameter.</span>
+
+<span class="sd">        False if ``o`` is 0, even if ``common_asym=True`` was used to create</span>
+<span class="sd">        the model.</span>
+<span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_common_asym</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_repack_parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameters</span><span class="p">:</span> <span class="n">Float64Array1D</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array1D</span><span class="p">:</span>

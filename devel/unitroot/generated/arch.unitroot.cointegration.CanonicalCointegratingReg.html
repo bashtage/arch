@@ -23,7 +23,7 @@
     
   
       
-        <title>arch.unitroot.cointegration.CanonicalCointegratingReg - arch v9.0.1 (+276)</title>
+        <title>arch.unitroot.cointegration.CanonicalCointegratingReg - arch v9.0.1 (+288)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="arch v9.0.1 (+276)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+288)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+276)
+            arch v9.0.1 (+288)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="arch v9.0.1 (+276)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+288)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+276)
+    arch v9.0.1 (+288)
   </label>
   
     <div class="md-nav__source">
@@ -1194,15 +1194,28 @@ long-run covariance</p>
                   \omega_{11} &amp; \omega_{12} \\
                   \omega'_{12} &amp; \Omega_{22}
          \end{array} \right]\end{split}\]</div>
+<div class="math notranslate nohighlight">
+\[\begin{split}\Lambda_0 = \left[\begin{array}{cc}
+                  \lambda_{11} &amp; \lambda_{12} \\
+                  \lambda_{21} &amp; \Lambda_{22}
+         \end{array} \right]\end{split}\]</div>
+<p>The estimates of the covariance matrices use the residuals
+<span class="math notranslate nohighlight">\(\hat{\eta}_t\)</span>, <span class="math notranslate nohighlight">\(t=2,\ldots,T\)</span>, and divide the autocovariances
+by T-1.</p>
 <p>The cointegrating vector is then estimated using modified data</p>
 <div class="math notranslate nohighlight">
 \[\begin{split}X^\star_t &amp; = X_t - \hat{\Lambda}_2'\hat{\Sigma}^{-1}\hat{\eta}_t \\
 Y^\star_t &amp; = Y_t - (\hat{\Sigma}^{-1} \hat{\Lambda}_2 \hat{\beta}
                    + \hat{\kappa})' \hat{\eta}_t\end{split}\]</div>
-<p>where <span class="math notranslate nohighlight">\(\hat{\kappa} = (0,\hat{\Omega}_{22}^{-1}\hat{\Omega}'_{12})\)</span> and
-the regression</p>
+<p>where <span class="math notranslate nohighlight">\(\hat{\Sigma}\)</span> is the estimate of the short-run covariance
+<span class="math notranslate nohighlight">\(E[\eta_t\eta_t']\)</span>, <span class="math notranslate nohighlight">\(\hat{\Lambda}_2\)</span> contains the columns of
+<span class="math notranslate nohighlight">\(\hat{\Lambda}_0\)</span> that correspond to <span class="math notranslate nohighlight">\(\eta_{2t}\)</span>,
+<span class="math notranslate nohighlight">\(\hat{\beta}\)</span> is the OLS estimate of <span class="math notranslate nohighlight">\(\beta\)</span> and
+<span class="math notranslate nohighlight">\(\hat{\kappa} = (0,\hat{\Omega}_{22}^{-1}\hat{\omega}'_{12})\)</span>. The
+regression</p>
 <div class="math notranslate nohighlight">
 \[Y^\star_t = D_{1t} \delta + X^\star_t \beta + \eta^\star_{1t}\]</div>
+<p>is then estimated using OLS.</p>
 <p>See <a class="footnote-reference brackets" href="#id2" id="id1" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a> for further details.</p>
 <p class="rubric">References</p>
 <aside class="footnote-list brackets">

@@ -23,7 +23,7 @@
     
   
       
-        <title>arch.unitroot.cointegration.DynamicOLS - arch v9.0.1 (+276)</title>
+        <title>arch.unitroot.cointegration.DynamicOLS - arch v9.0.1 (+288)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="arch v9.0.1 (+276)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+288)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+276)
+            arch v9.0.1 (+288)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="arch v9.0.1 (+276)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+288)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+276)
+    arch v9.0.1 (+288)
   </label>
   
     <div class="md-nav__source">
@@ -1326,7 +1326,8 @@ case sensitive.</p>
       + \sum_{i=1}^p \Delta X_{t-i} \kappa_i
       + \sum _{j=1}^q \Delta X_{t+j} \lambda_j + \epsilon_t\]</div>
 <p>where p is the lag length and q is the lead length.  <span class="math notranslate nohighlight">\(D_t\)</span> is a
-vector containing the deterministic terms, if any. All specifications
+vector containing the deterministic terms, if any. The time trends equal 1
+in the first observation that is used in the regression. All specifications
 include the contemporaneous difference <span class="math notranslate nohighlight">\(\Delta X_{t}\)</span>.</p>
 <p>When lags or leads are not provided, the model minimizes an information
 criterion over the orders being selected. A fixed order takes precedence
@@ -1337,7 +1338,9 @@ then fitted on all observations available for its orders.</p>
 <div class="math notranslate nohighlight">
 \[\ln\left(\hat{\sigma}^2\right) + k\frac{c}{T}\]</div>
 <p>where c is 2 for Akaike, <span class="math notranslate nohighlight">\(2\ln\ln T\)</span> for Hannan-Quinn and
-<span class="math notranslate nohighlight">\(\ln T\)</span> for Schwartz/Bayesian.</p>
+<span class="math notranslate nohighlight">\(\ln T\)</span> for Schwartz/Bayesian, k is the number of regressors, T is
+the number of observations in the sample that the candidates share and
+<span class="math notranslate nohighlight">\(\hat{\sigma}^2\)</span> is the sum of the squared residuals divided by T.</p>
 <p>See <a class="footnote-reference brackets" href="#id3" id="id1" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a> and <a class="footnote-reference brackets" href="#id4" id="id2" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a> for further details.</p>
 <p class="rubric">References</p>
 <aside class="footnote-list brackets">

@@ -23,7 +23,7 @@
     
   
       
-        <title>Confidence Intervals - arch v9.0.1 (+276)</title>
+        <title>Confidence Intervals - arch v9.0.1 (+288)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+276)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+288)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+276)
+            arch v9.0.1 (+288)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+276)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+288)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+276)
+    arch v9.0.1 (+288)
   </label>
   
     <div class="md-nav__source">
@@ -1264,8 +1264,8 @@ null.</p>
 <p class="admonition-title">Note</p>
 <p><code class="docutils literal notranslate"><span class="pre">conf_int</span></code> can construct two-sided, upper or lower (one-sided) confidence
 intervals.  All examples use two-sided, 95% confidence intervals (the
-default).  This can be modified using the keyword inputs <code class="docutils literal notranslate"><span class="pre">type</span></code>
-(<code class="docutils literal notranslate"><span class="pre">'upper'</span></code>, <code class="docutils literal notranslate"><span class="pre">'lower'</span></code> or <code class="docutils literal notranslate"><span class="pre">'two-sided'</span></code>) and <code class="docutils literal notranslate"><span class="pre">size</span></code>.</p>
+default).  This can be modified using the keyword inputs <code class="docutils literal notranslate"><span class="pre">tail</span></code>
+(<code class="docutils literal notranslate"><span class="pre">'two'</span></code>, <code class="docutils literal notranslate"><span class="pre">'upper'</span></code> or <code class="docutils literal notranslate"><span class="pre">'lower'</span></code>) and <code class="docutils literal notranslate"><span class="pre">size</span></code>.</p>
 </div>
 <h3 id="basic-basic"><a class="toc-backref" href="#id8" role="doc-backlink">Basic (<code class="docutils literal notranslate"><span class="pre">basic</span></code>)</a><a class="headerlink" href="#basic-basic" title="Link to this heading">¶</a></h3>
 <p>Basic confidence intervals construct many bootstrap replications
@@ -1304,7 +1304,7 @@ the parameters and then combines this with the usual quantiles from a normal
 distribution.  The confidence interval is then</p>
 <div class="math notranslate nohighlight">
 \[\left[\hat{\theta} + \hat{\sigma}\Phi^{-1}\left(\alpha/2\right),
-\hat{\theta} - \hat{\sigma}\Phi^{-1}\left(\alpha/2\right), \right]\]</div>
+\hat{\theta} - \hat{\sigma}\Phi^{-1}\left(\alpha/2\right) \right]\]</div>
 <p>where <span class="math notranslate nohighlight">\(\hat{\sigma}\)</span> is the bootstrap estimate of the parameter standard
 error.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">arch.bootstrap</span><span class="w"> </span><span class="kn">import</span> <span class="n">IIDBootstrap</span>
@@ -1321,11 +1321,12 @@ to bootstrap studentized versions of the original statistic.  This can produce
 higher-order refinements in some circumstances.</p>
 <p>The confidence interval is then</p>
 <div class="math notranslate nohighlight">
-\[\left[\hat{\theta} + \hat{\sigma}\hat{G}^{-1}\left(\alpha/2\right),
-\hat{\theta} + \hat{\sigma}\hat{G}^{-1}\left(1-\alpha/2\right), \right]\]</div>
-<p>where <span class="math notranslate nohighlight">\(\hat{G}\)</span> is the estimated quantile function for the studentized
-data and where <span class="math notranslate nohighlight">\(\hat{\sigma}\)</span> is a bootstrap estimate of the parameter
-standard error.</p>
+\[\left[\hat{\theta} - \hat{\sigma}\hat{G}^{-1}\left(1-\alpha/2\right),
+\hat{\theta} - \hat{\sigma}\hat{G}^{-1}\left(\alpha/2\right) \right]\]</div>
+<p>where <span class="math notranslate nohighlight">\(\hat{G}^{-1}\)</span> is the estimated quantile function of the studentized
+values <span class="math notranslate nohighlight">\((\hat{\theta}_b^\star - \hat{\theta}) / \hat{\sigma}_b^\star\)</span>,
+<span class="math notranslate nohighlight">\(\hat{\sigma}_b^\star\)</span> is the standard error of replication <span class="math notranslate nohighlight">\(b\)</span> and
+<span class="math notranslate nohighlight">\(\hat{\sigma}\)</span> is a bootstrap estimate of the parameter standard error.</p>
 <p>The version that uses a nested bootstrap is simple to implement although it can
 be slow since it requires <span class="math notranslate nohighlight">\(B\)</span> inner bootstraps of each of the <span class="math notranslate nohighlight">\(B\)</span>
 outer bootstraps.</p>
@@ -1343,7 +1344,7 @@ the mathematical formula is beyond the intent of this document.</p>
     <span class="n">mu</span><span class="p">,</span> <span class="n">sigma</span><span class="p">,</span> <span class="n">sr</span> <span class="o">=</span> <span class="n">params</span>
     <span class="n">y</span> <span class="o">=</span> <span class="mi">12</span> <span class="o">*</span> <span class="n">x</span>
     <span class="n">e1</span> <span class="o">=</span> <span class="n">y</span> <span class="o">-</span> <span class="n">mu</span>
-    <span class="n">e2</span> <span class="o">=</span> <span class="n">y</span> <span class="o">**</span> <span class="mf">2.0</span> <span class="o">-</span> <span class="n">sigma</span> <span class="o">**</span> <span class="mf">2.0</span>
+    <span class="n">e2</span> <span class="o">=</span> <span class="n">e1</span> <span class="o">**</span> <span class="mf">2.0</span> <span class="o">/</span> <span class="mi">12</span> <span class="o">-</span> <span class="n">sigma</span> <span class="o">**</span> <span class="mf">2.0</span>
     <span class="n">errors</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">e1</span><span class="p">,</span> <span class="n">e2</span><span class="p">))</span><span class="o">.</span><span class="n">T</span>
     <span class="n">t</span> <span class="o">=</span> <span class="n">errors</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="n">vcv</span> <span class="o">=</span> <span class="n">errors</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">errors</span><span class="p">)</span> <span class="o">/</span> <span class="n">t</span>

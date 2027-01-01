@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot._phillips_ouliaris - arch v9.0.1 (+276)</title>
+        <title>arch.unitroot._phillips_ouliaris - arch v9.0.1 (+288)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+276)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+288)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+276)
+            arch v9.0.1 (+288)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+276)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+288)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+276)
+    arch v9.0.1 (+288)
   </label>
   
     <div class="md-nav__source">
@@ -747,7 +747,8 @@
 <span class="sd">        * "zt": The Zt test based on the t-statistic from an AR(1).</span>
 <span class="sd">        * "pu": The Pᵤ variance-ratio test.</span>
 <span class="sd">        * "pz": The Pz test of the trace of the product of an estimate of the</span>
-<span class="sd">          long-run residual variance and the inner-product of the data.</span>
+<span class="sd">          long-run residual variance and the inverse of the second moment matrix</span>
+<span class="sd">          of the data.</span>
 
 <span class="sd">        See the notes for details on the test.</span>
 <span class="sd">    kernel : str, optional</span>
@@ -810,27 +811,31 @@
 
 <span class="sd">       y_t = x_t \beta + d_t \gamma + u_t</span>
 
-<span class="sd">    where :math:`d_t` are any included deterministic terms. Let</span>
-<span class="sd">    :math:`\hat{u}_t = y_t - x_t \hat{\beta} + d_t \hat{\gamma}`.</span>
+<span class="sd">    where :math:`d_t` are any included deterministic terms and T is the number of</span>
+<span class="sd">    observations. Let</span>
+<span class="sd">    :math:`\hat{u}_t = y_t - x_t \hat{\beta} - d_t \hat{\gamma}`.</span>
 
 <span class="sd">    The Zα and Zt statistics are defined as</span>
 
 <span class="sd">    .. math::</span>
 
 <span class="sd">       \hat{Z}_\alpha &amp; = T \times z \\</span>
-<span class="sd">       \hat{Z}_t &amp; =  \frac{\hat{\sigma}_u}{\hat{\omega}^2} \times \sqrt{T} z \\</span>
+<span class="sd">       \hat{Z}_t &amp; =  \frac{\hat{\sigma}_u}{\hat{\omega}} \times \sqrt{T} z \\</span>
 <span class="sd">       z &amp; = (\hat{\alpha} - 1) - \hat{\omega}^2_1 / \hat{\sigma}^2_u</span>
 
-<span class="sd">    where :math:`\hat{\sigma}^2_u=T^{-1}\sum_{t=2}^T \hat{u}_t^2`,</span>
+<span class="sd">    where :math:`\hat{\alpha}` is the OLS estimate in</span>
+<span class="sd">    :math:`\hat{u}_t = \alpha \hat{u}_{t-1} + k_t`,</span>
+<span class="sd">    :math:`\hat{\sigma}^2_u=T^{-1}\sum_{t=2}^T \hat{u}_{t-1}^2`,</span>
 <span class="sd">    :math:`\hat{\omega}^2_1` is an estimate of the one-sided strict</span>
-<span class="sd">    autocovariance, and :math:`\hat{\omega}^2` is an estimate of the long-run</span>
-<span class="sd">    variance of the process.</span>
+<span class="sd">    autocovariance of the residuals :math:`\hat{k}_t`, which uses the lags 1 and</span>
+<span class="sd">    higher, and :math:`\hat{\omega}^2` is an estimate of the long-run variance of</span>
+<span class="sd">    :math:`\hat{k}_t`. The autocovariances in both are divided by T.</span>
 
 <span class="sd">    The :math:`\hat{P}_u` variance-ratio statistic is defined as</span>
 
 <span class="sd">    .. math::</span>
 
-<span class="sd">       \hat{P}_u = \frac{\hat{\omega}_{11\cdot2}}{\tilde{\sigma}^2_u}</span>
+<span class="sd">       \hat{P}_u = T \frac{\hat{\omega}_{11\cdot2}}{\tilde{\sigma}^2_u}</span>
 
 <span class="sd">    where :math:`\tilde{\sigma}^2_u=T^{-1}\sum_{t=1}^T \hat{u}_t^2` and</span>
 
@@ -849,12 +854,12 @@
 <span class="sd">                    \end{array}\right]</span>
 
 <span class="sd">    is an estimate of the long-run covariance of :math:`\xi_t`, the residuals</span>
-<span class="sd">    from an VAR(1) on :math:`z_t=[y_t,z_t]` that includes and trends included</span>
-<span class="sd">    in the test.</span>
+<span class="sd">    from a VAR(1) on :math:`z_t=[y_t,x_t]` that includes any trends included</span>
+<span class="sd">    in the test. The autocovariances are divided by T.</span>
 
 <span class="sd">    .. math::</span>
 
-<span class="sd">       z_t = \Phi z_{t-1} + \xi_\tau</span>
+<span class="sd">       z_t = \Phi z_{t-1} + \Psi d_t + \xi_t</span>
 
 <span class="sd">    The final test statistic is defined</span>
 
@@ -862,7 +867,7 @@
 
 <span class="sd">       \hat{P}_z = T \times \mathrm{tr}(\hat{\Omega} M_{zz}^{-1})</span>
 
-<span class="sd">    where :math:`M_{zz} = \sum_{t=1}^T \tilde{z}'_t \tilde{z}_t`,</span>
+<span class="sd">    where :math:`M_{zz} = T^{-1}\sum_{t=1}^T \tilde{z}'_t \tilde{z}_t`,</span>
 <span class="sd">    :math:`\tilde{z}_t` is the vector of data :math:`z_t=[y_t,x_t]` detrended</span>
 <span class="sd">    using any trend terms included in the test,</span>
 <span class="sd">    :math:`\tilde{z}_t = z_t - d_t \hat{\kappa}` and :math:`\hat{\Omega}` is</span>

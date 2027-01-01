@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.mean - arch v9.0.1 (+276)</title>
+        <title>arch.univariate.mean - arch v9.0.1 (+288)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+276)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+288)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+276)
+            arch v9.0.1 (+288)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+276)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+288)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+276)
+    arch v9.0.1 (+288)
   </label>
   
     <div class="md-nav__source">
@@ -3900,7 +3900,11 @@
 <span class="sd">    q : int, optional</span>
 <span class="sd">        Lag order of lagged volatility or equivalent.  Must be at least 0.</span>
 <span class="sd">    power : float, optional</span>
-<span class="sd">        Power to use with GARCH and related models.  Must be finite and positive.</span>
+<span class="sd">        Power to use when vol is 'garch' or 'figarch', where it must be finite</span>
+<span class="sd">        and positive.  Ignored for every other vol.  The 'aparch' and 'fiaparch'</span>
+<span class="sd">        models estimate their power, which can only be fixed by using the</span>
+<span class="sd">        ``delta`` argument of :class:`~arch.univariate.APARCH` or</span>
+<span class="sd">        :class:`~arch.univariate.FIAPARCH`.</span>
 <span class="sd">    dist : str, optional</span>
 <span class="sd">        Name of the error distribution.  Not case sensitive.  Currently</span>
 <span class="sd">        supported options are:</span>

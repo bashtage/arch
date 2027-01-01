@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot.cointegration - arch v9.0.1 (+276)</title>
+        <title>arch.unitroot.cointegration - arch v9.0.1 (+288)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+276)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+288)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+276)
+            arch v9.0.1 (+288)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+276)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+288)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+276)
+    arch v9.0.1 (+288)
   </label>
   
     <div class="md-nav__source">
@@ -704,9 +704,14 @@
 
 <span class="sd">        .. math::</span>
 
-<span class="sd">            \hat{\sigma}^2 = T^{-1} \sum _{t=p}^{T-q} \hat{\epsilon}_t^2</span>
+<span class="sd">            \hat{\sigma}^2 = n^{-1} \sum _{t} \hat{\epsilon}_t^2</span>
 
-<span class="sd">        If `df_adjust` is True, then the estimator is rescaled by T/(T-m) where</span>
+<span class="sd">        where n is the number of residuals. Fully Modified OLS and Canonical</span>
+<span class="sd">        Cointegrating Regression have a residual for each observation. Dynamic</span>
+<span class="sd">        OLS with p lags and q leads has residuals for t = p+2, ..., T-q, where</span>
+<span class="sd">        T is the number of observations, so that n = T-p-q-1.</span>
+
+<span class="sd">        If `df_adjust` is True, then the estimator is rescaled by n/(n-m) where</span>
 <span class="sd">        m is the number of regressors in the model.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_df_scale</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cov_est</span><span class="o">.</span><span class="n">short_run</span><span class="p">)[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
@@ -1094,7 +1099,8 @@
 <span class="sd">             + \sum _{j=1}^q \Delta X_{t+j} \lambda_j + \epsilon_t</span>
 
 <span class="sd">    where p is the lag length and q is the lead length.  :math:`D_t` is a</span>
-<span class="sd">    vector containing the deterministic terms, if any. All specifications</span>
+<span class="sd">    vector containing the deterministic terms, if any. The time trends equal 1</span>
+<span class="sd">    in the first observation that is used in the regression. All specifications</span>
 <span class="sd">    include the contemporaneous difference :math:`\Delta X_{t}`.</span>
 
 <span class="sd">    When lags or leads are not provided, the model minimizes an information</span>
@@ -1110,7 +1116,9 @@
 <span class="sd">        \ln\left(\hat{\sigma}^2\right) + k\frac{c}{T}</span>
 
 <span class="sd">    where c is 2 for Akaike, :math:`2\ln\ln T` for Hannan-Quinn and</span>
-<span class="sd">    :math:`\ln T` for Schwartz/Bayesian.</span>
+<span class="sd">    :math:`\ln T` for Schwartz/Bayesian, k is the number of regressors, T is</span>
+<span class="sd">    the number of observations in the sample that the candidates share and</span>
+<span class="sd">    :math:`\hat{\sigma}^2` is the sum of the squared residuals divided by T.</span>
 
 <span class="sd">    See [1]_ and [2]_ for further details.</span>
 
@@ -1629,6 +1637,17 @@
 <span class="s2">                         \omega'_</span><span class="si">{12}</span><span class="s2"> &amp; \Omega_</span><span class="si">{22}</span>
 <span class="s2">                \end</span><span class="si">{array}</span><span class="s2"> \right]</span>
 
+<span class="s2">    .. math::</span>
+
+<span class="s2">       \Lambda_0 = \left[\begin</span><span class="si">{array}{cc}</span>
+<span class="s2">                         \lambda_</span><span class="si">{11}</span><span class="s2"> &amp; \lambda_</span><span class="si">{12}</span><span class="s2"> \\</span>
+<span class="s2">                         \lambda_</span><span class="si">{21}</span><span class="s2"> &amp; \Lambda_</span><span class="si">{22}</span>
+<span class="s2">                \end</span><span class="si">{array}</span><span class="s2"> \right]</span>
+
+<span class="s2">    The estimates of the covariance matrices use the residuals</span>
+<span class="s2">    :math:`\hat{\eta}_t`, :math:`t=2,\ldots,T`, and divide the autocovariances</span>
+<span class="s2">    by T-1.</span>
+
 <span class="s2">    The cointegrating vector is then estimated using modified data</span>
 
 <span class="si">%(estimator)s</span>
@@ -1643,12 +1662,18 @@
 <span class="s2">        Y^\star_t &amp; = Y_t - (\hat{\Sigma}^{-1} \hat{\Lambda}_2 \hat{\beta}</span>
 <span class="s2">                           + \hat{\kappa})' \hat{\eta}_t</span>
 
-<span class="s2">    where :math:`\hat{\kappa} = (0,\hat{\Omega}_</span><span class="si">{22}</span><span class="s2">^{-1}\hat{\Omega}'_</span><span class="si">{12}</span><span class="s2">)` and</span>
-<span class="s2">    the regression</span>
+<span class="s2">    where :math:`\hat{\Sigma}` is the estimate of the short-run covariance</span>
+<span class="s2">    :math:`E[\eta_t\eta_t']`, :math:`\hat{\Lambda}_2` contains the columns of</span>
+<span class="s2">    :math:`\hat{\Lambda}_0` that correspond to :math:`\eta_</span><span class="si">{2t}</span><span class="s2">`,</span>
+<span class="s2">    :math:`\hat{\beta}` is the OLS estimate of :math:`\beta` and</span>
+<span class="s2">    :math:`\hat{\kappa} = (0,\hat{\Omega}_</span><span class="si">{22}</span><span class="s2">^{-1}\hat{\omega}'_</span><span class="si">{12}</span><span class="s2">)`. The</span>
+<span class="s2">    regression</span>
 
 <span class="s2">    .. math::</span>
 
 <span class="s2">       Y^\star_t = D_</span><span class="si">{1t}</span><span class="s2"> \delta + X^\star_t \beta + \eta^\star_</span><span class="si">{1t}</span>
+
+<span class="s2">    is then estimated using OLS.</span>
 
 <span class="s2">    See [1]_ for further details.</span>
 
@@ -1663,25 +1688,25 @@
 <span class="n">FMOLS_ESTIMATOR</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"""</span>
 <span class="s2">    .. math::</span>
 
-<span class="s2">       Y^\star_t = Y_t - \hat{\omega}_</span><span class="si">{12}</span><span class="s2">\hat{\Omega}_</span><span class="si">{22}</span><span class="s2">\hat{\eta}_</span><span class="si">{2t}</span>
+<span class="s2">       Y^\star_t = Y_t - \hat{\omega}_</span><span class="si">{12}</span><span class="s2">\hat{\Omega}_</span><span class="si">{22}</span><span class="s2">^{-1}\hat{\eta}_</span><span class="si">{2t}</span>
 
 <span class="s2">    as</span>
 
 <span class="s2">    .. math::</span>
 
-<span class="s2">        \hat{\theta} = \left[\begin</span><span class="si">{array}{c}</span><span class="s2">\hat{\gamma}_1 \\</span>
-<span class="s2">                       \hat{\beta} \end</span><span class="si">{array}</span><span class="s2">\right]</span>
+<span class="s2">        \hat{\theta} = \left[\begin</span><span class="si">{array}{c}</span><span class="s2">\hat{\beta} \\</span>
+<span class="s2">                       \hat{\delta} \end</span><span class="si">{array}</span><span class="s2">\right]</span>
 <span class="s2">                     = \left(\sum_{t=2}^T Z_tZ'_t\right)^{-1}</span>
-<span class="s2">                       \left(\sum_{t=2}^t Z_t Y^\star_t -</span>
-<span class="s2">                       T \left[\begin</span><span class="si">{array}{c}</span><span class="s2"> 0 \\ \lambda^{\star\prime}_</span><span class="si">{12}</span>
-<span class="s2">                       \end</span><span class="si">{array}</span><span class="s2">\right]\right)</span>
+<span class="s2">                       \left(\sum_{t=2}^T Z_t Y^\star_t -</span>
+<span class="s2">                       (T-1) \left[\begin</span><span class="si">{array}{c}</span><span class="s2"> \hat{\lambda}^{\star\prime}_</span><span class="si">{12}</span>
+<span class="s2">                       \\ 0 \end</span><span class="si">{array}</span><span class="s2">\right]\right)</span>
 
-<span class="s2">    where the bias term is defined</span>
+<span class="s2">    where :math:`Z_t = (X_t, D_</span><span class="si">{1t}</span><span class="s2">)'` and the bias term is defined</span>
 
 <span class="s2">    .. math::</span>
 
-<span class="s2">       \lambda^\star_</span><span class="si">{12}</span><span class="s2"> = \hat{\lambda}_</span><span class="si">{12}</span>
-<span class="s2">                            - \hat{\omega}_</span><span class="si">{12}</span><span class="s2">\hat{\Omega}_</span><span class="si">{22}</span><span class="s2">\hat{\omega}_</span><span class="si">{21}</span>
+<span class="s2">       \hat{\lambda}^\star_</span><span class="si">{12}</span><span class="s2"> = \hat{\lambda}_</span><span class="si">{12}</span>
+<span class="s2">                            - \hat{\omega}_</span><span class="si">{12}</span><span class="s2">\hat{\Omega}_</span><span class="si">{22}</span><span class="s2">^{-1}\hat{\Lambda}_</span><span class="si">{22}</span>
 
 <span class="s2">    See [1]_ for further details.</span>
 
