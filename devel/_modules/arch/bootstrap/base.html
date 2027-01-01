@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.bootstrap.base - arch v9.0.1 (+300)</title>
+        <title>arch.bootstrap.base - arch v9.0.1 (+303)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+300)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+300)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+303)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+303)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+300)
+            arch v9.0.1 (+303)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+300)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+300)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+303)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+303)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+300)
+    arch v9.0.1 (+303)
   </label>
   
     <div class="md-nav__source">
@@ -1836,6 +1836,17 @@
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">null</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+        <span class="c1"># The bounds at the replications of a discrete statistic can be equal to</span>
+        <span class="c1"># null up to rounding error, and the interval contains null at these ties</span>
+        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_base</span><span class="p">)[</span><span class="n">param</span><span class="p">]</span>
+        <span class="n">bounds</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_results</span><span class="p">[:,</span> <span class="n">param</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"basic"</span><span class="p">:</span>
+            <span class="n">bounds</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">base</span> <span class="o">-</span> <span class="n">bounds</span>
+        <span class="n">ties</span> <span class="o">=</span> <span class="n">bounds</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">bounds</span> <span class="o">-</span> <span class="n">null</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">1e-12</span> <span class="o">*</span> <span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">base</span><span class="p">)</span> <span class="o">+</span> <span class="nb">abs</span><span class="p">(</span><span class="n">null</span><span class="p">))]</span>
+        <span class="n">min_null</span> <span class="o">=</span> <span class="nb">min</span><span class="p">([</span><span class="n">null</span><span class="p">,</span> <span class="o">*</span><span class="n">ties</span><span class="p">])</span>
+        <span class="n">max_null</span> <span class="o">=</span> <span class="nb">max</span><span class="p">([</span><span class="n">null</span><span class="p">,</span> <span class="o">*</span><span class="n">ties</span><span class="p">])</span>
         <span class="n">low</span> <span class="o">=</span> <span class="mf">0.0</span>
         <span class="n">high</span> <span class="o">=</span> <span class="mf">1.0</span>
         <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">60</span><span class="p">):</span>
@@ -1846,7 +1857,7 @@
             <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">lower</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">upper</span><span class="p">):</span>
                 <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
             <span class="c1"># The one-sided intervals have an infinite bound</span>
-            <span class="k">if</span> <span class="n">lower</span> <span class="o">&lt;=</span> <span class="n">null</span> <span class="o">&lt;=</span> <span class="n">upper</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">lower</span> <span class="o">&lt;=</span> <span class="n">max_null</span> <span class="ow">and</span> <span class="n">min_null</span> <span class="o">&lt;=</span> <span class="n">upper</span><span class="p">:</span>
                 <span class="n">high</span> <span class="o">=</span> <span class="n">size</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">low</span> <span class="o">=</span> <span class="n">size</span>
@@ -1857,6 +1868,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">pvalues</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Float64Array</span><span class="p">],</span>
+        <span class="o">*</span><span class="p">,</span>
         <span class="n">null</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">ArrayLike</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
         <span class="n">alternative</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"two-sided"</span><span class="p">,</span> <span class="s2">"less"</span><span class="p">,</span> <span class="s2">"greater"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"two-sided"</span><span class="p">,</span>
         <span class="n">reps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1000</span><span class="p">,</span>
@@ -1873,6 +1885,8 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Compute bootstrap p-values by inverting a confidence interval.</span>
+
+<span class="sd">        The arguments after ``func`` must be passed by keyword.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1951,7 +1965,9 @@
 <span class="sd">        interval that contains ``null``, which is the p-value of the test that</span>
 <span class="sd">        rejects the null if the interval does not contain it. "less" uses the</span>
 <span class="sd">        upper bound (``tail="upper"``), "greater" the lower bound</span>
-<span class="sd">        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  If</span>
+<span class="sd">        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  A bound</span>
+<span class="sd">        that equals ``null`` up to rounding error does not exclude it, which</span>
+<span class="sd">        matters for discrete statistics, for example a proportion.  If</span>
 <span class="sd">        :meth:`conf_int` then uses the same replications, for example with</span>
 <span class="sd">        ``reuse=True``, the interval with a ``size`` of 1 minus the p-value has</span>
 <span class="sd">        ``null`` on its bound when the p-value is between 0 and 1. The</span>
