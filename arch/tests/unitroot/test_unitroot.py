@@ -1069,3 +1069,32 @@ def test_variance_ratio_nobs_without_overlap():
     assert first.nobs == 97
     assert_allclose(vr.stat, first.stat, rtol=1e-12)
     assert_allclose(vr.vr, first.vr, rtol=1e-12)
+
+
+def test_dfgls_max_lags_limit_short_sample():
+    # For nobs=5 and trend="ct", DFGLS limit(nobs) is min(5 - 3 - 2, (5 - 3) // 2) == 0,
+    # so both lags=1 and max_lags=1 must be rejected as infeasible.
+    y = np.random.default_rng(0).standard_normal(5)
+    with pytest.raises(
+        InfeasibleTestException,
+        match=r"^lags must be at most 0 for the 5 observations in y; got 1 \(int\)$",
+    ):
+        DFGLS(y, trend="ct", lags=1)
+    with pytest.raises(
+        InfeasibleTestException,
+        match=r"^max_lags must be at most 0 for the 5 observations in y; got 1 \(int\)$",
+    ):
+        DFGLS(y, trend="ct", max_lags=1)
+
+    res_ct = DFGLS(y, trend="ct", max_lags=0)
+    assert res_ct.lags == 0
+    assert np.isfinite(res_ct.stat)
+
+    # With trend="c" and nobs=5, limit(5) == 1 so max_lags=1 is feasible.
+    res_c = DFGLS(y, trend="c", max_lags=1)
+    assert np.isfinite(res_c.stat)
+
+    # max_lags is ignored when lags is explicitly supplied.
+    res_explicit = DFGLS(y, trend="ct", lags=0, max_lags=1)
+    assert res_explicit.lags == 0
+    assert np.isfinite(res_explicit.stat)
