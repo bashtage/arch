@@ -1288,6 +1288,17 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         """
         if not np.isfinite(null):
             return np.nan
+        # The bounds at the replications of a discrete statistic can be equal to
+        # null up to rounding error, and the interval contains null at these ties
+        assert self._base is not None
+        assert self._results is not None
+        base = np.atleast_1d(self._base)[param]
+        bounds = self._results[:, param]
+        if method == "basic":
+            bounds = 2.0 * base - bounds
+        ties = bounds[np.abs(bounds - null) <= 1e-12 * (abs(base) + abs(null))]
+        min_null = min([null, *ties])
+        max_null = max([null, *ties])
         low = 0.0
         high = 1.0
         for _ in range(60):
@@ -1298,7 +1309,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             if np.isnan(lower) or np.isnan(upper):
                 return np.nan
             # The one-sided intervals have an infinite bound
-            if lower <= null <= upper:
+            if lower <= max_null and min_null <= upper:
                 high = size
             else:
                 low = size
@@ -1404,7 +1415,9 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         interval that contains ``null``, which is the p-value of the test that
         rejects the null if the interval does not contain it. "less" uses the
         upper bound (``tail="upper"``), "greater" the lower bound
-        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  If
+        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  A bound
+        that equals ``null`` up to rounding error does not exclude it, which
+        matters for discrete statistics, for example a proportion.  If
         :meth:`conf_int` then uses the same replications, for example with
         ``reuse=True``, the interval with a ``size`` of 1 minus the p-value has
         ``null`` on its bound when the p-value is between 0 and 1. The

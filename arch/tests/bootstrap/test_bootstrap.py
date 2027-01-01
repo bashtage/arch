@@ -750,6 +750,48 @@ def test_pvalues_tied_replications(method):
     assert tested > 10
 
 
+def test_pvalues_proportion():
+    # 10 of 50, where the reflected null 2 * 0.2 - 0.1 is not 15 / 50 in floats
+    x = np.r_[np.ones(10), np.zeros(40)]
+    bs = IIDBootstrap(x, seed=0)
+    bs.conf_int(np.mean, reps=9999)
+    greater = stats.binom.sf(14, 50, 0.2)
+    less = stats.binom.cdf(15, 50, 0.2)
+    expected = {"greater": greater, "less": less, "two-sided": 2 * greater}
+    for alternative in ALTERNATIVES:
+        p = bs.pvalues(
+            np.mean, null=0.1, alternative=alternative, reps=9999, reuse=True
+        )
+        assert_allclose(p, expected[alternative], rtol=0, atol=0.01)
+
+
+@pytest.mark.parametrize("method", ["basic", "percentile"])
+def test_pvalues_difference_of_proportions(method):
+    def diff(x, y):
+        return x.mean() - y.mean()
+
+    # Equal differences of counts have different rounding errors
+    x = np.r_[np.ones(30), np.zeros(20)]
+    y = np.r_[np.ones(25), np.zeros(25)]
+    bs = IndependentSamplesBootstrap(x, y, seed=0)
+    bs.conf_int(diff, reps=999)
+    counts = np.rint(50 * bs._results[:, 0])
+    if method == "basic":
+        counts = 2 * 5 - counts
+    # The null is a difference of 2 in 50
+    expected = {"greater": np.mean(counts <= 2), "less": np.mean(counts >= 2)}
+    for alternative, value in expected.items():
+        p = bs.pvalues(
+            diff,
+            null=0.04,
+            alternative=alternative,
+            reps=999,
+            method=method,
+            reuse=True,
+        )
+        assert_allclose(p, value, rtol=0, atol=2 / 999)
+
+
 def test_pvalues_norm_far_from_estimate(bs_setup):
     bs = IIDBootstrap(bs_setup.y, seed=0)
     bs.conf_int(np.mean, reps=199)
