@@ -251,7 +251,7 @@ the mathematical formula is beyond the intent of this document.
         mu, sigma, sr = params
         y = 12 * x
         e1 = y - mu
-        e2 = y ** 2.0 - sigma ** 2.0
+        e2 = e1 ** 2.0 / 12 - sigma ** 2.0
         errors = np.vstack((e1, e2)).T
         t = errors.shape[0]
         vcv = errors.T.dot(errors) / t
