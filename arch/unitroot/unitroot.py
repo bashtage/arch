@@ -1727,7 +1727,7 @@ class KPSS(UnitRootTest, metaclass=AbstractDocStringInheritor):
                 "automatic bandwidth selection cannot be used. This happens when the "
                 "values of y are too large in scale (such as 1e300)."
             )
-        if s0 <= 0:
+        if s0 == 0:
             raise InfeasibleTestException(
                 "Residuals are all zero and so automatic bandwidth selection cannot "
                 "be used. This is usually an indication that the series being tested "

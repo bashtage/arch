@@ -329,6 +329,13 @@ Bug fixes
   magnitudes, which returned NaN or a wrong bandwidth. A ``ValueError`` and not a
   ``ZeroDivisionError`` is raised when the bandwidth cannot be estimated, for example
   when ``y`` is all zeros. Contributed by yinbowen-dc (:issue:`1101`).
+- Fixed the automatic lag selection of :class:`~arch.unitroot.KPSS`, the default, for
+  series with negative autocorrelation. When the sum of the autocovariances that the
+  rule uses was negative, an ``InfeasibleTestException`` said that the residuals were
+  all zero. This happened for about half of simulated series of differenced white
+  noise, for 10% of MA(1) series with a coefficient of -0.5 and 100 observations, and
+  for the second difference of the log of core CPI. The number of lags of other series
+  does not change.
 - Calling ``update_indices`` of :class:`~arch.bootstrap.MovingBlockBootstrap` directly
   with a ``block_size`` larger than the number of observations raises the same error as
   the other methods. Contributed by yinbowen-dc (:issue:`1103`).

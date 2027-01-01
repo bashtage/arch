@@ -631,6 +631,8 @@ kpss_autolag_data = (
     (dataset_loader(nile)["volume"], "c", 5),
     (dataset_loader(randhie)["lncoins"], "ct", 75),
     (dataset_loader(modechoice)["invt"], "ct", 18),
+    # Differenced noise, where the sum of the autocovariances is negative
+    (np.diff(np.random.default_rng(7).standard_normal(101)), "c", 25),
 )
 
 
