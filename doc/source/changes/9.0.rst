@@ -449,6 +449,14 @@ Documentation and maintenance
   Clarified the default origin after appending data and the earliest
   permitted origin. Contributed by israelcervantes31416 (:issue:`1056`).
 
+Compatibility
+~~~~~~~~~~~~~
+- 9.1 supports the same versions of Python, 3.10 to 3.15, and the same minimum versions
+  of the dependencies as 9.0.
+- 9.1 is the last release that supports Python 3.10 and NumPy 1.x. The next release,
+  10.0, will require a newer Python and NumPy 2, and will raise the other minimum
+  versions accordingly.
+
 Release 9.0 (November 11, 2026)
 ===============================
 
@@ -499,7 +507,7 @@ Highlights
   ``float64``. Some calls that were accepted by earlier versions now raise. See
   "Backward-incompatible changes".
 - Python 3.10 to 3.15 are supported, with wheels for each of them. Wheels for Windows
-  on ARM (ARM64) are new, for Python 3.13 to 3.15. 9.0 is the last release that
+  on ARM (ARM64) are new, for Python 3.13 to 3.15. 9.1 is the last release that
   supports Python 3.10 and NumPy 1.x.
 
 New features
@@ -1813,7 +1821,7 @@ Compatibility
 ~~~~~~~~~~~~~
 - Python 3.10 to 3.15 are supported, and wheels are available for Linux (manylinux on
   x86-64 and aarch64, and musllinux on x86-64), Windows (AMD64) and macOS (arm64 and
-  x86-64) for each of them, and for Windows on ARM (ARM64) for Python 3.13 to 3.15. 9.0
+  x86-64) for each of them, and for Windows on ARM (ARM64) for Python 3.13 to 3.15. 9.1
   is the last release that supports Python 3.10 and NumPy 1.x. Later releases will
   raise the other minimum versions accordingly.
 - Wheels for Windows on ARM (ARM64) are new. They start at Python 3.13, the first
