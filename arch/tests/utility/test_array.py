@@ -398,17 +398,17 @@ def test_date_to_index():
 @pytest.mark.filterwarnings(*NO_DEPRECATIONS)
 @pytest.mark.parametrize("tz", TIME_ZONES)
 def test_date_to_index_tz_aware(tz):
-    # The instants are fixed in UTC, and so are the dates, which are naive or
-    # carry a time zone. The positions are found by hand: the position of the date
-    # if it is in the index, otherwise the position where it would be inserted.
-    utc = [
+    # The index is noon in tz, and so are the dates, which are naive or carry a
+    # time zone. The positions are found by hand: the position of the date if it
+    # is in the index, otherwise the position where it would be inserted.
+    local = [
         "2021-03-13 12:00",
         "2021-03-14 12:00",
         "2021-03-15 12:00",
         "2021-03-16 12:00",
         "2021-03-17 12:00",
     ]
-    date_index = DatetimeIndex(utc).tz_localize("UTC").tz_convert(tz)
+    date_index = DatetimeIndex(local).tz_localize(tz)
     assert date_index.tz is not None
     expected = {
         "2021-03-12": 0,
@@ -429,9 +429,9 @@ def test_date_to_index_tz_aware(tz):
         assert date_to_index(Timestamp(date), Series(date_index)) == position
         assert date_to_index(np.datetime64(date), date_index) == position
         assert date_to_index(Timestamp(date).to_pydatetime(), date_index) == position
-        # A Timestamp with a time zone is converted to UTC
-        local = Timestamp(date).tz_localize("UTC").tz_convert(tz)
-        assert date_to_index(local, date_index) == position
+        # A Timestamp with a time zone is the same instant in any time zone
+        utc = Timestamp(date).tz_localize(tz).tz_convert("UTC")
+        assert date_to_index(utc, date_index) == position
 
 
 @pytest.mark.filterwarnings(*NO_DEPRECATIONS)
@@ -584,6 +584,15 @@ def test_find_index():
 
     idx = find_index(df, 1)
     assert idx == 1
+
+
+@pytest.mark.parametrize("tz", TIME_ZONES)
+def test_find_index_tz_aware(tz):
+    index = date_range("2020-07-01", periods=5, tz=tz)
+    series = Series(np.arange(5), index=index)
+    assert find_index(series, "2020-07-03") == 2
+    assert find_index(series, dt.datetime(2020, 7, 3)) == 2
+    assert find_index(series, index[2].tz_convert("UTC")) == 2
 
 
 @pytest.mark.parametrize(

@@ -1040,7 +1040,8 @@ class ARCHModel(metaclass=ABCMeta):
         first_obs : int, str, date, datetime, Timestamp or Period, optional
             First observation to use when estimating model. Dates, strings and
             periods can only be used with pandas inputs that have a
-            DatetimeIndex or a PeriodIndex. An integer must be in [-nobs, nobs],
+            DatetimeIndex or a PeriodIndex. A date without a time zone is a time
+            in the time zone of the index. An integer must be in [-nobs, nobs],
             and a date must be in the index. A negative integer counts from the
             end, as in a slice, so that ``first_obs=-100`` uses the last 100
             observations.
