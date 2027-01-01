@@ -224,7 +224,9 @@ Bug fixes
   series whose variation is small compared with its level, for example 5.3 plus
   noise with a standard deviation of 1e-12, and the ``regression`` of
   :class:`~arch.unitroot.PhillipsPerron` returned minimum-norm estimates instead of
-  the estimates of its regression (:issue:`1032`, :issue:`1033`).
+  the estimates of its regression. The automatic lag selection of ADF, the default,
+  removes the mean of the data when the trend includes a constant. It raised the same
+  error for these series, or selected other lags (:issue:`1032`, :issue:`1033`).
 - The automatic lag selection of :class:`~arch.unitroot.ADF` and
   :class:`~arch.unitroot.ZivotAndrews` no longer depends on the units of the data. The
   check that the regressors are not collinear depended on the size of the data compared

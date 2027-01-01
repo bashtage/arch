@@ -491,6 +491,9 @@ def _df_select_lags(
                 stacklevel=2,
             )
     assert max_lags is not None
+    if trend != "n":
+        # The regressions have a constant, so the mean of y only adds rounding error
+        y = y - y.mean()
     if low_memory:
         out = _autolag_ols_low_memory(y, max_lags, trend, method)
         return out
