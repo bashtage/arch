@@ -352,6 +352,13 @@ Bug fixes
   Contributed by yinbowen-dc (:issue:`1111`).
 - The error for collinear lags in the low-memory lag search of the unit root tests no
   longer reports a negative number of lags. Contributed by yinbowen-dc (:issue:`1112`).
+- :class:`~arch.unitroot.ZivotAndrews` with the default ``lags`` and ``max_lags`` raised
+  an ``InfeasibleTestException`` for some short series, when more lags were selected
+  than the first break date allows. This happened for 10% of simulated random walks with
+  50 observations, and could happen with up to 86 with ``trend="c"`` and 106 with
+  ``trend="t"``. The lags of these series are now selected again using the largest
+  maximum that the break dates allow. Other series, and tests with ``lags`` or
+  ``max_lags``, do not change.
 - The ``distribution_order`` of :func:`~arch.unitroot.cointegration.engle_granger` did
   not count ``y``, and was too small by 1. The statistic, p-value and critical values
   were correct and do not change. Contributed by resenorlando (:issue:`1122`).

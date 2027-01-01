@@ -148,6 +148,10 @@ _UNIT_ROOT_SINGULAR = (
     "values, or has differences that are exactly a deterministic trend."
 )
 
+# The observations before the first break date of a Zivot-Andrews regression that the
+# lags cannot use, since its regressors are collinear without them
+_ZA_MIN_BREAK_NOBS = {"c": 1, "ct": 2, "t": 3}
+
 
 def _is_reduced_rank(
     x: Float64Array | DataFrame,
@@ -1769,7 +1773,10 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
         excluded, int(nobs * trim), must be larger than the number of lags, so
         that trim cannot be 0.
     max_lags : int, optional
-        The maximum number of lags to use when selecting lag length.
+        The maximum number of lags to use when selecting lag length. If omitted
+        or None, the maximum number of lags is 12 * (nobs/100) ** (1/4), rounded
+        up. If more lags are selected than `trim` allows, which can happen in short
+        samples, they are selected again using the largest maximum that it allows.
     method : {"aic", "bic", "t-stat", "maic"}, optional
         The method to use when selecting the lag length. Not case sensitive.
 
@@ -1884,11 +1891,9 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
 
         self._check_nobs("Zivot-Andrews", limit)
         # The break dummies need observations before the first break date, which is
-        # int(nobs * trim) + 1. The regressors are collinear unless there are at
-        # least 1 (trend "c"), 2 (trend "ct") or 3 (trend "t") observations before the
-        # break that are not used by the lags.
+        # int(nobs * trim) + 1, that are not used by the lags
         lags = 0 if self._lags is None else self._lags
-        required = lags + {"c": 1, "ct": 2, "t": 3}[self._trend]
+        required = lags + _ZA_MIN_BREAK_NOBS[self._trend]
         if int(nobs * self._trim) < required:
             raise InfeasibleTestException(
                 f"trim must be large enough that int(nobs * trim) is at least "
@@ -1913,6 +1918,10 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
             baselags = self._lags
         else:
             adf = ADF(self._y, max_lags=self._max_lags, trend="ct", method=self._method)
+            max_lags = int(nobs * trim) - _ZA_MIN_BREAK_NOBS[trend]
+            if self._max_lags is None and adf.lags > max_lags:
+                # The default maximum is too large for the first break date
+                adf = ADF(self._y, max_lags=max_lags, trend="ct", method=self._method)
             self._lags = baselags = adf.lags
 
         trimcnt = int(nobs * trim)

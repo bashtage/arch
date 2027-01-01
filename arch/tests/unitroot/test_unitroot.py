@@ -749,6 +749,16 @@ def test_zivot_andrews_hypotheses():
     assert f"Null Hypothesis: {null}" in str(za)
 
 
+@pytest.mark.parametrize(("trend", "max_lags"), [("c", 6), ("ct", 5), ("t", 4)])
+def test_zivot_andrews_default_lags_short_series(trend, max_lags):
+    # The ADF selects 9 of at most 11 lags, and the first break is after 7 observations
+    y = np.random.default_rng(34).standard_normal(50).cumsum()
+    assert_equal(ADF(y, trend="ct").lags, 9)
+    za = ZivotAndrews(y, trend=trend)
+    assert np.isfinite(za.stat)
+    assert_equal(za.lags, ADF(y, trend="ct", max_lags=max_lags).lags)
+
+
 def test_zivot_andrews_error():
     series_name = "REAL_GNP"
     y = ZIVOT_ANDREWS_DATA[series_name].dropna()
