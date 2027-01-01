@@ -860,7 +860,7 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
     Notes
     -----
     The three p-value correspond to different re-centering decisions.
-        - Upper : Never recenter to all models are relevant to distribution
+        - Upper : Always recenter so all models are relevant to distribution
         - Consistent : Only recenter if closer than a log(log(t)) bound
         - Lower : Never recenter a model if worse than benchmark
 
