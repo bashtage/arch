@@ -631,6 +631,8 @@ kpss_autolag_data = (
     (dataset_loader(nile)["volume"], "c", 5),
     (dataset_loader(randhie)["lncoins"], "ct", 75),
     (dataset_loader(modechoice)["invt"], "ct", 18),
+    # Differenced noise, where the sum of the autocovariances is negative
+    (np.diff(np.random.default_rng(7).standard_normal(101)), "c", 25),
 )
 
 
@@ -745,6 +747,16 @@ def test_zivot_andrews_hypotheses():
     assert za.null_hypothesis == null
     assert za.alternative_hypothesis == "The process is trend and break stationary."
     assert f"Null Hypothesis: {null}" in str(za)
+
+
+@pytest.mark.parametrize(("trend", "max_lags"), [("c", 6), ("ct", 5), ("t", 4)])
+def test_zivot_andrews_default_lags_short_series(trend, max_lags):
+    # The ADF selects 9 of at most 11 lags, and the first break is after 7 observations
+    y = np.random.default_rng(34).standard_normal(50).cumsum()
+    assert_equal(ADF(y, trend="ct").lags, 9)
+    za = ZivotAndrews(y, trend=trend)
+    assert np.isfinite(za.stat)
+    assert_equal(za.lags, ADF(y, trend="ct", max_lags=max_lags).lags)
 
 
 def test_zivot_andrews_error():
