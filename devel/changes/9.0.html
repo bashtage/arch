@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+290)</title>
+        <title>Version 9 - arch v9.0.1 (+293)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+290)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+290)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+293)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+293)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+290)
+            arch v9.0.1 (+293)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+290)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+290)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+293)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+293)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+290)
+    arch v9.0.1 (+293)
   </label>
   
     <div class="md-nav__source">
@@ -749,7 +749,17 @@ precision times the largest. ADF then raised <code class="docutils literal notra
 series whose variation is small compared with its level, for example 5.3 plus
 noise with a standard deviation of 1e-12, and the <code class="docutils literal notranslate"><span class="pre">regression</span></code> of
 <a class="reference internal" href="../unitroot/generated/arch.unitroot.PhillipsPerron.html#arch.unitroot.PhillipsPerron" title="arch.unitroot.PhillipsPerron (Python class) — Phillips-Perron unit root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">PhillipsPerron</span></code></a> returned minimum-norm estimates instead of
-the estimates of its regression (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1032">GH1032</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1033">GH1033</a>).</p></li>
+the estimates of its regression. The automatic lag selection of ADF, the default,
+removes the mean of the data when the trend includes a constant. It raised the same
+error for these series, or selected other lags (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1032">GH1032</a>, <a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1033">GH1033</a>).</p></li>
+<li><p>The automatic lag selection of <a class="reference internal" href="../unitroot/generated/arch.unitroot.ADF.html#arch.unitroot.ADF" title="arch.unitroot.ADF (Python class) — Augmented Dickey-Fuller unit root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ADF</span></code></a> and
+<a class="reference internal" href="../unitroot/generated/arch.unitroot.ZivotAndrews.html#arch.unitroot.ZivotAndrews" title="arch.unitroot.ZivotAndrews (Python class) — Zivot-Andrews structural-break unit-root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ZivotAndrews</span></code></a> no longer depends on the units of the data. The
+check that the regressors are not collinear depended on the size of the data compared
+with that of the constant and the trend, and raised an <code class="docutils literal notranslate"><span class="pre">InfeasibleTestException</span></code> for
+ordinary series. Examples are US real GDP in dollars instead of billions of dollars
+with <code class="docutils literal notranslate"><span class="pre">trend=&quot;ct&quot;</span></code>, the market capitalization of the S&amp;P 500 in dollars, and the log
+of an exchange rate at 30,000 one-minute intervals with <code class="docutils literal notranslate"><span class="pre">trend=&quot;ctt&quot;</span></code>. The lags
+selected for other series do not change.</p></li>
 <li><p>A pandas Series without a name is given the name of the argument, for example <code class="docutils literal notranslate"><span class="pre">y</span></code>,
 as a NumPy array is. Previously its name was <code class="docutils literal notranslate"><span class="pre">&quot;None&quot;</span></code>, which was shown as the
 dependent variable in summaries, in the names of the lags of an AR model

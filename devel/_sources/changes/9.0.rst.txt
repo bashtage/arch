@@ -227,7 +227,17 @@ Bug fixes
   series whose variation is small compared with its level, for example 5.3 plus
   noise with a standard deviation of 1e-12, and the ``regression`` of
   :class:`~arch.unitroot.PhillipsPerron` returned minimum-norm estimates instead of
-  the estimates of its regression (:issue:`1032`, :issue:`1033`).
+  the estimates of its regression. The automatic lag selection of ADF, the default,
+  removes the mean of the data when the trend includes a constant. It raised the same
+  error for these series, or selected other lags (:issue:`1032`, :issue:`1033`).
+- The automatic lag selection of :class:`~arch.unitroot.ADF` and
+  :class:`~arch.unitroot.ZivotAndrews` no longer depends on the units of the data. The
+  check that the regressors are not collinear depended on the size of the data compared
+  with that of the constant and the trend, and raised an ``InfeasibleTestException`` for
+  ordinary series. Examples are US real GDP in dollars instead of billions of dollars
+  with ``trend="ct"``, the market capitalization of the S&P 500 in dollars, and the log
+  of an exchange rate at 30,000 one-minute intervals with ``trend="ctt"``. The lags
+  selected for other series do not change.
 - A pandas Series without a name is given the name of the argument, for example ``y``,
   as a NumPy array is. Previously its name was ``"None"``, which was shown as the
   dependent variable in summaries, in the names of the lags of an AR model
