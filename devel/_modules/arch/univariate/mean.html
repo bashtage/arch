@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.mean - arch v9.0.1 (+269)</title>
+        <title>arch.univariate.mean - arch v9.0.1 (+273)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+269)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+273)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+273)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+269)
+            arch v9.0.1 (+273)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+269)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+273)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+273)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+269)
+    arch v9.0.1 (+273)
   </label>
   
     <div class="md-nav__source">
@@ -2829,8 +2829,10 @@
 <span class="sd">        lag lengths to estimate on the common sample.  Must be a non-negative</span>
 <span class="sd">        integer.</span>
 <span class="sd">    volatility : VolatilityProcess, optional</span>
-<span class="sd">        Volatility process to use in the model. ``volatility.updateable`` must</span>
-<span class="sd">        return ``True``.</span>
+<span class="sd">        Volatility process to use in the model, for example ``GARCH()``. Must be</span>
+<span class="sd">        provided, since the process used when it is None, ``ConstantVariance``,</span>
+<span class="sd">        cannot be used in this model. ``volatility.updateable`` must return</span>
+<span class="sd">        ``True``, which also excludes ``FixedVariance`` and ``APARCH``.</span>
 <span class="sd">    distribution : Distribution, optional</span>
 <span class="sd">        Error distribution to use in the model.</span>
 <span class="sd">    rescale : bool, optional</span>
@@ -2861,8 +2863,8 @@
 <span class="sd">        If ``lags`` is negative, empty or in an unsupported format, if the largest lag</span>
 <span class="sd">        is not smaller than the number of observations, if ``hold_back`` is negative,</span>
 <span class="sd">        if ``form`` is a string other than "log", "vol" or "var" or is not finite or</span>
-<span class="sd">        is 0, or if ``x`` contains NaN or inf or does not have a row for each</span>
-<span class="sd">        observation of ``y``.</span>
+<span class="sd">        is 0, if ``volatility`` is None or is not updateable, or if ``x`` contains NaN</span>
+<span class="sd">        or inf or does not have a row for each observation of ``y``.</span>
 
 <span class="sd">    Notes</span>
 <span class="sd">    -----</span>
@@ -2928,9 +2930,9 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="n">updateable</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"The volatility process </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="vm">__class__</span><span class="si">}</span><span class="s2"> is not "</span>
-                <span class="s2">"updateable. Only processes that have implemented the "</span>
+                <span class="s2">"updateable. Only time-varying processes that have implemented the "</span>
                 <span class="s2">"``update`` function and ``updateable`` returns True can be "</span>
-                <span class="s2">"used with ``ARCHInMean``."</span>
+                <span class="s2">"used with ``ARCHInMean``, for example, ``volatility=GARCH()``."</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_volatility_updater</span><span class="p">:</span> <span class="n">VolatilityUpdater</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="n">volatility_updater</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_recursion</span> <span class="o">=</span> <span class="n">ARCHInMeanRecursion</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_volatility_updater</span><span class="p">)</span>

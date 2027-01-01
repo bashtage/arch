@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.base - arch v9.0.1 (+269)</title>
+        <title>arch.univariate.base - arch v9.0.1 (+273)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+269)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+273)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+273)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+269)
+            arch v9.0.1 (+273)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+269)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+273)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+273)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+269)
+    arch v9.0.1 (+273)
   </label>
   
     <div class="md-nav__source">
@@ -843,6 +843,9 @@
     <span class="c1"># Whether the r-squared is centered, that is computed from the deviations of y</span>
     <span class="c1"># from its mean. Mean models without a constant use the uncentered r-squared.</span>
     <span class="n">_r2_centered</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="c1"># Backcast passed to fit, which forecasts must continue from. Set in the class</span>
+    <span class="c1"># since models pickled with arch 9.0 do not have it.</span>
+    <span class="n">_fit_backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -879,8 +882,6 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="c1"># Backcast passed to fit, which forecasts must continue from</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_fit_backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_var_bounds</span><span class="p">:</span> <span class="n">Float64Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
         <span class="n">volatility</span> <span class="o">=</span> <span class="n">check_instance</span><span class="p">(</span>
@@ -2990,7 +2991,8 @@
             <span class="n">plot_fn</span> <span class="o">=</span> <span class="n">_plot_date</span>
         <span class="n">x_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">plot_index</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">plot_mean</span><span class="p">:</span>
-            <span class="n">y_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_dep_var</span><span class="p">)</span>
+            <span class="c1"># The forecasts are in the units of the rescaled data</span>
+            <span class="n">y_values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">scale</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_dep_var</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">y_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">conditional_volatility</span><span class="p">)</span>
 

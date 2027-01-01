@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+269)</title>
+        <title>Version 9 - arch v9.0.1 (+273)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+269)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+273)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+273)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+269)
+            arch v9.0.1 (+273)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+269)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+273)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+273)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+269)
+    arch v9.0.1 (+273)
   </label>
   
     <div class="md-nav__source">
@@ -808,6 +808,9 @@ Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="ht
 <li><p>Fixed forecasts from <a class="reference internal" href="../univariate/generated/arch.univariate.HARCH.html#arch.univariate.HARCH" title="arch.univariate.HARCH (Python class) — Heterogeneous ARCH process."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARCH</span></code></a> when the sample is shorter than
 the largest lag, for example with <code class="docutils literal notranslate"><span class="pre">first_obs=-10</span></code>. Most of these sample sizes raised
 a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1090">GH1090</a>).</p></li>
+<li><p>Results pickled with 9.0 can be used to forecast. They do not contain the <code class="docutils literal notranslate"><span class="pre">backcast</span></code>
+passed to <code class="docutils literal notranslate"><span class="pre">fit</span></code>, which <code class="docutils literal notranslate"><span class="pre">forecast</span></code> now uses, and so the default backcast is used,
+as in 9.0.</p></li>
 <li><p>Fixed the simulator of <a class="reference internal" href="../univariate/generated/arch.univariate.SkewStudent.html#arch.univariate.SkewStudent" title="arch.univariate.SkewStudent (Python class) — Standardized Skewed Student's distribution for use with ARCH models."><code class="xref py py-class docutils literal notranslate"><span class="pre">SkewStudent</span></code></a>, which raised a
 <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for <code class="docutils literal notranslate"><span class="pre">eta</span></code> below 2.05 or above 300, although these are valid
 parameters, and an <code class="docutils literal notranslate"><span class="pre">AssertionError</span></code> for <code class="docutils literal notranslate"><span class="pre">size=()</span></code>. Contributed by yinbowen-dc
@@ -819,6 +822,10 @@ raised a <code class="docutils literal notranslate"><span class="pre">ValueError
 <code class="docutils literal notranslate"><span class="pre">horizon</span></code> steps ends inside the sample, for example with <code class="docutils literal notranslate"><span class="pre">start=-5</span></code> and the
 default <code class="docutils literal notranslate"><span class="pre">horizon</span></code> of 10. The data are now plotted without forecasts. Contributed by
 yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1108">GH1108</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hedgehog_plot</span></code> with <code class="docutils literal notranslate"><span class="pre">plot_type=&quot;mean&quot;</span></code> plots the data in the units of the
+forecasts when the model has rescaled the data. With decimal returns and
+<code class="docutils literal notranslate"><span class="pre">rescale=True</span></code>, the data were plotted in the original units, and the forecasts,
+which use the rescaled data, were 100 times larger.</p></li>
 <li><p>Fixed <code class="docutils literal notranslate"><span class="pre">simulate</span></code> with a vector <code class="docutils literal notranslate"><span class="pre">initial_value</span></code> in ARCH, GARCH, EGARCH, HARCH,
 APARCH and NGARCH. When <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">+</span> <span class="pre">burn</span></code> was smaller than the largest lag, assigning
 the full vector to the shorter path raised a broadcasting error. The simulation now
@@ -836,6 +843,12 @@ Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="ht
 <a class="reference internal" href="../univariate/generated/arch.univariate.HARX.html#arch.univariate.HARX" title="arch.univariate.HARX (Python class) — Heterogeneous Autoregression (HAR) model with optional exogenous regressors."><code class="xref py py-class docutils literal notranslate"><span class="pre">HARX</span></code></a> and <a class="reference internal" href="../univariate/generated/arch.univariate.ARCHInMean.html#arch.univariate.ARCHInMean" title="arch.univariate.ARCHInMean (Python class) — (G)ARCH-in-mean model and simulation."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARCHInMean</span></code></a>, which raised
 an error when <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">+</span> <span class="pre">burn</span></code> was smaller than the largest lag. Contributed by
 yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1093">GH1093</a>).</p></li>
+<li><p><a class="reference internal" href="../univariate/generated/arch.univariate.ARCHInMean.html#arch.univariate.ARCHInMean" title="arch.univariate.ARCHInMean (Python class) — (G)ARCH-in-mean model and simulation."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARCHInMean</span></code></a> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that names the volatility
+process when it cannot be used, which is the case for
+<a class="reference internal" href="../univariate/generated/arch.univariate.ConstantVariance.html#arch.univariate.ConstantVariance" title="arch.univariate.ConstantVariance (Python class) — Constant volatility process."><code class="xref py py-class docutils literal notranslate"><span class="pre">ConstantVariance</span></code></a>, the default,
+<a class="reference internal" href="../univariate/generated/arch.univariate.FixedVariance.html#arch.univariate.FixedVariance" title="arch.univariate.FixedVariance (Python class) — Fixed volatility process."><code class="xref py py-class docutils literal notranslate"><span class="pre">FixedVariance</span></code></a> and <a class="reference internal" href="../univariate/generated/arch.univariate.APARCH.html#arch.univariate.APARCH" title="arch.univariate.APARCH (Python class) — Asymmetric Power ARCH (APARCH) volatility process."><code class="xref py py-class docutils literal notranslate"><span class="pre">APARCH</span></code></a>. A
+<code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> with the message “Subclasses may optionally implement” was
+raised. <code class="docutils literal notranslate"><span class="pre">updateable</span></code> of these processes is now False.</p></li>
 <li><p>Fixed <a class="reference internal" href="../unitroot/generated/arch.unitroot.VarianceRatio.html#arch.unitroot.VarianceRatio" title="arch.unitroot.VarianceRatio (Python class) — Variance Ratio test of a random walk."><code class="xref py py-class docutils literal notranslate"><span class="pre">VarianceRatio</span></code></a> for data with changes larger than about
 1e75 or smaller than about 1e-79, which raised an <code class="docutils literal notranslate"><span class="pre">InfeasibleTestException</span></code>.
 Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1095">GH1095</a>).</p></li>
