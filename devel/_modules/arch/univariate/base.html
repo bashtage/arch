@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.base - arch v9.0.1 (+323)</title>
+        <title>arch.univariate.base - arch v9.0.1 (+328)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+323)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+323)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+328)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+328)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+323)
+            arch v9.0.1 (+328)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+323)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+323)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+328)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+328)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+323)
+    arch v9.0.1 (+328)
   </label>
   
     <div class="md-nav__source">
@@ -1847,8 +1847,19 @@
 
         <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_scale</span><span class="p">(</span><span class="n">sv</span><span class="p">,</span> <span class="n">resids</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">var_bounds</span><span class="p">)</span>
 
+        <span class="c1"># The best point of the line searches, which is returned if the optimizer</span>
+        <span class="c1"># fails at a worse one. A point that differs from the last point of a line</span>
+        <span class="c1"># search in one parameter is a step of the numerical gradient.</span>
+        <span class="n">best</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">sv</span> <span class="o">/</span> <span class="n">scale</span><span class="p">]</span>
+        <span class="n">last</span> <span class="o">=</span> <span class="p">[</span><span class="n">sv</span> <span class="o">/</span> <span class="n">scale</span><span class="p">]</span>
+
         <span class="k">def</span><span class="w"> </span><span class="nf">func</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Float64Array1D</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loglikelihood</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">scale</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+            <span class="n">llf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loglikelihood</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">scale</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">count_nonzero</span><span class="p">(</span><span class="n">x</span> <span class="o">!=</span> <span class="n">last</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">last</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">llf</span> <span class="o">&lt;</span> <span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span> <span class="o">-</span> <span class="n">b</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
+                    <span class="n">best</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">llf</span><span class="p">,</span> <span class="n">last</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">return</span> <span class="n">llf</span>
 
         <span class="n">args</span> <span class="o">=</span> <span class="p">(</span><span class="n">sigma2</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">var_bounds</span><span class="p">)</span>
         <span class="n">ineq_constraints</span> <span class="o">=</span> <span class="n">constraint</span><span class="p">(</span><span class="n">a</span> <span class="o">*</span> <span class="n">scale</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
@@ -1874,6 +1885,8 @@
                 <span class="n">options</span><span class="o">=</span><span class="n">options</span><span class="p">,</span>
             <span class="p">)</span>
 
+        <span class="k">if</span> <span class="n">opt</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">opt</span><span class="o">.</span><span class="n">fun</span><span class="p">:</span>
+            <span class="n">opt</span><span class="o">.</span><span class="n">fun</span><span class="p">,</span> <span class="n">opt</span><span class="o">.</span><span class="n">x</span> <span class="o">=</span> <span class="n">best</span>
         <span class="k">if</span> <span class="n">opt</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">show_warning</span><span class="p">:</span>
             <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
                 <span class="n">convergence_warning</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">code</span><span class="o">=</span><span class="n">opt</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">string_message</span><span class="o">=</span><span class="n">opt</span><span class="o">.</span><span class="n">message</span><span class="p">),</span>
