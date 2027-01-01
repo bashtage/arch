@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+288)</title>
+        <title>Change Logs - arch v9.0.1 (+290)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+288)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+290)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+290)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+288)
+            arch v9.0.1 (+290)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+288)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+288)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+290)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+290)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+288)
+    arch v9.0.1 (+290)
   </label>
   
     <div class="md-nav__source">
@@ -1762,6 +1762,12 @@ more. Contributed by yinbowen-dc (<a class="extlink-issue reference external" hr
 <li><p><code class="docutils literal notranslate"><span class="pre">index</span></code> of <a class="reference internal" href="bootstrap/generated/arch.bootstrap.IndependentSamplesBootstrap.html#arch.bootstrap.IndependentSamplesBootstrap" title="arch.bootstrap.IndependentSamplesBootstrap (Python class) — Bootstrap where each input is independently resampled."><code class="xref py py-class docutils literal notranslate"><span class="pre">IndependentSamplesBootstrap</span></code></a> is a tuple of a list
 and a dict before the first replication, as documented, and not a 1-d array.
 Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1109">GH1109</a>).</p></li>
+<li><p>The acceleration of BCa intervals and p-values of
+<a class="reference internal" href="bootstrap/generated/arch.bootstrap.IndependentSamplesBootstrap.html#arch.bootstrap.IndependentSamplesBootstrap" title="arch.bootstrap.IndependentSamplesBootstrap (Python class) — Bootstrap where each input is independently resampled."><code class="xref py py-class docutils literal notranslate"><span class="pre">IndependentSamplesBootstrap</span></code></a> with two or more samples is
+computed by leaving out one observation of one sample at a time. The same row was left
+out of every sample, so the interval depended on the order of the rows. For the
+difference between the means of two samples of 50 exponential draws, a bound changes
+by about 0.4% of the width of the interval, and by more than 1.4% in one of ten cases.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">rsquared_adj</span></code> is NaN, and <code class="docutils literal notranslate"><span class="pre">summary</span></code> works, when a model has as many parameters as
 observations. A <code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code> was raised. Contributed by yinbowen-dc
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1110">GH1110</a>).</p></li>
