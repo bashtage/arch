@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.base - arch v9.0.1 (+320)</title>
+        <title>arch.univariate.base - arch v9.0.1 (+323)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+320)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+320)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+323)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+323)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+320)
+            arch v9.0.1 (+323)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+320)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+320)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+323)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+323)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+320)
+    arch v9.0.1 (+323)
   </label>
   
     <div class="md-nav__source">
@@ -1131,6 +1131,59 @@
             <span class="k">return</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">=</span> <span class="n">rescale</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_parameter_scale</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">params</span><span class="p">:</span> <span class="n">Float64Array1D</span><span class="p">,</span>
+        <span class="n">resids</span><span class="p">:</span> <span class="n">ArrayLike1D</span><span class="p">,</span>
+        <span class="n">backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">,</span>
+        <span class="n">var_bounds</span><span class="p">:</span> <span class="n">Float64Array2D</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array1D</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Scale of the parameters in the optimizer and the numerical derivatives</span>
+
+<span class="sd">        Their steps suit parameters near 1, and are too large for much smaller ones,</span>
+<span class="sd">        such as the constant in the variance of daily returns in decimals.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        params</span>
+<span class="sd">            All model parameters</span>
+<span class="sd">        resids</span>
+<span class="sd">            Residuals at the starting values of the mean model</span>
+<span class="sd">        backcast</span>
+<span class="sd">            Value to use for pre-sample observations</span>
+<span class="sd">        var_bounds</span>
+<span class="sd">            Bounds on the conditional variance</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        scale</span>
+<span class="sd">            Ones, unless the data are poorly scaled. Then the change in a parameter</span>
+<span class="sd">            that changes the standardized residuals (mean parameters) or the log of</span>
+<span class="sd">            the variance (volatility parameters) by about 1.</span>
+<span class="sd">        """</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">params</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">var</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">resids</span><span class="p">))</span>
+        <span class="k">if</span> <span class="mf">0.1</span> <span class="o">&lt;=</span> <span class="n">var</span> <span class="o">&lt;</span> <span class="mf">10000.0</span> <span class="ow">or</span> <span class="n">var</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="c1"># The cases where _check_scale does not recommend a different scale</span>
+            <span class="k">return</span> <span class="n">scale</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">effects</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Float64Array1D</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Float64Array2D</span><span class="p">:</span>
+            <span class="n">e</span><span class="p">,</span> <span class="n">sigma2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fitted_resids_variance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">var_bounds</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">((</span><span class="n">e</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">var</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">sigma2</span><span class="p">)))</span>
+
+        <span class="c1"># A parameter can be 0, or close to it by chance</span>
+        <span class="n">step</span> <span class="o">=</span> <span class="mf">1e-6</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">params</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">var</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+        <span class="n">jac</span> <span class="o">=</span> <span class="n">approx_fprime</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">effects</span><span class="p">,</span> <span class="n">epsilon</span><span class="o">=</span><span class="n">step</span><span class="p">)</span>
+        <span class="n">rms</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">jac</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">params</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">km</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_params</span><span class="p">)</span>
+        <span class="n">effect</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">rms</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="p">:</span><span class="n">km</span><span class="p">],</span> <span class="n">rms</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="n">km</span><span class="p">:]]</span>
+        <span class="c1"># The parameters of the distribution have no effect. The limit is for those</span>
+        <span class="c1"># with almost none, for example an asymmetry if the ARCH coefficient is near 0</span>
+        <span class="n">has_effect</span> <span class="o">=</span> <span class="n">effect</span> <span class="o">&gt;</span> <span class="mi">0</span>
+        <span class="n">scale</span><span class="p">[</span><span class="n">has_effect</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="n">effect</span><span class="p">[</span><span class="n">has_effect</span><span class="p">],</span> <span class="nb">max</span><span class="p">(</span><span class="n">var</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">scale</span>
+
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_scale_changed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -1634,7 +1687,9 @@
 <span class="sd">        estimated parameters of the volatility process are problematic, for</span>
 <span class="sd">        example an NGARCH process with a persistence of 1 or more.</span>
 
-<span class="sd">        Parameters are optimized using SLSQP.</span>
+<span class="sd">        Parameters are optimized using SLSQP. If the variance of the residuals is</span>
+<span class="sd">        below 0.1 or at least 10,000, the optimizer uses scaled parameters. The</span>
+<span class="sd">        results are in the units of the data.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_y_original</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Cannot estimate model without data."</span><span class="p">)</span>
@@ -1790,9 +1845,13 @@
             <span class="n">_callback_info</span><span class="p">[</span><span class="s2">"display"</span><span class="p">]</span> <span class="o">=</span> <span class="n">update_freq</span>
         <span class="n">disp_flag</span> <span class="o">=</span> <span class="kc">True</span> <span class="k">if</span> <span class="n">disp</span> <span class="o">==</span> <span class="s2">"final"</span> <span class="k">else</span> <span class="kc">False</span>
 
-        <span class="n">func</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loglikelihood</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_scale</span><span class="p">(</span><span class="n">sv</span><span class="p">,</span> <span class="n">resids</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">var_bounds</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">func</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Float64Array1D</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loglikelihood</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">scale</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+
         <span class="n">args</span> <span class="o">=</span> <span class="p">(</span><span class="n">sigma2</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">var_bounds</span><span class="p">)</span>
-        <span class="n">ineq_constraints</span> <span class="o">=</span> <span class="n">constraint</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
+        <span class="n">ineq_constraints</span> <span class="o">=</span> <span class="n">constraint</span><span class="p">(</span><span class="n">a</span> <span class="o">*</span> <span class="n">scale</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
 
         <span class="c1"># Copy so that the caller's dict is not modified</span>
         <span class="n">options</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">options</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span><span class="n">options</span><span class="p">)</span>
@@ -1805,10 +1864,10 @@
             <span class="p">)</span>
             <span class="n">opt</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>  <span class="c1"># type: ignore[call-overload]</span>
                 <span class="n">func</span><span class="p">,</span>
-                <span class="n">sv</span><span class="p">,</span>
+                <span class="n">sv</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span>
                 <span class="n">args</span><span class="o">=</span><span class="n">args</span><span class="p">,</span>
                 <span class="n">method</span><span class="o">=</span><span class="s2">"SLSQP"</span><span class="p">,</span>
-                <span class="n">bounds</span><span class="o">=</span><span class="n">bounds</span><span class="p">,</span>
+                <span class="n">bounds</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">bounds</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span>
                 <span class="n">constraints</span><span class="o">=</span><span class="n">ineq_constraints</span><span class="p">,</span>
                 <span class="n">tol</span><span class="o">=</span><span class="n">tol</span><span class="p">,</span>
                 <span class="n">callback</span><span class="o">=</span><span class="n">_callback</span><span class="p">,</span>
@@ -1823,6 +1882,7 @@
             <span class="p">)</span>
 
         <span class="c1"># 5. Return results</span>
+        <span class="n">opt</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">opt</span><span class="o">.</span><span class="n">jac</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">x</span> <span class="o">*</span> <span class="n">scale</span><span class="p">,</span> <span class="n">opt</span><span class="o">.</span><span class="n">jac</span> <span class="o">/</span> <span class="n">scale</span>  <span class="c1"># Undo the scaling</span>
         <span class="n">params</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">x</span>
         <span class="n">loglikelihood</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span> <span class="o">*</span> <span class="n">opt</span><span class="o">.</span><span class="n">fun</span>
 
@@ -2059,6 +2119,7 @@
             <span class="n">backcast</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backcast</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">backcast</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">backcast</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 
         <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"sigma2"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">resids</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
@@ -2067,18 +2128,24 @@
             <span class="s2">"individual"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
         <span class="p">}</span>
 
-        <span class="n">hess</span> <span class="o">=</span> <span class="n">approx_hess</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loglikelihood</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">=</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_scale</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">resids</span><span class="p">,</span> <span class="n">backcast</span><span class="p">,</span> <span class="n">var_bounds</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">func</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Float64Array1D</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loglikelihood</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">scale</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+        <span class="n">hess</span> <span class="o">=</span> <span class="n">approx_hess</span><span class="p">(</span><span class="n">params</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">=</span><span class="n">kwargs</span><span class="p">)</span>
         <span class="n">hess</span> <span class="o">/=</span> <span class="n">nobs</span>
         <span class="n">inv_hess</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">hess</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">robust</span><span class="p">:</span>
             <span class="n">kwargs</span><span class="p">[</span><span class="s2">"individual"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="n">scores</span> <span class="o">=</span> <span class="n">approx_fprime</span><span class="p">(</span>
-                <span class="n">params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loglikelihood</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">=</span><span class="n">kwargs</span>
+                <span class="n">params</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span> <span class="n">func</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">=</span><span class="n">kwargs</span>
             <span class="p">)</span>  <span class="c1"># type: np.ndarray</span>
             <span class="n">score_cov</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cov</span><span class="p">(</span><span class="n">scores</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
-            <span class="k">return</span> <span class="n">inv_hess</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">score_cov</span><span class="p">)</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">inv_hess</span><span class="p">)</span> <span class="o">/</span> <span class="n">nobs</span>
+            <span class="n">param_cov</span> <span class="o">=</span> <span class="n">inv_hess</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">score_cov</span><span class="p">)</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">inv_hess</span><span class="p">)</span> <span class="o">/</span> <span class="n">nobs</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">inv_hess</span> <span class="o">/</span> <span class="n">nobs</span></div>
+            <span class="n">param_cov</span> <span class="o">=</span> <span class="n">inv_hess</span> <span class="o">/</span> <span class="n">nobs</span>
+        <span class="k">return</span> <span class="n">param_cov</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="ARCHModel.forecast">

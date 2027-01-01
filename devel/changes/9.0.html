@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+320)</title>
+        <title>Version 9 - arch v9.0.1 (+323)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+320)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+320)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+323)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+323)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+320)
+            arch v9.0.1 (+323)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+320)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+320)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+323)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+323)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+320)
+    arch v9.0.1 (+323)
   </label>
   
     <div class="md-nav__source">
@@ -717,6 +717,20 @@ returns in basis points, or below 1e-4, the bounds could exclude the optimum, an
 fit stopped on a bound, often without a convergence warning. Estimates for such data
 can change, and estimates for other data do not. Contributed by louis75aubin-prog
 (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1080">GH1080</a>).</p></li>
+<li><p>Fits of univariate models to data with a small variance, for example daily returns in
+decimals instead of percent, stopped far from the optimum and often reported
+convergence. The constant in the variance of such data is near 1e-6, and the steps of
+the optimizer and of the numerical derivatives used for the standard errors were
+larger than this. When the variance of the residuals is below 0.1 or at least 10,000,
+which are the cases that issue a <code class="docutils literal notranslate"><span class="pre">DataScaleWarning</span></code> unless <code class="docutils literal notranslate"><span class="pre">rescale</span></code> is set, both
+now use parameters divided by the size of their effect on the residuals or the
+variance. With a GARCH(1,1) model of S&amp;P 500 returns in decimals, the log-likelihood
+is now 16227.3 instead of 16082.8, <code class="docutils literal notranslate"><span class="pre">mu</span></code> is 0.00056 instead of -0.00041, and the
+t-statistic of <code class="docutils literal notranslate"><span class="pre">omega</span></code> is 3.7 instead of 1,370,506. These match a fit to returns in
+percent. Estimates, standard errors and forecasts change for such data, also with
+<code class="docutils literal notranslate"><span class="pre">rescale=False</span></code>, and the results are still in the units of the data. Results for
+other data and with <code class="docutils literal notranslate"><span class="pre">rescale=True</span></code> do not change, and there is no option to restore
+the previous behavior.</p></li>
 <li><p>The coefficients on the lagged log variance in <a class="reference internal" href="../univariate/generated/arch.univariate.EGARCH.html#arch.univariate.EGARCH" title="arch.univariate.EGARCH (Python class) — EGARCH model estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">EGARCH</span></code></a> with
 <code class="docutils literal notranslate"><span class="pre">q</span></code> of 2 or more can be negative. They were bounded below by 0, although the log
 variance has no sign restriction, and some are negative in many stationary models, for
