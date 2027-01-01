@@ -362,6 +362,11 @@ Bug fixes
   ``y`` when ``x`` is a pandas object whose index is not the default, for example dates.
   ``y`` now uses the index of ``x``. A ``ValueError`` was raised. Contributed by
   Gavin-Meng (:issue:`1129`).
+- :class:`~arch.unitroot.cointegration.DynamicOLS` named the contemporaneous difference
+  of a regressor ``x1`` ``D.D.x1.LEAD0`` in ``full_params``, ``full_cov`` and the
+  summary with ``full=True``. It is now ``D.x1``, next to ``D.x1.LAG1`` and
+  ``D.x1.LEAD1``. Code that selects this term by name must change. The estimates do not
+  change.
 - ``subset`` of :class:`~arch.bootstrap.SPA` accepts a column (k by 1) for ``selector``,
   for example a DataFrame with one column. ``compute`` raised an error after it. Other
   shapes that are not 1-d, such as a row, raise a ``ValueError`` in ``subset``.

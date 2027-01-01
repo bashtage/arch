@@ -82,6 +82,15 @@ def test_basic(trivariate_data):
     assert_allclose(res.rsquared_adj, 0.998425, atol=1e-5)
 
 
+def test_difference_names():
+    rng = np.random.default_rng(1)
+    x = pd.DataFrame(rng.normal(size=(50, 2)).cumsum(axis=0), columns=["a", "b"])
+    y = x.sum(axis=1) + rng.normal(size=50)
+    res = DynamicOLS(y, x, trend="n", lags=1, leads=1).fit(bandwidth=0)
+    diffs = ["D.a.LAG1", "D.b.LAG1", "D.a", "D.b", "D.a.LEAD1", "D.b.LEAD1"]
+    assert list(res.full_params.index) == ["a", "b", *diffs]
+
+
 LEADS_LAGS = (
     ([0, 0], ((-11.16047, 0.131134), (2.218772, 0.021983), (85.28087, 1.712124))),
     ([0, 1], ((-11.47526, 0.118405), (2.271718, 0.019851), (89.31582, 1.545362))),
