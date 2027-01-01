@@ -226,10 +226,13 @@ def test_fixed_orders_use_available_rows():
 
 @pytest.mark.parametrize(
     ("nobs", "seed", "options", "nparam"),
-    [(36, 1, {"max_lag": 8, "max_lead": 8}, 19), (40, 7, {}, 23)],
+    [
+        (36, 1, {"max_lag": 8, "max_lead": 8}, 19),
+        (40, 7, {"max_lag": 10, "max_lead": 10}, 23),
+    ],
 )
 def test_common_order_too_large(nobs, seed, options, nparam):
-    """Both searches leave 19 rows. The default cap of 10 gives 23 parameters."""
+    """Both searches leave 19 rows."""
     rng = np.random.default_rng(seed)
     x = rng.normal(size=nobs).cumsum()
     y = x + rng.normal(size=nobs)
@@ -237,13 +240,34 @@ def test_common_order_too_large(nobs, seed, options, nparam):
         DynamicOLS(y, x, common=True, **options)
 
 
-def test_default_orders_too_large():
-    """With three regressors, the default 12 lags and leads are too many."""
+def test_orders_too_large():
+    """With three regressors, 12 lags and leads are too many."""
     rng = np.random.default_rng(1076)
     x = rng.normal(size=(100, 3)).cumsum(axis=0)
     y = x.sum(axis=1) + rng.normal(size=100)
     with pytest.raises(ValueError, match=r"75 observations.*79 parameters"):
-        DynamicOLS(y, x)
+        DynamicOLS(y, x, max_lag=12, max_lead=12)
+
+
+@pytest.mark.parametrize(
+    ("nobs", "num_x", "options", "limits"),
+    [
+        (40, 1, {}, (5, 5)),
+        (70, 2, {}, (5, 5)),
+        (300, 2, {}, (16, 16)),
+        # A given order changes what is left for the other one
+        (60, 1, {"lags": 0}, (0, 11)),
+        (40, 1, {"max_lag": 10}, (10, 1)),
+    ],
+)
+def test_default_max_orders(nobs, num_x, options, limits):
+    """12 * (nobs / 100) ** (1 / 4), or less to have 2 rows per parameter."""
+    rng = np.random.default_rng(91)
+    x = rng.normal(size=(nobs, num_x)).cumsum(axis=0)
+    y = x.sum(axis=1) + rng.normal(size=nobs)
+    mod = DynamicOLS(y, x, **options)
+    assert mod._order_limits() == limits
+    assert_allclose(mod.fit().params.iloc[:num_x], 1, atol=0.25)
 
 
 def test_common_order_selection():

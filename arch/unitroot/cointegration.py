@@ -567,6 +567,11 @@ class DynamicOLS:
     the largest lag and lead under consideration. The selected model is
     then fitted on all observations available for its orders.
 
+    If max_lag or max_lead is None, it is :math:`12 (T/100)^{1/4}` rounded up,
+    where T is the number of observations, or the largest smaller value that
+    leaves at least two observations for each parameter of the largest model in
+    the search.
+
     The information criterion has the form
 
     .. math::
@@ -698,10 +703,17 @@ class DynamicOLS:
 
     def _order_limits(self) -> tuple[int, int]:
         """Return the largest lag and lead used to form the estimation sample."""
-        nobs = self._y.shape[0]
-        default = int(np.ceil(12.0 * (nobs / 100) ** (1 / 4)))
+        nobs, num_x = self._x.shape
         lag = self._lags if self._lags is not None else self._max_lag
         lead = self._leads if self._leads is not None else self._max_lead
+        # The largest lag + lead that leaves 2 observations for each parameter of the
+        # largest model, both counted as in _check_inputs, less the order that is given
+        limit = nobs - 1 - 2 * (2 * num_x + _TREND_TERMS[self._trend])
+        limit = limit // (2 * num_x + 1) - (lag or 0) - (lead or 0)
+        if lag is None and lead is None:
+            limit //= 2
+        default = int(np.ceil(12.0 * (nobs / 100) ** (1 / 4)))
+        default = min(default, max(limit, 0))
         return (default if lag is None else lag, default if lead is None else lead)
 
     def _leads_and_lags(self) -> tuple[int, int]:
