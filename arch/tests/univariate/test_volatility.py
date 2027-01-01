@@ -1130,6 +1130,21 @@ def test_egarch_fit_scale(scale, distribution):
     assert_allclose(llf, base.loglikelihood, atol=1e-2)
 
 
+def test_egarch_negative_beta(setup):
+    # The betas of a stationary model with q > 1 can be negative
+    vol = EGARCH(p=1, o=1, q=2)
+    assert_equal(vol.bounds(setup.resids)[3:], [(-2.0, 2.0)] * 2)
+
+    params = np.array([0.01, 0.15, -0.1, 1.6, -0.62])
+    mod = ZeroMean(volatility=vol, distribution=Normal(seed=RandomState(0)))
+    data = mod.simulate(params, 4000)["data"]
+    mod = ZeroMean(data, volatility=EGARCH(p=1, o=1, q=2))
+    res = mod.fit(disp="off")
+    assert res.convergence_flag == 0
+    assert res.loglikelihood >= mod.fix(params).loglikelihood
+    assert_allclose(res.params, params, atol=0.05)
+
+
 @pytest.mark.parametrize("initial_value", [None, 2.0])
 def test_egarch(setup, initial_value):
     egarch = EGARCH(p=1, o=1, q=1)
