@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+256)</title>
+        <title>Change Logs - arch v9.0.1 (+261)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+256)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+256)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+261)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+261)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+256)
+            arch v9.0.1 (+261)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+256)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+256)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+261)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+261)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+256)
+    arch v9.0.1 (+261)
   </label>
   
     <div class="md-nav__source">
@@ -1607,6 +1607,11 @@ fitted models do not change. Contributed by yinbowen-dc (<a class="extlink-issue
 1 have at most <code class="docutils literal notranslate"><span class="pre">nobs</span></code> elements when <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> is larger than <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">-</span> <span class="pre">1</span></code>. The
 covariance estimates do not change, and a very large <code class="docutils literal notranslate"><span class="pre">bandwidth</span></code> no longer raises a
 <code class="docutils literal notranslate"><span class="pre">MemoryError</span></code>. Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1094">GH1094</a>).</p></li>
+<li><p><a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.DynamicOLS.html#arch.unitroot.cointegration.DynamicOLS" title="arch.unitroot.cointegration.DynamicOLS (Python class) — Dynamic OLS (DOLS) cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">DynamicOLS</span></code></a> now raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if the
+largest model in the search has at least as many parameters as observations left
+after differencing and accounting for lags and leads. Previously the search could
+select a model that fit the comparison sample exactly. Reduce <code class="docutils literal notranslate"><span class="pre">max_lag</span></code> or
+<code class="docutils literal notranslate"><span class="pre">max_lead</span></code> to use a smaller search. Contributed by JohnDReynolds (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1076">GH1076</a>).</p></li>
 </ul>
 <h4 id="bug-fixes">Bug fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h4>
 <ul class="simple">
@@ -1801,6 +1806,9 @@ example the maximum of int8 data, could raise a <code class="docutils literal no
 variance is too small, since the range of the leave-one-out values overflowed, and a
 function that returns Booleans could raise a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>. <code class="docutils literal notranslate"><span class="pre">params</span></code> is a float64
 array when <code class="docutils literal notranslate"><span class="pre">sampling</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;semi&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;parametric&quot;</span></code> (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1139">GH1139</a>).</p></li>
+<li><p><a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.DynamicOLS.html#arch.unitroot.cointegration.DynamicOLS" title="arch.unitroot.cointegration.DynamicOLS (Python class) — Dynamic OLS (DOLS) cointegrating vector estimation."><code class="xref py py-class docutils literal notranslate"><span class="pre">DynamicOLS</span></code></a> now uses fixed <code class="docutils literal notranslate"><span class="pre">lags</span></code> and
+<code class="docutils literal notranslate"><span class="pre">leads</span></code> when checking the sample size. Previously the unused maxima could rule
+out a feasible model on a short series. Contributed by JohnDReynolds (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1076">GH1076</a>).</p></li>
 </ul>
 <h4 id="performance">Performance<a class="headerlink" href="#performance" title="Link to this heading">¶</a></h4>
 <ul class="simple">

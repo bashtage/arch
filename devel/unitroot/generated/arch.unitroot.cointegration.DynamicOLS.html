@@ -23,7 +23,7 @@
     
   
       
-        <title>arch.unitroot.cointegration.DynamicOLS - arch v9.0.1 (+256)</title>
+        <title>arch.unitroot.cointegration.DynamicOLS - arch v9.0.1 (+261)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="arch v9.0.1 (+256)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+256)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+261)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+261)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+256)
+            arch v9.0.1 (+261)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="arch v9.0.1 (+256)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+256)" data-md-component="logo">
+    <a href="../../index.html" title="arch v9.0.1 (+261)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+261)" data-md-component="logo">
       <img src="../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+256)
+    arch v9.0.1 (+261)
   </label>
   
     <div class="md-nav__source">
@@ -1313,7 +1313,7 @@ case sensitive.</p>
     leads, max_lag or max_lead is not between 0 and nobs - 2, if common is
     True and lags and leads (or max_lag and max_lead) differ, if the sample
     that remains after the differences, lags and leads is not larger than
-    the number of parameters of the smallest model that is estimated, or if
+    the number of parameters of the largest model in the search, or if
     trend or method is not one of the options.</p></li>
 <li><p><a class="reference internal" href="../../warnings.html#arch.utility.exceptions.InfeasibleTestException" title="arch.utility.exceptions.InfeasibleTestException (Python exception) — Raised by the unit root tests when the regression of the test cannot be estimated, for example because the maximum lag length is too large for the number of observations or the series is constant. Reduce max_lags or provide lags. Subclass of RuntimeError."><strong>InfeasibleTestException</strong></a> – If y is constant. This is also a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
 </ul>
@@ -1328,8 +1328,12 @@ case sensitive.</p>
 <p>where p is the lag length and q is the lead length.  <span class="math notranslate nohighlight">\(D_t\)</span> is a
 vector containing the deterministic terms, if any. All specifications
 include the contemporaneous difference <span class="math notranslate nohighlight">\(\Delta X_{t}\)</span>.</p>
-<p>When lag lengths are not provided, the optimal lag length is chosen to
-minimize an Information Criterion of the form</p>
+<p>When lags or leads are not provided, the model minimizes an information
+criterion over the orders being selected. A fixed order takes precedence
+over its corresponding maximum. All candidates use the sample left by
+the largest lag and lead under consideration. The selected model is
+then fitted on all observations available for its orders.</p>
+<p>The information criterion has the form</p>
 <div class="math notranslate nohighlight">
 \[\ln\left(\hat{\sigma}^2\right) + k\frac{c}{T}\]</div>
 <p>where c is 2 for Akaike, <span class="math notranslate nohighlight">\(2\ln\ln T\)</span> for Hannan-Quinn and

@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot.cointegration - arch v9.0.1 (+256)</title>
+        <title>arch.unitroot.cointegration - arch v9.0.1 (+261)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+256)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+256)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+261)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+261)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+256)
+            arch v9.0.1 (+261)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+256)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+256)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+261)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+261)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+256)
+    arch v9.0.1 (+261)
   </label>
   
     <div class="md-nav__source">
@@ -1078,7 +1078,7 @@
 <span class="sd">        leads, max_lag or max_lead is not between 0 and nobs - 2, if common is</span>
 <span class="sd">        True and lags and leads (or max_lag and max_lead) differ, if the sample</span>
 <span class="sd">        that remains after the differences, lags and leads is not larger than</span>
-<span class="sd">        the number of parameters of the smallest model that is estimated, or if</span>
+<span class="sd">        the number of parameters of the largest model in the search, or if</span>
 <span class="sd">        trend or method is not one of the options.</span>
 <span class="sd">    InfeasibleTestException</span>
 <span class="sd">        If y is constant. This is also a ``ValueError``.</span>
@@ -1097,8 +1097,13 @@
 <span class="sd">    vector containing the deterministic terms, if any. All specifications</span>
 <span class="sd">    include the contemporaneous difference :math:`\Delta X_{t}`.</span>
 
-<span class="sd">    When lag lengths are not provided, the optimal lag length is chosen to</span>
-<span class="sd">    minimize an Information Criterion of the form</span>
+<span class="sd">    When lags or leads are not provided, the model minimizes an information</span>
+<span class="sd">    criterion over the orders being selected. A fixed order takes precedence</span>
+<span class="sd">    over its corresponding maximum. All candidates use the sample left by</span>
+<span class="sd">    the largest lag and lead under consideration. The selected model is</span>
+<span class="sd">    then fitted on all observations available for its orders.</span>
+
+<span class="sd">    The information criterion has the form</span>
 
 <span class="sd">    .. math::</span>
 
@@ -1152,7 +1157,6 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_inputs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Validate the inputs"""</span>
-        <span class="n">max_lag</span><span class="p">,</span> <span class="n">max_lead</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lag</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lead</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_common</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"common is specified but leads and lags have different values"</span>
@@ -1161,36 +1165,25 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"common is specified but max_lead and max_lag have different values"</span>
             <span class="p">)</span>
-        <span class="n">max_ll</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lead_lag</span><span class="p">()</span>
-
-        <span class="n">nobs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">obs_remaining</span> <span class="o">=</span> <span class="n">nobs</span> <span class="o">-</span> <span class="mi">1</span>
-        <span class="n">obs_remaining</span> <span class="o">-=</span> <span class="n">max_ll</span> <span class="k">if</span> <span class="n">max_lag</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">max_lag</span>
-        <span class="n">obs_remaining</span> <span class="o">-=</span> <span class="n">max_ll</span> <span class="k">if</span> <span class="n">max_lead</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">max_lead</span>
-        <span class="k">if</span> <span class="n">obs_remaining</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">max_lag</span><span class="p">,</span> <span class="n">max_lead</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_order_limits</span><span class="p">()</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">max_lag</span> <span class="o">-</span> <span class="n">max_lead</span>
+        <span class="k">if</span> <span class="n">rows</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"max_lag and max_lead are too large for the amount of "</span>
                 <span class="s2">"data. The largest model specification in the search "</span>
                 <span class="s2">"cannot be estimated."</span>
             <span class="p">)</span>
-        <span class="c1"># The regressions use the sample of the largest model. The smallest model</span>
-        <span class="c1"># that is estimated must have fewer parameters than the sample has rows.</span>
-        <span class="n">most_lags</span><span class="p">,</span> <span class="n">most_leads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span>
-        <span class="k">if</span> <span class="n">most_lags</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">most_lags</span> <span class="o">=</span> <span class="n">max_ll</span> <span class="k">if</span> <span class="n">max_lag</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">max_lag</span>
-        <span class="k">if</span> <span class="n">most_leads</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">most_leads</span> <span class="o">=</span> <span class="n">max_ll</span> <span class="k">if</span> <span class="n">max_lead</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">max_lead</span>
-        <span class="n">rows</span> <span class="o">=</span> <span class="n">nobs</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">most_lags</span> <span class="o">-</span> <span class="n">most_leads</span>
-        <span class="n">fewest</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="c1"># The largest model must have fewer parameters than the common sample</span>
+        <span class="c1"># has rows. Otherwise it can fit the data exactly.</span>
         <span class="n">num_x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="c1"># x, the trend, and the difference of x with its lags and leads</span>
-        <span class="n">num_params</span> <span class="o">=</span> <span class="n">num_x</span> <span class="o">*</span> <span class="p">(</span><span class="n">fewest</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="n">_TREND_TERMS</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">]</span>
+        <span class="n">num_params</span> <span class="o">=</span> <span class="n">num_x</span> <span class="o">*</span> <span class="p">(</span><span class="n">max_lag</span> <span class="o">+</span> <span class="n">max_lead</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="n">_TREND_TERMS</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_trend</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">rows</span> <span class="o">&lt;=</span> <span class="n">num_params</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"lags, leads, max_lag and max_lead are too large for the amount of "</span>
                 <span class="sa">f</span><span class="s2">"data. </span><span class="si">{</span><span class="n">rows</span><span class="si">}</span><span class="s2"> observations remain after the differences, lags and "</span>
                 <span class="sa">f</span><span class="s2">"leads, which is not more than the </span><span class="si">{</span><span class="n">num_params</span><span class="si">}</span><span class="s2"> parameters of the "</span>
-                <span class="s2">"smallest model that is estimated."</span>
+                <span class="s2">"largest model in the search."</span>
             <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_format_variables</span><span class="p">(</span>
@@ -1239,26 +1232,20 @@
             <span class="n">penalty</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">nobs</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">sigma2</span><span class="p">)</span> <span class="o">+</span> <span class="n">nparam</span> <span class="o">*</span> <span class="n">penalty</span> <span class="o">/</span> <span class="n">nobs</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_max_lead_lag</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_order_limits</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the largest lag and lead used to form the estimation sample."""</span>
         <span class="n">nobs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="mf">12.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">/</span> <span class="mi">100</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">4</span><span class="p">)))</span>
+        <span class="n">default</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="mf">12.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">/</span> <span class="mi">100</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">4</span><span class="p">)))</span>
+        <span class="n">lag</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lag</span>
+        <span class="n">lead</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lead</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">default</span> <span class="k">if</span> <span class="n">lag</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">lag</span><span class="p">,</span> <span class="n">default</span> <span class="k">if</span> <span class="n">lead</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">lead</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_leads_and_lags</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Select the optimal number of leads and lags"""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span>
-        <span class="n">nobs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">max_lead_lag</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="mf">12.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">nobs</span> <span class="o">/</span> <span class="mi">100</span><span class="p">)</span> <span class="o">**</span> <span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">4</span><span class="p">)))</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">max_lag</span> <span class="o">=</span> <span class="n">max_lead_lag</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lag</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lag</span>
-            <span class="n">min_lag</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">min_lag</span> <span class="o">=</span> <span class="n">max_lag</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">max_lead</span> <span class="o">=</span> <span class="n">max_lead_lag</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lead</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_max_lead</span>
-            <span class="n">min_lead</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">min_lead</span> <span class="o">=</span> <span class="n">max_lead</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span>
+        <span class="n">max_lag</span><span class="p">,</span> <span class="n">max_lead</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_order_limits</span><span class="p">()</span>
+        <span class="n">min_lag</span><span class="p">,</span> <span class="n">min_lead</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lags</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_leads</span> <span class="ow">or</span> <span class="mi">0</span>
         <span class="n">variables</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_format_variables</span><span class="p">(</span><span class="n">max_lead</span><span class="p">,</span> <span class="n">max_lag</span><span class="p">)</span>
         <span class="n">lhs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">variables</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="n">rhs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">variables</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
