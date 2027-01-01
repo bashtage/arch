@@ -194,7 +194,9 @@ def optimal_block_length(x: ArrayLike1D | ArrayLike2D) -> pd.DataFrame:
         The data, which can be one-dimensional or two-dimensional.  Operates
         column by column if 2-dimensional. Integer, Boolean and float32 data are
         converted to float64. float16 and complex data are not accepted. The data
-        must be finite and have at least 11 observations.
+        must be finite, have at least 11 observations and contain no constant
+        columns, since the optimal block length of a constant series is not
+        defined.
 
     Returns
     -------
@@ -212,7 +214,7 @@ def optimal_block_length(x: ArrayLike1D | ArrayLike2D) -> pd.DataFrame:
         complex data, or None).
     ValueError
         If ``x`` has more than 2 dimensions, no columns or fewer than 11
-        observations, or contains NaN or inf.
+        observations, contains NaN or inf, or contains a constant column.
 
     See Also
     --------
@@ -272,13 +274,22 @@ def optimal_block_length(x: ArrayLike1D | ArrayLike2D) -> pd.DataFrame:
     x_arr = data.reshape(-1, 1) if data.ndim < 2 else data
     if x_arr.ndim > 2 or x_arr.shape[0] < _MIN_OPTIMAL_BLOCK_OBS or x_arr.shape[1] < 1:
         _fail(ValueError, "x", rule, _describe(data))
-    opt = [_single_optimal_block(col) for col in x_arr.T]
     if isinstance(x, pd.DataFrame):
         idx: list[Hashable] = list(x.columns)
     elif isinstance(x, pd.Series):
         idx = [x.name]
     else:
         idx = list(range(x_arr.shape[1]))
+    # A constant column has zero autocovariances, so both g and the long-run
+    # variance in the Politis-White formula are 0 and the ratio is NaN
+    constant = [idx[i] for i in np.flatnonzero(np.ptp(x_arr, axis=0) == 0)]
+    if constant:
+        raise ValueError(
+            "x must not contain constant columns, since the optimal block "
+            "length of a constant series is not defined; got constant "
+            f"column(s) {constant!r}"
+        )
+    opt = [_single_optimal_block(col) for col in x_arr.T]
     return pd.DataFrame(opt, index=idx, columns=["stationary", "circular"])
 
 
