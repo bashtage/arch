@@ -211,6 +211,92 @@ def test_error(trivariate_data):
         DynamicOLS(y, x, max_lag=10, max_lead=10)
 
 
+def test_fixed_orders_use_available_rows():
+    """With both orders fixed at zero, only differencing costs a row."""
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=12).cumsum()
+    y = x + rng.normal(size=12)
+    res = DynamicOLS(y, x, lags=0, leads=0).fit(bandwidth=0)
+    design = np.column_stack([x[1:], np.ones(11), np.diff(x)])
+    expected = np.linalg.lstsq(design, y[1:], rcond=None)[0]
+    assert (res.lags, res.leads) == (0, 0)
+    assert_allclose(res.full_params, expected)
+    assert_allclose(res.resid, y[1:] - design @ expected)
+
+
+@pytest.mark.parametrize(
+    ("nobs", "seed", "options", "nparam"),
+    [(36, 1, {"max_lag": 8, "max_lead": 8}, 19), (40, 7, {}, 23)],
+)
+def test_common_order_too_large(nobs, seed, options, nparam):
+    """Both searches leave 19 rows. The default cap of 10 gives 23 parameters."""
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=nobs).cumsum()
+    y = x + rng.normal(size=nobs)
+    with pytest.raises(ValueError, match=rf"19 observations.*{nparam} parameters"):
+        DynamicOLS(y, x, common=True, **options)
+
+
+def test_default_orders_too_large():
+    """With three regressors, the default 12 lags and leads are too many."""
+    rng = np.random.default_rng(1076)
+    x = rng.normal(size=(100, 3)).cumsum(axis=0)
+    y = x.sum(axis=1) + rng.normal(size=100)
+    with pytest.raises(ValueError, match=r"75 observations.*79 parameters"):
+        DynamicOLS(y, x)
+
+
+def test_common_order_selection():
+    """One more observation makes the search up to order 8 feasible."""
+    rng = np.random.default_rng(1)
+    nobs, cap = 37, 8
+    x = rng.normal(size=nobs).cumsum()
+    y = x + rng.normal(size=nobs)
+
+    def design(t, order):
+        diffs = [x[t + i] - x[t + i - 1] for i in range(-order, order + 1)]
+        return np.column_stack([x[t], np.ones(t.size), *diffs])
+
+    # Order 8 has 19 parameters on the 20-row comparison sample.
+    t = np.arange(cap + 1, nobs - cap)
+    scores = []
+    for order in range(cap + 1):
+        z = design(t, order)
+        q, _ = np.linalg.qr(z)
+        resid = y[t] - q @ (q.T @ y[t])
+        scores.append(
+            np.log(resid @ resid / t.size) + z.shape[1] * np.log(t.size) / t.size
+        )
+    order = int(np.argmin(scores))
+    res = DynamicOLS(y, x, common=True, max_lag=cap, max_lead=cap).fit(bandwidth=0)
+    assert (res.lags, res.leads) == (order, order)
+    # The final fit uses the selected order on all available rows.
+    t = np.arange(order + 1, nobs - order)
+    z = design(t, order)
+    expected = np.linalg.lstsq(z, y[t], rcond=None)[0]
+    assert_allclose(res.full_params, expected)
+    assert_allclose(res.resid, y[t] - z @ expected)
+
+
+def test_fixed_lag_search_leads():
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=(24, 2)).cumsum(axis=0)
+    y = x.sum(axis=1) + rng.normal(size=24)
+    # With two lags and up to three leads the comparison uses rows 3:21.
+    # The constant, levels and differences give 9 + 2 * leads parameters.
+    t = np.arange(3, 21)
+    scores = []
+    for leads in range(4):
+        diffs = [x[t + i] - x[t + i - 1] for i in range(-2, leads + 1)]
+        z = np.column_stack([x[t], np.ones(t.size), *diffs])
+        q, _ = np.linalg.qr(z)
+        resid = y[t] - q @ (q.T @ y[t])
+        scores.append(np.log(resid @ resid / t.size) + 2 * z.shape[1] / t.size)
+    res = DynamicOLS(y, x, lags=2, max_lead=3, method="aic").fit(bandwidth=0)
+    assert (res.lags, res.leads) == (2, np.argmin(scores))
+    assert res.resid.index.equals(pd.RangeIndex(3, 24 - res.leads))
+
+
 @pytest.mark.parametrize("kernel", ALL_KERNELS)
 def test_all_kernels(data, kernel):
     y, x = data

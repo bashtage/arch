@@ -199,6 +199,11 @@ Changes that alter results
   1 have at most ``nobs`` elements when ``bandwidth`` is larger than ``nobs - 1``. The
   covariance estimates do not change, and a very large ``bandwidth`` no longer raises a
   ``MemoryError``. Contributed by yinbowen-dc (:issue:`1094`).
+- :class:`~arch.unitroot.cointegration.DynamicOLS` now raises a ``ValueError`` if the
+  largest model in the search has at least as many parameters as observations left
+  after differencing and accounting for lags and leads. Previously the search could
+  select a model that fit the comparison sample exactly. Reduce ``max_lag`` or
+  ``max_lead`` to use a smaller search. Contributed by JohnDReynolds (:issue:`1076`).
 
 Bug fixes
 ~~~~~~~~~
@@ -393,6 +398,9 @@ Bug fixes
   variance is too small, since the range of the leave-one-out values overflowed, and a
   function that returns Booleans could raise a ``TypeError``. ``params`` is a float64
   array when ``sampling`` is ``"semi"`` or ``"parametric"`` (:issue:`1139`).
+- :class:`~arch.unitroot.cointegration.DynamicOLS` now uses fixed ``lags`` and
+  ``leads`` when checking the sample size. Previously the unused maxima could rule
+  out a feasible model on a short series. Contributed by JohnDReynolds (:issue:`1076`).
 
 Performance
 ~~~~~~~~~~~
