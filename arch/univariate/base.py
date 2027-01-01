@@ -1313,7 +1313,11 @@ class ARCHModel(metaclass=ABCMeta):
             return llf
 
         def callback(x: Float64Array1D) -> None:
-            llf = evaluated.get(x.tobytes(), np.inf)
+            # On some platforms (Windows ARM64) the iterate is not among the
+            # points where the optimizer evaluated the log-likelihood
+            llf = evaluated.get(x.tobytes())
+            if llf is None:
+                llf = func(x, *args)
             evaluated.clear()
             if llf < best[0]:
                 best[:] = llf, x.copy()
