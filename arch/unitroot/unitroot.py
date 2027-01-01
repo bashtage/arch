@@ -162,7 +162,9 @@ def _is_reduced_rank(
     elif sum(amax(x, axis=0) == amin(x, axis=0)) > 1:
         return True, None
     else:
-        x_rank = matrix_rank(x)
+        # Scale the columns so that the rank does not depend on the units of the data
+        scale = amax(abs(x), axis=0)
+        x_rank = matrix_rank(x / np.where(scale > 0, scale, 1.0))
         return x_rank < x.shape[1], x_rank
 
 
@@ -489,6 +491,9 @@ def _df_select_lags(
                 stacklevel=2,
             )
     assert max_lags is not None
+    if trend != "n":
+        # The regressions have a constant, so the mean of y only adds rounding error
+        y = y - y.mean()
     if low_memory:
         out = _autolag_ols_low_memory(y, max_lags, trend, method)
         return out

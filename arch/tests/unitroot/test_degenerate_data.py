@@ -618,6 +618,18 @@ def test_phillips_perron_level_does_not_change_statistic(trend, test_type):
         assert_allclose(res.stat, expected, rtol=1e-6)
 
 
+@pytest.mark.parametrize("trend", ["c", "ct", "ctt"])
+@pytest.mark.parametrize(("level", "scale"), [(0.0, 1e12), (1e3, 1e-6)])
+def test_adf_selected_lags_do_not_depend_on_units_or_level(level, scale, trend):
+    # Values in dollars and not in trillions of dollars were treated as singular, and
+    # a small variation around a large level as well, or changed the selected lags
+    y = np.random.default_rng(12).standard_normal(1000).cumsum()
+    expected = ADF(y, trend=trend)
+    res = ADF(level + scale * y, trend=trend)
+    assert res.lags == expected.lags
+    assert_allclose(res.stat, expected.stat, rtol=1e-3)
+
+
 def test_check_not_deterministic_short_series():
     # The tests check the number of observations first, and so a series too short
     # to difference only reaches the check when it is called directly
