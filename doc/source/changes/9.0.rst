@@ -283,6 +283,9 @@ Bug fixes
 - Fixed forecasts from :class:`~arch.univariate.HARCH` when the sample is shorter than
   the largest lag, for example with ``first_obs=-10``. Most of these sample sizes raised
   a ``ValueError``. Contributed by yinbowen-dc (:issue:`1090`).
+- Results pickled with 9.0 can be used to forecast. They do not contain the ``backcast``
+  passed to ``fit``, which ``forecast`` now uses, and so the default backcast is used,
+  as in 9.0.
 - Fixed the simulator of :class:`~arch.univariate.SkewStudent`, which raised a
   ``ValueError`` for ``eta`` below 2.05 or above 300, although these are valid
   parameters, and an ``AssertionError`` for ``size=()``. Contributed by yinbowen-dc
