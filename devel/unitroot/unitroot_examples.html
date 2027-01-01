@@ -23,7 +23,7 @@
     
   
       
-        <title>Unit Root Testing - arch v9.0.1 (+273)</title>
+        <title>Unit Root Testing - arch v9.0.1 (+276)</title>
       
     
 
@@ -100,7 +100,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+273)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+273)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+276)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -111,7 +111,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+273)
+            arch v9.0.1 (+276)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -206,10 +206,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+273)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+273)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+276)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+276)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+273)
+    arch v9.0.1 (+276)
   </label>
   
     <div class="md-nav__source">
@@ -1027,12 +1027,12 @@ Alternative Hypothesis: The process is weakly stationary.
 <h3 id="Deterministic-terms">Deterministic terms<a class="headerlink" href="#Deterministic-terms" title="Link to this heading">¶</a></h3>
 <p>The deterministic terms can be altered using <code class="docutils literal notranslate"><span class="pre">trend</span></code>. The options are:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">'nc'</span></code> : No deterministic terms</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'n'</span></code> : No deterministic terms</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">'c'</span></code> : Constant only</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">'ct'</span></code> : Constant and time trend</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">'ctt'</span></code> : Constant, time trend and time-trend squared</p></li>
 </ul>
-<p>Changing the type of constant also makes no difference for this data.</p>
+<p>Adding a time trend also makes no difference for this data.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span><code>[6]:
 </code></pre></div>
@@ -1082,7 +1082,7 @@ Dep. Variable:                      y   R-squared:                       0.095
 Model:                            OLS   Adj. R-squared:                  0.090
 Method:                 Least Squares   F-statistic:                     17.83
 Date:                Fri, 01 Jan 2027   Prob (F-statistic):           1.30e-22
-Time:                        14:15:25   Log-Likelihood:                 630.15
+Time:                        14:22:59   Log-Likelihood:                 630.15
 No. Observations:                1194   AIC:                            -1244.
 Df Residuals:                    1186   BIC:                            -1204.
 Df Model:                           7
@@ -1417,7 +1417,7 @@ Alternative Hypothesis: The process is trend and break stationary.
 </pre></div></div>
 </div>
 <h2 id="Variance-Ratio-Testing">Variance Ratio Testing<a class="headerlink" href="#Variance-Ratio-Testing" title="Link to this heading">¶</a></h2>
-<p>Variance ratio tests are not usually used as unit root tests, and are instead used for testing whether a financial return series is a pure random walk versus having some predictability. This example uses the excess return on the market from Ken French’s data.</p>
+<p>Variance ratio tests are not usually used as unit root tests, and are instead used for testing whether a financial price series is a pure random walk versus having some predictability. This example uses the excess return on the market from Ken French’s data.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span><code>[19]:
 </code></pre></div>
@@ -1448,14 +1448,18 @@ max      38.850000    36.700000    35.460000     1.350000
 </pre></div></div>
 </div>
 <p>The variance ratio compares the variance of a 1-period return to that of a multi-period return. The comparison length has to be set when initializing the test.</p>
-<p>This example compares 1-month to 12-month returns, and the null that the series is a pure random walk is rejected. Negative values indicate some positive autocorrelation in the returns (momentum).</p>
+<p><code class="docutils literal notranslate"><span class="pre">VarianceRatio</span></code> is given the level of a series, not its returns, and differences it internally. Here the level is a log price index built from the monthly excess returns, which are in percent.</p>
+<p>This example compares 1-month to 12-month returns, and the null that the log price is a random walk (with drift) is not rejected (the p-value is 0.19). The test statistic is positive, which is the direction of positive autocorrelation in the returns (momentum), but it is not statistically significant.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span><code>[20]:
 </code></pre></div>
 </div>
-<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">arch.unitroot</span><span class="w"> </span><span class="kn">import</span> <span class="n">VarianceRatio</span>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="n">vr</span> <span class="o">=</span> <span class="n">VarianceRatio</span><span class="p">(</span><span class="n">excess_market</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">arch.unitroot</span><span class="w"> </span><span class="kn">import</span> <span class="n">VarianceRatio</span>
+
+<span class="n">log_price</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="n">excess_market</span> <span class="o">/</span> <span class="mi">100</span><span class="p">)</span><span class="o">.</span><span class="n">cumsum</span><span class="p">()</span>
+<span class="n">vr</span> <span class="o">=</span> <span class="n">VarianceRatio</span><span class="p">(</span><span class="n">log_price</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">vr</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span><span class="o">.</span><span class="n">as_text</span><span class="p">())</span>
 </code></pre></div>
 </div>
@@ -1467,8 +1471,8 @@ max      38.850000    36.700000    35.460000     1.350000
 <div class="highlight"><pre>
      Variance-Ratio Test Results
 =====================================
-Test Statistic                 -5.029
-P-value                         0.000
+Test Statistic                  1.310
+P-value                         0.190
 Lags                               12
 -------------------------------------
 
@@ -1482,7 +1486,7 @@ Computed with overlapping blocks (de-biased)
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">warnings</span><span class="o">.</span><span class="n">simplefilter</span><span class="p">(</span><span class="s2">"always"</span><span class="p">)</span>  <span class="c1"># Restore warnings</span>
 
-<span class="n">vr</span> <span class="o">=</span> <span class="n">VarianceRatio</span><span class="p">(</span><span class="n">excess_market</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">vr</span> <span class="o">=</span> <span class="n">VarianceRatio</span><span class="p">(</span><span class="n">log_price</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">vr</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span><span class="o">.</span><span class="n">as_text</span><span class="p">())</span>
 </code></pre></div>
 </div>
@@ -1494,8 +1498,8 @@ Computed with overlapping blocks (de-biased)
 <div class="highlight"><pre>
      Variance-Ratio Test Results
 =====================================
-Test Statistic                 -3.965
-P-value                         0.000
+Test Statistic                  0.641
+P-value                         0.521
 Lags                               12
 -------------------------------------
 
