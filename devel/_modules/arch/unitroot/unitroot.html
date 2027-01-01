@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.unitroot.unitroot - arch v9.0.1 (+263)</title>
+        <title>arch.unitroot.unitroot - arch v9.0.1 (+265)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+263)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+263)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+265)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+265)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+263)
+            arch v9.0.1 (+265)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+263)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+263)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+265)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+265)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+263)
+    arch v9.0.1 (+265)
   </label>
   
     <div class="md-nav__source">
@@ -2755,20 +2755,22 @@
             <span class="n">sigma2_q</span> <span class="o">*=</span> <span class="p">(</span><span class="n">nq</span> <span class="o">*</span> <span class="n">q</span><span class="p">)</span> <span class="o">/</span> <span class="n">m</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_summary_text</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Computed with overlapping blocks (de-biased)"</span><span class="p">]</span>
 
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">overlap</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_stat_variance</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="ow">not</span> <span class="n">robust</span><span class="p">:</span>
-            <span class="c1"># GH 286, CLM 2.4.39</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_stat_variance</span> <span class="o">=</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">q</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span> <span class="o">/</span> <span class="p">(</span><span class="mi">3</span> <span class="o">*</span> <span class="n">q</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">robust</span><span class="p">:</span>
             <span class="n">z2</span> <span class="o">=</span> <span class="n">centered_1</span><span class="o">**</span><span class="mf">2.0</span>
             <span class="n">scale</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">z2</span><span class="p">)</span> <span class="o">**</span> <span class="mf">2.0</span>
+            <span class="c1"># GH 286, CLM 2.4.43. Without overlap, a share 1 - k / q of the pairs of</span>
+            <span class="c1"># increments k apart is in the same block, and each pair is used once</span>
+            <span class="n">power</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="k">if</span> <span class="n">overlap</span> <span class="k">else</span> <span class="mf">1.0</span>
             <span class="n">theta</span> <span class="o">=</span> <span class="mf">0.0</span>
             <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">q</span><span class="p">):</span>
                 <span class="n">delta</span> <span class="o">=</span> <span class="n">nq</span> <span class="o">*</span> <span class="n">z2</span><span class="p">[</span><span class="n">k</span><span class="p">:]</span> <span class="o">@</span> <span class="n">z2</span><span class="p">[:</span><span class="o">-</span><span class="n">k</span><span class="p">]</span> <span class="o">/</span> <span class="n">scale</span>
-                <span class="c1"># GH 286, CLM 2.4.43</span>
-                <span class="n">theta</span> <span class="o">+=</span> <span class="mi">4</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">k</span> <span class="o">/</span> <span class="n">q</span><span class="p">)</span> <span class="o">**</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">delta</span>
+                <span class="n">theta</span> <span class="o">+=</span> <span class="mi">4</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">k</span> <span class="o">/</span> <span class="n">q</span><span class="p">)</span> <span class="o">**</span> <span class="n">power</span> <span class="o">*</span> <span class="n">delta</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_stat_variance</span> <span class="o">=</span> <span class="n">theta</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">overlap</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_stat_variance</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># GH 286, CLM 2.4.39</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_stat_variance</span> <span class="o">=</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">q</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span> <span class="o">/</span> <span class="p">(</span><span class="mi">3</span> <span class="o">*</span> <span class="n">q</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_vr</span> <span class="o">=</span> <span class="n">sigma2_q</span> <span class="o">/</span> <span class="n">sigma2_1</span>
         <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">_vr</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 
