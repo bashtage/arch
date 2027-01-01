@@ -1710,6 +1710,41 @@ def test_generator(seed):
         assert isinstance(state, tuple)
 
 
+@pytest.mark.parametrize(
+    ("bootstrap", "args"),
+    [
+        (IIDBootstrap, ()),
+        (IndependentSamplesBootstrap, ()),
+        (StationaryBootstrap, (3,)),
+    ],
+)
+@pytest.mark.parametrize("original", [np.random.default_rng, RandomState])
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        np.random.default_rng,
+        RandomState,
+        lambda seed: np.random.Generator(np.random.Philox(seed)),
+    ],
+    ids=["pcg64", "randomstate", "philox"],
+)
+def test_reset_after_replacing_generator(bootstrap, args, original, replacement):
+    x = np.arange(20)
+    bs = bootstrap(*args, x, y=x + 100, seed=original(1))
+    gen = replacement(2)
+    # Capture the state at assignment, rather than the generator's seed state.
+    gen.random(5)
+    bs.generator = gen
+    expected = bs.apply(lambda x, y: np.r_[x, y], reps=4)
+    bs.reset()
+    assert bs.generator is gen
+    assert_equal(bs.pos_data[0], x)
+    assert_equal(bs.kw_data["y"], x + 100)
+    assert_equal(bs.apply(lambda x, y: np.r_[x, y], reps=4), expected)
+    bs.reset()
+    assert_equal(bs.apply(lambda x, y: np.r_[x, y], reps=4), expected)
+
+
 def test_staionary_seed(bs_setup, seed):
     sb = StationaryBootstrap(10, bs_setup.y, seed=seed)
     for pos, _ in sb.bootstrap(10):

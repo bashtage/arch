@@ -738,6 +738,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         """
         Set or get the instance PRNG.
 
+        Assigning a generator saves its current state for subsequent resets.
+
         Returns
         -------
         Generator or RandomState
@@ -749,6 +751,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     @generator.setter
     def generator(self, value: Generator | RandomState) -> None:
         self._generator = check_instance("generator", value, (Generator, RandomState))
+        self._initial_state = _get_prng_state(self._generator)
 
     @property
     def index(self) -> BootstrapIndexT:
@@ -790,14 +793,14 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         Reset the bootstrap to its initial state.
 
         The generator is reset to the state it had when the bootstrap was
-        created, which is the state determined by the seed if one was provided,
-        and the data are restored to their original order.
+        created or when a replacement generator was last assigned, and the data
+        are restored to their original order.
 
         Parameters
         ----------
         use_seed : bool, optional
-            This argument is not used. The generator is always reset to the
-            state it had when the bootstrap was created.
+            This argument is not used. The generator is always reset to its
+            saved state.
 
         Raises
         ------
@@ -2138,14 +2141,14 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         Reset the bootstrap to its initial state.
 
         The generator is reset to the state it had when the bootstrap was
-        created, which is the state determined by the seed if one was provided,
-        and the data are restored to their original order.
+        created or when a replacement generator was last assigned, and the data
+        are restored to their original order.
 
         Parameters
         ----------
         use_seed : bool, optional
-            This argument is not used. The generator is always reset to the
-            state it had when the bootstrap was created.
+            This argument is not used. The generator is always reset to its
+            saved state.
 
         Raises
         ------
