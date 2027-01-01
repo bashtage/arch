@@ -1303,25 +1303,19 @@ class ARCHModel(metaclass=ABCMeta):
 
         scale = self._parameter_scale(sv, resids, backcast, var_bounds)
 
-        # The best iterate, which is returned if the optimizer fails after
-        # it moves away from it
+        # The best point of the line searches, which is returned if the optimizer
+        # fails at a worse one. A point that differs from the last point of a line
+        # search in one parameter is a step of the numerical gradient.
         best: list[Any] = [np.inf, sv / scale]
-        evaluated: dict[bytes, float] = {}
+        last = [sv / scale]
 
         def func(x: Float64Array1D, *args: Any) -> float:
-            llf = evaluated[x.tobytes()] = self._loglikelihood(x * scale, *args)
+            llf = self._loglikelihood(x * scale, *args)
+            if np.count_nonzero(x != last[0]) != 1:
+                last[0] = x.copy()
+                if llf < best[0] and np.all(a.dot(x * scale) - b >= 0):
+                    best[:] = llf, last[0]
             return llf
-
-        def callback(x: Float64Array1D) -> None:
-            # On some platforms (Windows ARM64) the iterate is not among the
-            # points where the optimizer evaluated the log-likelihood
-            llf = evaluated.get(x.tobytes())
-            if llf is None:
-                llf = func(x, *args)
-            evaluated.clear()
-            if llf < best[0]:
-                best[:] = llf, x.copy()
-            _callback(x)
 
         args = (sigma2, backcast, var_bounds)
         ineq_constraints = constraint(a * scale, b)
@@ -1343,7 +1337,7 @@ class ARCHModel(metaclass=ABCMeta):
                 bounds=np.asarray(bounds, dtype=float) / scale[:, None],
                 constraints=ineq_constraints,
                 tol=tol,
-                callback=callback,
+                callback=_callback,
                 options=options,
             )
 

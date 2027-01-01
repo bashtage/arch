@@ -80,7 +80,7 @@ def test_valid_starting_values_used(returns):
     assert_allclose(res.params, sv)
 
 
-def test_failed_optimizer_returns_best_iterate():
+def test_failed_optimizer_returns_best_point():
     # The optimizer can fail for this sample after it leaves the region of the
     # optimum. The result is then at least as good as the first iterate.
     sp500 = 100 * arch.data.sp500.load()["Adj Close"].pct_change().dropna()
