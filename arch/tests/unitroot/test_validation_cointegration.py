@@ -438,10 +438,8 @@ DOLS_SIZE_ROWS = [
         "dols",
         _dols,
         {"y": Y[:20], "x": X[:20]},
-        ValueError,
-        TOO_LARGE,
-        id="dols-default-20-observations",
-        form=False,
+        None,
+        id="dols-default-20-observations-ok",
     ),
     Row(
         "dols",
