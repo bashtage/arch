@@ -183,12 +183,20 @@ overstates it on others could hide.
 ``kupiec_pof`` and ``christoffersen_conditional_coverage`` are two-sided, so a VaR with
 too few exceptions is otherwise rejected for being too conservative. By default,
 ``ignore_too_few=True`` does not count that as a failure, since it is not evidence of
-an understated VaR.
+an understated VaR. The yellow zone of ``traffic_light`` does count as a failure,
+although the Basel framework does not treat it as a failed backtest. The result is a
+fraction, so that 0.05 is 5%, and it is NaN if the reported VaR already fails a selected
+test, as the VaR of the example above does.
 
 .. ipython:: python
 
     from arch.univariate import max_undetectable_understatement
 
+    # The 99% VaR of a model with asymmetric volatility and skewed errors passes
+    res = arch_model(returns, o=1, dist="skewt").fit(disp="off")
+    shape = res.params[["eta", "lambda"]].to_numpy()
+    quantile = float(res.model.distribution.ppf(0.01, shape))
+    var = -(res.params["mu"] + res.conditional_volatility * quantile)
     result = max_undetectable_understatement(returns, var, p=0.01)
     result.understatement
     result.binding
