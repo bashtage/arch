@@ -352,6 +352,11 @@ Bug fixes
 - The ``distribution_order`` of :func:`~arch.unitroot.cointegration.engle_granger` did
   not count ``y``, and was too small by 1. The statistic, p-value and critical values
   were correct and do not change. Contributed by resenorlando (:issue:`1122`).
+- The null hypothesis of :class:`~arch.unitroot.ZivotAndrews`, which
+  ``null_hypothesis`` returns and ``summary`` shows, said that the process contains a
+  unit root with a single structural break. The null is a unit root without a structural
+  break, and the break is only in the alternative. Only the text changes. Contributed by
+  resenorlando (:issue:`1145`).
 - ``conf_int`` of the bootstraps only calls ``std_err_func`` when ``method`` is
   ``"studentized"``. The other methods called it in every replication and did not use
   the result, and so an error in ``std_err_func`` stopped them. The intervals do not
