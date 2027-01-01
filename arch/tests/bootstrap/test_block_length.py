@@ -59,3 +59,18 @@ def test_block_length_is_invariant_to_scale(exponent):
     with np.errstate(over="raise", divide="raise", invalid="raise"):
         actual = optimal_block_length(np.ldexp(x, exponent))
     assert_allclose(actual, expected, rtol=1e-13, equal_nan=False)
+
+
+def test_block_length_constant_column_raises():
+    # A constant series has zero autocovariances, so the Politis-White
+    # ratio is 0 / 0 and the estimate used to be NaN
+    with pytest.raises(ValueError, match="constant column"):
+        optimal_block_length(np.ones(50))
+    with pytest.raises(ValueError, match=r"constant column\(s\) \['b'\]"):
+        frame = pd.DataFrame(
+            {"a": np.random.default_rng(0).standard_normal(50), "b": np.ones(50)}
+        )
+        optimal_block_length(frame)
+    # A non-constant series still returns finite block lengths
+    out = optimal_block_length(np.random.default_rng(0).standard_normal(50))
+    assert np.isfinite(out.to_numpy()).all()
