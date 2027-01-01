@@ -5,6 +5,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from functools import partial
 from typing import Any, NamedTuple, Union, cast
 import warnings
 
@@ -1024,6 +1025,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         leave-one-out jackknife of the observations in the original data. It is
         the iid jackknife for all bootstraps, including the block bootstraps,
         and so does not take account of serial dependence or the block size.
+        :class:`~arch.bootstrap.IndependentSamplesBootstrap` leaves out one
+        observation of one sample at a time.
 
         When ``std_err_func`` is not provided, the standard error used by
         'studentized' is estimated in each bootstrap sample using a nested
@@ -2196,6 +2199,29 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         self.kw_data = named_data
         self.data = (self.pos_data, named_data)
         return self.data
+
+    def _bca_acceleration(
+        self, func: Callable[..., Float64Array], extra_kwags: dict[str, Any] | None
+    ) -> Float64Array2D:
+        samples = [*self._args, *self._kwargs.values()]
+
+        def replace_sample(pos: int, sample: ArrayLike) -> Float64Array:
+            data = [*samples[:pos], sample, *samples[pos + 1 :]]
+            kwargs = dict(zip(self._kwargs, data[self._num_args :], strict=True))
+            kwargs = _add_extra_kwargs(kwargs, extra_kwags)
+            return func(*data[: self._num_args], **kwargs)
+
+        # Row i is not related across samples, so the jackknife leaves one
+        # observation out of one sample. The estimates of each sample are shifted
+        # to a common mean, since the deviations are from the mean of the sample.
+        jk_params = [
+            _loo_jackknife(partial(replace_sample, i), len(sample), [sample], {})
+            for i, sample in enumerate(samples)
+        ]
+        mean = jk_params[0].mean(0)
+        return _get_acceleration(
+            np.concatenate([jk + (mean - jk.mean(0)) for jk in jk_params])
+        )
 
 
 class CircularBlockBootstrap(IIDBootstrap):
