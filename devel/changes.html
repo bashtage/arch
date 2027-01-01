@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+265)</title>
+        <title>Change Logs - arch v9.0.1 (+269)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+265)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+265)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+269)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+265)
+            arch v9.0.1 (+269)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+265)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+265)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+269)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+265)
+    arch v9.0.1 (+269)
   </label>
   
     <div class="md-nav__source">
@@ -1615,6 +1615,9 @@ select a model that fit the comparison sample exactly. Reduce <code class="docut
 </ul>
 <h4 id="bug-fixes">Bug fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h4>
 <ul class="simple">
+<li><p>Setting <a class="reference internal" href="bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.generator.html#arch.bootstrap.IIDBootstrap.generator" title="arch.bootstrap.IIDBootstrap.generator (Python property) — Set or get the instance PRNG."><code class="xref py py-attr docutils literal notranslate"><span class="pre">generator</span></code></a> now records the new
+generator’s current state, so <a class="reference internal" href="bootstrap/generated/generated/arch.bootstrap.IIDBootstrap.reset.html#arch.bootstrap.IIDBootstrap.reset" title="arch.bootstrap.IIDBootstrap.reset (Python method) — Reset the bootstrap to its initial state."><code class="xref py py-meth docutils literal notranslate"><span class="pre">reset()</span></code></a>
+correctly replays it instead of attempting to restore the old generator state.</p></li>
 <li><p>The regressions of <a class="reference internal" href="unitroot/generated/arch.unitroot.ADF.html#arch.unitroot.ADF" title="arch.unitroot.ADF (Python class) — Augmented Dickey-Fuller unit root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">ADF</span></code></a>,
 <a class="reference internal" href="unitroot/generated/arch.unitroot.PhillipsPerron.html#arch.unitroot.PhillipsPerron" title="arch.unitroot.PhillipsPerron (Python class) — Phillips-Perron unit root test."><code class="xref py py-class docutils literal notranslate"><span class="pre">PhillipsPerron</span></code></a> and <a class="reference internal" href="unitroot/generated/arch.unitroot.KPSS.html#arch.unitroot.KPSS" title="arch.unitroot.KPSS (Python class) — Kwiatkowski, Phillips, Schmidt and Shin (KPSS) stationarity test."><code class="xref py py-class docutils literal notranslate"><span class="pre">KPSS</span></code></a>, the
 cointegrating regressions of <a class="reference internal" href="unitroot/generated/arch.unitroot.cointegration.engle_granger.html#arch.unitroot.cointegration.engle_granger" title="arch.unitroot.cointegration.engle_granger (Python function) — Test for cointegration within a set of time series."><code class="xref py py-func docutils literal notranslate"><span class="pre">engle_granger()</span></code></a>,

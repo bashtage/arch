@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.bootstrap.base - arch v9.0.1 (+265)</title>
+        <title>arch.bootstrap.base - arch v9.0.1 (+269)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+265)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+265)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+269)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+265)
+            arch v9.0.1 (+269)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+265)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+265)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+269)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+269)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+265)
+    arch v9.0.1 (+269)
   </label>
   
     <div class="md-nav__source">
@@ -1271,6 +1271,8 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Set or get the instance PRNG.</span>
 
+<span class="sd">        Assigning a generator saves its current state for subsequent resets.</span>
+
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        Generator or RandomState</span>
@@ -1282,6 +1284,7 @@
     <span class="nd">@generator</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">generator</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Generator</span> <span class="o">|</span> <span class="n">RandomState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_generator</span> <span class="o">=</span> <span class="n">check_instance</span><span class="p">(</span><span class="s2">"generator"</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="n">Generator</span><span class="p">,</span> <span class="n">RandomState</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_initial_state</span> <span class="o">=</span> <span class="n">_get_prng_state</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_generator</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">index</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BootstrapIndexT</span><span class="p">:</span>
@@ -1325,14 +1328,14 @@
 <span class="sd">        Reset the bootstrap to its initial state.</span>
 
 <span class="sd">        The generator is reset to the state it had when the bootstrap was</span>
-<span class="sd">        created, which is the state determined by the seed if one was provided,</span>
-<span class="sd">        and the data are restored to their original order.</span>
+<span class="sd">        created or when a replacement generator was last assigned, and the data</span>
+<span class="sd">        are restored to their original order.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        use_seed : bool, optional</span>
-<span class="sd">            This argument is not used. The generator is always reset to the</span>
-<span class="sd">            state it had when the bootstrap was created.</span>
+<span class="sd">            This argument is not used. The generator is always reset to its</span>
+<span class="sd">            saved state.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
@@ -2706,14 +2709,14 @@
 <span class="sd">        Reset the bootstrap to its initial state.</span>
 
 <span class="sd">        The generator is reset to the state it had when the bootstrap was</span>
-<span class="sd">        created, which is the state determined by the seed if one was provided,</span>
-<span class="sd">        and the data are restored to their original order.</span>
+<span class="sd">        created or when a replacement generator was last assigned, and the data</span>
+<span class="sd">        are restored to their original order.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        use_seed : bool, optional</span>
-<span class="sd">            This argument is not used. The generator is always reset to the</span>
-<span class="sd">            state it had when the bootstrap was created.</span>
+<span class="sd">            This argument is not used. The generator is always reset to its</span>
+<span class="sd">            saved state.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
