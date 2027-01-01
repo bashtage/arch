@@ -176,9 +176,14 @@ class _CommonCointegrationResults:
 
         .. math::
 
-            \hat{\sigma}^2 = T^{-1} \sum _{t=p}^{T-q} \hat{\epsilon}_t^2
+            \hat{\sigma}^2 = n^{-1} \sum _{t} \hat{\epsilon}_t^2
 
-        If `df_adjust` is True, then the estimator is rescaled by T/(T-m) where
+        where n is the number of residuals. Fully Modified OLS and Canonical
+        Cointegrating Regression have a residual for each observation. Dynamic
+        OLS with p lags and q leads has residuals for t = p+2, ..., T-q, where
+        T is the number of observations, so that n = T-p-q-1.
+
+        If `df_adjust` is True, then the estimator is rescaled by n/(n-m) where
         m is the number of regressors in the model.
         """
         return float(np.asarray(self._df_scale * self._cov_est.short_run)[0, 0])
@@ -558,7 +563,8 @@ class DynamicOLS:
              + \sum _{j=1}^q \Delta X_{t+j} \lambda_j + \epsilon_t
 
     where p is the lag length and q is the lead length.  :math:`D_t` is a
-    vector containing the deterministic terms, if any. All specifications
+    vector containing the deterministic terms, if any. The time trends equal 1
+    in the first observation that is used in the regression. All specifications
     include the contemporaneous difference :math:`\Delta X_{t}`.
 
     When lags or leads are not provided, the model minimizes an information
@@ -574,7 +580,9 @@ class DynamicOLS:
         \ln\left(\hat{\sigma}^2\right) + k\frac{c}{T}
 
     where c is 2 for Akaike, :math:`2\ln\ln T` for Hannan-Quinn and
-    :math:`\ln T` for Schwartz/Bayesian.
+    :math:`\ln T` for Schwartz/Bayesian, k is the number of regressors, T is
+    the number of observations in the sample that the candidates share and
+    :math:`\hat{\sigma}^2` is the sum of the squared residuals divided by T.
 
     See [1]_ and [2]_ for further details.
 
