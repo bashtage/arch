@@ -363,6 +363,9 @@ Bug fixes
   change. Contributed by Gavin-Meng (:issue:`1125`).
 - :class:`~arch.univariate.HARX` accepts ``lags=0`` with ``use_rotated=True``. An
   ``IndexError`` was raised. Contributed by Gavin-Meng (:issue:`1126`).
+- A one-element array of dtype object is accepted as data, as an array with more
+  elements is. An ``AttributeError`` was raised. Contributed by 0xKattyEye
+  (:issue:`1127`).
 - :func:`~arch.unitroot.cointegration.engle_granger`,
   :func:`~arch.unitroot.cointegration.phillips_ouliaris`,
   :class:`~arch.unitroot.cointegration.DynamicOLS`,
