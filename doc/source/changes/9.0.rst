@@ -333,6 +333,8 @@ Bug fixes
 - ``arch.utility.array.find_index`` raises a ``ValueError`` and not a ``TypeError`` when
   the date appears more than once in the index. Contributed by yinbowen-dc
   (:issue:`1100`).
+- ``arch.utility.array.find_index`` finds a date without a time zone in an index that
+  has one, as a time in the time zone of the index. It always raised a ``ValueError``.
 - Fixed :func:`~arch.unitroot.auto_bandwidth` for data with very large or very small
   magnitudes, which returned NaN or a wrong bandwidth. A ``ValueError`` and not a
   ``ZeroDivisionError`` is raised when the bandwidth cannot be estimated, for example

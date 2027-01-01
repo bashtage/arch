@@ -995,7 +995,8 @@ def find_index(s: AnyPandas, index: int | DateLike) -> int:
     index : int, str, datetime, datetime64 or Timestamp
         Index value, either an integer location between -nobs and nobs, where
         nobs is the number of observations, a string convertible to a datetime
-        or a datetime. A negative location counts from the end, as in Python
+        or a datetime. A date without a time zone is a time in the time zone of
+        the index of s. A negative location counts from the end, as in Python
         indexing, so that -1 is nobs - 1. A non-negative location is returned
         unchanged.
 
@@ -1043,6 +1044,9 @@ def find_index(s: AnyPandas, index: int | DateLike) -> int:
             "a value that can be converted to a date",
             _describe(index),
         )
+    tz = getattr(s.index, "tz", None)
+    if tz is not None and getattr(date_index, "tzinfo", None) is None:
+        date_index = date_index.tz_localize(tz)
     locs = np.argwhere(s.index == date_index).squeeze()
     if locs.size == 0:
         _fail(ValueError, "index", "a date in the index of s", _describe(index))

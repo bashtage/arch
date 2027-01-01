@@ -586,6 +586,15 @@ def test_find_index():
     assert idx == 1
 
 
+@pytest.mark.parametrize("tz", TIME_ZONES)
+def test_find_index_tz_aware(tz):
+    index = date_range("2020-07-01", periods=5, tz=tz)
+    series = Series(np.arange(5), index=index)
+    assert find_index(series, "2020-07-03") == 2
+    assert find_index(series, dt.datetime(2020, 7, 3)) == 2
+    assert find_index(series, index[2].tz_convert("UTC")) == 2
+
+
 @pytest.mark.parametrize(
     "query",
     [
