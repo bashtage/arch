@@ -40,7 +40,11 @@ from arch.univariate.diagnostics import (
     var_ratio as _var_ratio,
 )
 from arch.univariate.distribution import Distribution, Normal
-from arch.univariate.volatility import ConstantVariance, VolatilityProcess
+from arch.univariate.volatility import (
+    ConstantVariance,
+    FixedVariance,
+    VolatilityProcess,
+)
 from arch.utility._regression import centered_ols
 from arch.utility._validation import (
     check_array,
@@ -553,7 +557,13 @@ class ARCHModel(metaclass=ABCMeta):
 
     @volatility.setter
     def volatility(self, value: VolatilityProcess) -> None:
-        self._volatility = check_instance("volatility", value, VolatilityProcess)
+        self._set_volatility(check_instance("volatility", value, VolatilityProcess))
+
+    def _set_volatility(self, value: VolatilityProcess) -> None:
+        self._volatility = value
+        # The backcasts of the previous process do not apply to the new one
+        self._backcast = None
+        self._fit_backcast = None
 
     @property
     def distribution(self) -> Distribution:
@@ -591,6 +601,16 @@ class ARCHModel(metaclass=ABCMeta):
             )
             return
         self.scale = rescale
+
+    def _rescale_backcast(
+        self, backcast: float | Float64Array1D
+    ) -> float | Float64Array1D:
+        if self.scale == 1.0:
+            return backcast
+        scaled = backcast * self.scale**2
+        if np.ndim(scaled) == 0:
+            return float(scaled)
+        return to_array_1d(scaled)
 
     def _parameter_scale(
         self,
@@ -1201,6 +1221,8 @@ class ARCHModel(metaclass=ABCMeta):
                 f"used to estimate the model ({nobs_fit}); got {total_params} (int)"
             )
         self._check_scale(resids)
+        if isinstance(v, FixedVariance):
+            v._rescale(self.scale)
         if self.scale != 1.0:
             # Scale changed, rescale data and reset model
             self._y = to_array_1d(
@@ -1215,7 +1237,7 @@ class ARCHModel(metaclass=ABCMeta):
             self._fit_backcast = None
         else:
             assert backcast is not None
-            backcast = v.backcast_transform(backcast)
+            backcast = v.backcast_transform(self._rescale_backcast(backcast))
             self._fit_backcast = backcast
 
         if has_closed_form:
@@ -1569,7 +1591,9 @@ class ARCHModel(metaclass=ABCMeta):
         elif backcast is None:
             backcast = self._backcast
         else:
-            backcast = self.volatility.backcast_transform(backcast)
+            backcast = self.volatility.backcast_transform(
+                self._rescale_backcast(backcast)
+            )
         assert backcast is not None
 
         kwargs = {

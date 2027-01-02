@@ -2340,15 +2340,21 @@ class ARCHInMean(ARX):
             self._form_power = float(form)
         self._form = form
 
-        if not self.volatility.updateable:
+        self._set_volatility(self.volatility)
+
+    def _set_volatility(self, value: VolatilityProcess) -> None:
+        if not value.updateable:
             raise ValueError(
-                f"The volatility process {self.volatility.__class__} is not "
+                f"The volatility process {value.__class__} is not "
                 "updateable. Only time-varying processes that have implemented the "
                 "``update`` function and ``updateable`` returns True can be "
                 "used with ``ARCHInMean``, for example, ``volatility=GARCH()``."
             )
-        self._volatility_updater: VolatilityUpdater = self.volatility.volatility_updater
-        self._recursion = ARCHInMeanRecursion(self._volatility_updater)
+        # Nothing is changed unless the recursion can be built
+        updater: VolatilityUpdater = value.volatility_updater
+        self._recursion = ARCHInMeanRecursion(updater)
+        self._volatility_updater = updater
+        super()._set_volatility(value)
 
     @property
     def form(self) -> int | float | Literal["log", "vol", "var"]:

@@ -362,3 +362,32 @@ def test_simulate_short_path_vector_initial_value(form, nobs, burn):
     assert_allclose(
         sim["data"].to_numpy(), full["data"].iloc[burn : burn + nobs].to_numpy()
     )
+
+
+@pytest.mark.parametrize("process", [GARCH, EGARCH])
+def test_reassign_volatility_matches_fresh(process):
+    y = SP500.iloc[-400:]
+    mod = ARCHInMean(y, lags=1, volatility=GARCH())
+    first = mod.fit(disp="off", backcast=1.5)
+    mod.volatility = process(1, 1, 1)
+
+    fresh = ARCHInMean(y, lags=1, volatility=process(1, 1, 1))
+    result = mod.fit(disp="off")
+    expected = fresh.fit(disp="off")
+    assert_allclose(result.params, expected.params)
+    assert_allclose(result.loglikelihood, expected.loglikelihood)
+    assert_allclose(result.conditional_volatility, expected.conditional_volatility)
+    assert_allclose(mod.fix(expected.params).resid, fresh.fix(expected.params).resid)
+    assert isinstance(first.model.volatility, GARCH)
+    assert first.model.volatility.o == 0
+
+
+def test_reassign_volatility_rejects_invalid():
+    vol = GARCH()
+    mod = ARCHInMean(SP500.iloc[-400:], volatility=vol)
+    with pytest.raises(ValueError, match="not updateable"):
+        mod.volatility = ConstantVariance()
+    with pytest.raises(TypeError, match="volatility"):
+        mod.volatility = "GARCH"
+    assert mod.volatility is vol
+    assert mod._volatility_updater is vol.volatility_updater

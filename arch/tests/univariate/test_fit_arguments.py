@@ -11,9 +11,11 @@ from arch.univariate import (
     ARX,
     EGARCH,
     GARCH,
+    ARCHInMean,
     ConstantMean,
     FixedVariance,
     MAMean,
+    RiskMetrics2006,
     arch_model,
 )
 from arch.utility.exceptions import ConvergenceWarning, StartingValueWarning
@@ -344,3 +346,28 @@ def test_cov_type_changes_standard_errors(returns):
     # robust covariance: H^{-1} S H^{-1}, classic: H^{-1}, from the same estimates
     assert_allclose(robust.params, classic.params, rtol=1e-8)
     assert np.all(np.abs(robust.std_err / classic.std_err - 1) > 1e-4)
+
+
+@pytest.mark.parametrize("mean", [ConstantMean, ARCHInMean])
+def test_new_volatility_discards_backcast(returns, mean):
+    # The backcast of a GARCH process is a variance, and that of EGARCH is its log
+    mod = mean(returns, volatility=GARCH())
+    mod.fit(disp="off", backcast=1.5)
+    mod.volatility = EGARCH(1, 1, 1)
+    fresh = mean(returns, volatility=EGARCH(1, 1, 1))
+    # With maxiter=0 the optimizer returns the starting values
+    options = {"maxiter": 0}
+    params = fresh.fit(disp="off", options=options, show_warning=False).params
+    params = params.to_numpy()
+    assert_allclose(mod.compute_param_cov(params), fresh.compute_param_cov(params))
+
+
+def test_new_volatility_discards_fit_backcast(returns):
+    # RiskMetrics2006 uses one backcast for each component
+    mod = ConstantMean(returns, volatility=GARCH())
+    mod.fit(disp="off", backcast=1.5)
+    mod.volatility = RiskMetrics2006()
+    fresh = ConstantMean(returns, volatility=RiskMetrics2006())
+    params = np.array([0.05])
+    forecast = mod.forecast(params).variance
+    assert_allclose(forecast, fresh.forecast(params).variance)
