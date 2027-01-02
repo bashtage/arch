@@ -3468,9 +3468,7 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         svs = []
         var_bounds = self.variance_bounds(resids)
         backcast = self.backcast(resids)
-        llfs = np.zeros(len(agbs))
-        for i, values in enumerate(agbs):
-            alpha, gamma, beta = values
+        for alpha, gamma, beta in agbs:
             sv = (1.0 - beta) * target * np.ones(p + o + q + 1)
             if p > 0:
                 sv[1 : 1 + p] = alpha / p
@@ -3479,7 +3477,19 @@ class EGARCH(VolatilityProcess, metaclass=AbstractDocStringInheritor):
             if q > 0:
                 sv[1 + p + o : 1 + p + o + q] = beta / q
             svs.append(sv)
-            llfs[i] = self._gaussian_loglikelihood(sv, resids, backcast, var_bounds)
+        if p > 0 and q > 1:
+            # Autoregressive roots of 0.98 and 0.5, so that the second beta is negative
+            for alpha, gamma in itertools.product(alphas, gammas):
+                sv = np.zeros(p + o + q + 1)
+                sv[0] = (1.0 - 0.98) * (1.0 - 0.5) * target
+                sv[1] = alpha
+                if o > 0:
+                    sv[1 + p] = gamma
+                sv[1 + p + o : 3 + p + o] = 0.98 + 0.5, -0.98 * 0.5
+                svs.append(sv)
+        llfs = [
+            self._gaussian_loglikelihood(sv, resids, backcast, var_bounds) for sv in svs
+        ]
         loc = np.argmax(llfs)
 
         return svs[int(loc)]
