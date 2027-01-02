@@ -1195,8 +1195,6 @@ class ARCHModel(metaclass=ABCMeta):
             self.scale = 1.0
             self._y = to_array_1d(self._y_series.to_numpy(dtype=float, copy=True))
             self._scale_changed()
-        if isinstance(v, FixedVariance):
-            self._volatility = v = v._rescaled(self.scale)
         self._adjust_sample(first_obs, last_obs)
 
         resids = self.resids(self.starting_values())
@@ -1207,14 +1205,14 @@ class ARCHModel(metaclass=ABCMeta):
                 f"used to estimate the model ({nobs_fit}); got {total_params} (int)"
             )
         self._check_scale(resids)
+        if isinstance(v, FixedVariance):
+            v._rescale(self.scale)
         if self.scale != 1.0:
             # Scale changed, rescale data and reset model
             self._y = to_array_1d(
                 self.scale * ensure1d(self._y_original, "y", series=False)
             )
             self._scale_changed()
-            if isinstance(v, FixedVariance):
-                self._volatility = v = v._rescaled(self.scale)
             self._adjust_sample(first_obs, last_obs)
             resids = self.resids(self.starting_values())
 

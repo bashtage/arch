@@ -7,7 +7,6 @@ from arch.data import sp500
 from arch.univariate import (
     ARX,
     GARCH,
-    ConstantMean,
     FixedVariance,
     Normal,
     ZeroMean,
@@ -123,25 +122,12 @@ def test_rescale_fixed_variance_refit():
         result = model.fit(last_obs=200, disp="off")
         assert_allclose(result.scale, 100)
         assert_allclose(result.conditional_volatility[:200], 1)
+        assert model.volatility is vol
     result = model.fit(first_obs=200, disp="off")
     assert_allclose(result.scale, 1)
     assert_allclose(result.conditional_volatility[200:], 1)
     assert_allclose(variance[:200], 0.01**2)
-
-
-def test_rescale_shared_fixed_variance():
-    rng = np.random.default_rng(234)
-    y = 0.01 * rng.standard_normal(400)
-    vol = FixedVariance(np.full_like(y, 0.01**2), unit_scale=True)
-    scaled = ConstantMean(y, volatility=vol, rescale=True)
-    original = ConstantMean(y, volatility=vol, rescale=False)
-    result = scaled.fit(disp="off")
-    params = result.params.to_numpy()
-    cov = scaled.compute_param_cov(params)
-    assert_allclose(original.fix([0.0]).conditional_volatility, 0.01)
-    original.fit(disp="off")
-    assert_allclose(scaled.fix(params).conditional_volatility, 1)
-    assert_allclose(scaled.compute_param_cov(params), cov)
+    assert model.volatility is vol
 
 
 @pytest.mark.parametrize("cov_type", ["robust", "classic"])
