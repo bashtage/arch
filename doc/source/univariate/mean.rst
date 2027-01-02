@@ -109,6 +109,29 @@ the user must provide a volatility updater, see :ref:`volatility-processes`.
 
    In [3]: EGARCH().updateable
 
+Forecasts
+~~~~~~~~~
+The variance of the next observation is known at the forecast origin, so that one-step
+forecasts of the mean are exact. At longer horizons, the forecast of the mean depends
+on :math:`E_t[f(\sigma^2_{t+h})]`, the expected value of the function of the variance
+that enters the mean. When ``form="var"``, this is the variance forecast, and analytic
+forecasts are available if the volatility process supports them. It has no closed form
+for any other ``form``, including the default, ``"vol"``, where ``horizon`` can only be
+larger than 1 when using ``method="simulation"`` or ``method="bootstrap"``. These
+average the function across the simulated paths of the variance.
+
+.. ipython:: python
+
+    from arch.univariate import ARCHInMean
+
+    aim = ARCHInMean(returns, volatility=GARCH(), form="var")
+    res = aim.fit(disp="off")
+    res.forecast(horizon=4).mean
+
+    aim = ARCHInMean(returns, volatility=GARCH(), form="vol")
+    res = aim.fit(disp="off")
+    res.forecast(horizon=4, method="simulation").mean
+
 Writing New Mean Models
 -----------------------
 .. currentmodule:: arch.univariate.base

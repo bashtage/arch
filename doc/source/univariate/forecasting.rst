@@ -172,7 +172,8 @@ on a model fit result.
   alias for ``'target'``.
 * ``method`` - One of 'analytic' (default), 'simulation' or 'bootstrap' that
   describes the method used to produce the forecasts.  Not all methods are
-  available for all horizons.
+  available for all horizons. The method also affects the forecasts of the mean
+  in :class:`~arch.univariate.ARCHInMean` models, see :ref:`mean-models`.
 * ``simulations`` - A positive integer giving the number of paths for
   ``'simulation'`` or ``'bootstrap'`` forecasts. This argument is also
   validated for ``'analytic'`` forecasts.

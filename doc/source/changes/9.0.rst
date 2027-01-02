@@ -16,6 +16,15 @@ New features
   counts as detected, and the limit is NaN if the reported VaR already fails. The
   result is a :class:`~arch.univariate.MaxUndetectableUnderstatementResult` with the
   limit, the binding test, and the exceptions it would add. Contributed by sarthakguptaquant (:issue:`904`, :issue:`1015`).
+- :class:`~arch.univariate.ARCHInMean` models produce forecasts. ``forecast`` and
+  ``hedgehog_plot`` raised a ``NotImplementedError``. The forecasts continue the
+  recursion in the residuals and the variance that is used to fit the model, and the
+  mean includes the expected value of the in-mean term. Analytic forecasts for horizons
+  above 1 require ``form="var"``, since the expected value of the other forms, including
+  the default, ``"vol"``, has no closed form. They raise a ``ValueError``, and
+  ``method="simulation"`` or ``"bootstrap"`` can be used instead. Forecasts of the
+  variance do not include the variance of the in-mean term. Contributed by binggao1230
+  (:issue:`859`).
 - Added :meth:`~arch.bootstrap.IIDBootstrap.pvalues` to the bootstraps, which computes
   bootstrap p-values by inverting the confidence intervals of
   :meth:`~arch.bootstrap.IIDBootstrap.conf_int`. The p-value is the smallest
