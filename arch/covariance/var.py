@@ -385,14 +385,47 @@ class PreWhitenedRecolored(CovarianceEstimator):
         nobs, nvar = self._x.shape
         return max(0, (nobs - int(self._center) - 1) // (nvar + 1))
 
-    def _ic(self, sigma: Float64Array, nparam: int, nobs: int) -> float:
-        _, ld = np.linalg.slogdet(sigma)
+    def _ic(
+        self,
+        sigma: Float64Array,
+        nparam: int,
+        nobs: int,
+        scale: Float64Array | None = None,
+    ) -> float:
+        eps = float(np.finfo(np.float64).eps)
+        tol_factor = (max(nobs, sigma.shape[0]) * eps) ** 2
+        singular = not np.all(np.isfinite(sigma))
+        if not singular:
+            if scale is not None:
+                if not np.all(np.isfinite(scale)) or np.any(scale <= 0.0):
+                    singular = True
+                else:
+                    eigvals = np.linalg.eigvalsh(sigma / np.outer(scale, scale))
+                    singular = (
+                        not np.all(np.isfinite(eigvals))
+                        or float(eigvals[-1]) <= 0.0
+                        or float(eigvals[0]) <= tol_factor
+                    )
+            else:
+                eigvals = np.linalg.eigvalsh(sigma)
+                max_eig = float(eigvals[-1])
+                singular = (
+                    not np.all(np.isfinite(eigvals))
+                    or max_eig <= 0.0
+                    or float(eigvals[0]) <= max_eig * tol_factor
+                )
+        if singular:
+            return float(np.inf)
+        sign, ld = np.linalg.slogdet(sigma)
+        if sign <= 0 or not np.isfinite(ld):
+            return float(np.inf)
         if self._method == "aic":
-            return ld + 2 * nparam / nobs
+            penalty = 2.0
         elif self._method == "hqc":
-            return ld + 2 * np.log(np.log(nobs)) * nparam / nobs
+            penalty = float(2 * np.log(np.log(nobs)))
         else:  # bic
-            return ld + np.log(nobs) * nparam / nobs
+            penalty = float(np.log(nobs))
+        return float(ld + penalty * nparam / nobs)
 
     def _setup_model_data(
         self, max_lag: int
@@ -439,10 +472,17 @@ class PreWhitenedRecolored(CovarianceEstimator):
             # Branch is a workaround of NumPy 1.15
             # TODO: Remove after NumPy 1.15 dropped
             resids0 = lhs
+        lhs_abs_max = np.max(np.abs(lhs), axis=0)
+        scale = np.zeros(nvar, dtype=np.float64)
+        nz = lhs_abs_max > 0.0
+        if np.any(nz):
+            scale[nz] = lhs_abs_max[nz] * np.sqrt(
+                np.mean((lhs[:, nz] / lhs_abs_max[nz]) ** 2, axis=0)
+            )
         sigma = resids0.T @ resids0 / nobs
         nparam = (c + full_order * nvar) * nvar
         ics: dict[tuple[int, int], float] = {
-            (full_order, full_order): self._ic(sigma, nparam, nobs)
+            (full_order, full_order): self._ic(sigma, nparam, nobs, scale=scale)
         }
         if not self._diagonal or self._x.shape[1] == 1:
             return ics
@@ -462,7 +502,9 @@ class PreWhitenedRecolored(CovarianceEstimator):
             resids = self._fit_diagonal(resids0.copy(), diag_lag, purged_indiv_lags)
             sigma = resids.T @ resids / nobs
             nparam = (c + full_order * nvar) * nvar + nvar * diag_lag
-            ics[(full_order, full_order + diag_lag)] = self._ic(sigma, nparam, nobs)
+            ics[(full_order, full_order + diag_lag)] = self._ic(
+                sigma, nparam, nobs, scale=scale
+            )
         return ics
 
     def _select_lags(self) -> tuple[int, int]:
