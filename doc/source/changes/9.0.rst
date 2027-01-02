@@ -223,6 +223,13 @@ Changes that alter results
   1,000 S&P 500 returns, the optimizer failed at a point with a log-likelihood of
   -305,956 after a point with -1,304.6. Only fits that issue a ``ConvergenceWarning``
   can change.
+- :class:`~arch.univariate.EGARCH` with ``p`` of 1 or more and ``q`` of 2 or more also
+  tries starting values in which the second coefficient on the lagged log variance is
+  negative. The starting values that were used before are still tried. Estimates can
+  change in models where the optimizer stopped at a local optimum. In 582 models with
+  ``q`` of 2 or 3 fitted to windows of S&P 500, NASDAQ and WTI returns, the
+  log-likelihood is more than 0.1 higher in 27 and more than 0.1 lower in 13. Models
+  with ``q`` of 0 or 1 do not change (:issue:`1161`).
 - ``rsquared`` and ``rsquared_adj`` of models with regressors and ``constant=False`` now
   use the correct total sum of squares when the regressors are linearly dependent, for
   example with two full sets of dummy variables. Previously such a model was treated as
@@ -350,6 +357,12 @@ Bug fixes
 - Results pickled with 9.0 can be used to forecast. They do not contain the ``backcast``
   passed to ``fit``, which ``forecast`` now uses, and so the default backcast is used,
   as in 9.0.
+- A ``backcast`` passed to ``fit`` or ``compute_param_cov`` is in the units of the
+  data, and is now rescaled when the model rescales the data, which requires
+  ``rescale=True``. It was used as if it were in the units of the rescaled data. In a
+  GARCH model of 500 decimal S&P 500 returns with their variance as the backcast, the
+  log-likelihood changes from -829.3 to -824.9, which is the value for returns that
+  are rescaled by hand. Contributed by 0xKattyEye (:issue:`1164`).
 - Fixed the simulator of :class:`~arch.univariate.SkewStudent`, which raised a
   ``ValueError`` for ``eta`` below 2.05 or above 300, although these are valid
   parameters, and an ``AssertionError`` for ``size=()``. Contributed by yinbowen-dc
@@ -490,6 +503,11 @@ Bug fixes
   for example a DataFrame with one column. ``compute`` raised an error after it. Other
   shapes that are not 1-d, such as a row, raise a ``ValueError`` in ``subset``.
   Contributed by Gavin-Meng (:issue:`1130`).
+- ``spa.pvalues`` of :class:`~arch.bootstrap.StepM` are those of the full set of models
+  after ``compute``. They were the p-values of the last subset that the step-down
+  procedure tested, while the critical values and ``better_models`` of ``spa`` used the
+  full set. ``superior_models`` is not affected. Contributed by 0xKattyEye
+  (:issue:`1162`).
 - :class:`~arch.univariate.ARX` accepts ``lags`` in a ``uint64`` array, and so does
   :class:`~arch.univariate.HARX` with the 2-d format. A ``TypeError`` was raised.
   Contributed by Gavin-Meng (:issue:`1131`).
