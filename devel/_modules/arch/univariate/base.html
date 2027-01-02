@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.base - arch v9.0.1 (+334)</title>
+        <title>arch.univariate.base - arch v9.0.1 (+336)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+334)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+334)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+336)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+336)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+334)
+            arch v9.0.1 (+336)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+334)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+334)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+336)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+336)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+334)
+    arch v9.0.1 (+336)
   </label>
   
     <div class="md-nav__source">
@@ -1131,6 +1131,16 @@
             <span class="k">return</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">=</span> <span class="n">rescale</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_rescale_backcast</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">backcast</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Float64Array1D</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">backcast</span>
+        <span class="n">scaled</span> <span class="o">=</span> <span class="n">backcast</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span><span class="o">**</span><span class="mi">2</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">ndim</span><span class="p">(</span><span class="n">scaled</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">scaled</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">to_array_1d</span><span class="p">(</span><span class="n">scaled</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_parameter_scale</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">params</span><span class="p">:</span> <span class="n">Float64Array1D</span><span class="p">,</span>
@@ -1759,7 +1769,7 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_fit_backcast</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">assert</span> <span class="n">backcast</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="n">backcast</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
+            <span class="n">backcast</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rescale_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">))</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_fit_backcast</span> <span class="o">=</span> <span class="n">backcast</span>
 
         <span class="k">if</span> <span class="n">has_closed_form</span><span class="p">:</span>
@@ -2131,7 +2141,9 @@
         <span class="k">elif</span> <span class="n">backcast</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">backcast</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backcast</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">backcast</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
+            <span class="n">backcast</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="n">backcast_transform</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_rescale_backcast</span><span class="p">(</span><span class="n">backcast</span><span class="p">)</span>
+            <span class="p">)</span>
         <span class="k">assert</span> <span class="n">backcast</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 
         <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{</span>
