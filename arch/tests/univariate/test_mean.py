@@ -47,6 +47,7 @@ from arch.univariate.mean import (
     ARX,
     HARX,
     LS,
+    ARCHInMean,
     ConstantMean,
     MAMean,
     ZeroMean,
@@ -1363,9 +1364,85 @@ def test_arch_lm_invalid_lags_value(simulated_data, lags):
         res.arch_lm_test(lags=lags)
 
 
-def simulate_garch(seed, nobs=1000):
-    model = ZeroMean(volatility=GARCH(), distribution=Normal(seed=seed))
-    return model.simulate([0.05, 0.1, 0.85], nobs)["data"]
+def simulate_garch(seed, nobs=1000, params=(0.05, 0.1, 0.85), dist=Normal):
+    model = ZeroMean(volatility=GARCH(), distribution=dist(seed=seed))
+    return np.asarray(model.simulate(params, nobs)["data"])
+
+
+def _reference_li_mak(y, params, backcast, lags, model="garch", student_t=False):
+    """
+    Independent statistic for a GARCH(1,1) or EWMA variance with a constant mean
+
+    The mean of "vol" and "var" is mu + kappa * sigma and mu + kappa * sigma**2.
+    """
+    params = np.array(params, dtype=float)
+    nobs = y.shape[0]
+
+    def recursion(p):
+        if model == "garch":
+            mu, kappa, omega, alpha, beta = p[0], 0.0, p[1], p[2], p[3]
+        elif model == "ewma":
+            mu, kappa, omega, alpha, beta = p[0], 0.0, 0.0, 1 - p[1], p[1]
+        else:
+            mu, kappa, omega, alpha, beta = p[:5]
+        power = 2 if model == "var" else 1
+        resid, sigma2 = np.empty(nobs), np.empty(nobs)
+        last_e2 = last_sigma2 = backcast
+        for t in range(nobs):
+            last_sigma2 = omega + alpha * last_e2 + beta * last_sigma2
+            sigma2[t] = last_sigma2
+            resid[t] = y[t] - mu - kappa * last_sigma2 ** (power / 2)
+            last_e2 = resid[t] ** 2
+        return resid, sigma2
+
+    def neg_llf(p):
+        resid, sigma2 = recursion(p)
+        if not student_t:
+            return 0.5 * np.log(2 * np.pi * sigma2) + 0.5 * resid**2 / sigma2
+        dist = stats.t(p[-1])
+        scale = np.sqrt((p[-1] - 2) / p[-1] * sigma2)
+        return np.log(scale) - dist.logpdf(resid / scale)
+
+    def deriv(func):
+        steps = 1e-4 * np.diag(np.maximum(np.abs(params), 0.01))
+        diffs = [(func(params + h) - func(params - h)) / (2 * h.sum()) for h in steps]
+        return np.column_stack(diffs)
+
+    def hessian():
+        steps = 1e-3 * np.diag(np.maximum(np.abs(params), 0.01))
+        out = np.empty((params.shape[0],) * 2)
+        for i, hi in enumerate(steps):
+            for j, hj in enumerate(steps):
+                signs = ((1, 1), (1, -1), (-1, 1), (-1, -1))
+                out[i, j] = sum(
+                    a * b * neg_llf(params + a * hi + b * hj).mean() for a, b in signs
+                ) / (4 * hi.sum() * hj.sum())
+        return out
+
+    resid, sigma2 = recursion(params)
+    z = resid / np.sqrt(sigma2)
+    z2 = z**2 - np.mean(z**2)
+    var = np.mean(z2**2)
+    past = np.zeros((nobs, lags))
+    for k in range(1, lags + 1):
+        past[k:, k - 1] = z2[:-k] / var
+    autocorr = np.mean(z2[:, None] * past, axis=0)
+    d_mean = deriv(lambda p: recursion(p)[0]) / np.sqrt(sigma2)[:, None]
+    d_log_var = deriv(lambda p: np.log(recursion(p)[1]))
+    # Derivatives of the negative log-likelihood with respect to z and nu
+    d_z, d_dist = z, np.zeros((nobs, params.shape[0]))
+    if student_t:
+        d_z = (params[-1] + 1) * z / (params[-1] - 2 + z**2)
+        d_dist[:, -1] = deriv(neg_llf)[:, -1]
+    d_autocorr = -past.T @ d_log_var / nobs
+    weights = d_autocorr @ np.linalg.inv(hessian())
+    # The errors are independent of the past, so average over all pairs of the two
+    cov = np.zeros((lags, lags))
+    for t in range(nobs):
+        scores = 0.5 * (1 - z[t] * d_z[t]) * d_log_var + d_z[t] * d_mean + d_dist[t]
+        effects = z2[t] * past - scores @ weights.T
+        cov += effects.T @ effects / nobs**2
+    return nobs * autocorr @ np.linalg.inv(cov) @ autocorr
 
 
 def test_li_mak(simulated_data):
@@ -1377,15 +1454,59 @@ def test_li_mak(simulated_data):
     assert "Li-Mak" in repr(wald)
     assert res.li_mak_test(lags=5).df == 5
     for lags in (0, nobs):
-        with pytest.raises(ValueError, match="lags"):
+        with pytest.raises(ValueError, match="lags must be an integer in"):
             res.li_mak_test(lags=lags)
+
+
+@pytest.mark.parametrize("lags", [1, 4])
+@pytest.mark.parametrize(
+    "case", ["normal", "student-t", "ewma", "sample", "small-scale", "rescale"]
+)
+def test_li_mak_reference(case, lags):
+    student_t = case in ("student-t", "ewma")
+    if student_t:
+        y = 0.1 + simulate_garch(0, 600, (0.1, 0.3, 0.6, 5.0), StudentsT)
+    else:
+        y = 0.1 + simulate_garch(0, 600, (0.1, 0.3, 0.6))
+    # In the units of y, and not the value that fit uses by default
+    backcast = 3.0
+    kwargs = {"distribution": StudentsT()} if student_t else {}
+    fit_kwargs, unit = {}, 1.0
+    if case == "sample":
+        kwargs = {"hold_back": 20}
+        fit_kwargs = {"first_obs": 50, "last_obs": 550}
+    elif case in ("small-scale", "rescale"):
+        unit = 0.01
+        kwargs = {"rescale": case == "rescale"}
+    # The parameters of the distribution have almost no effect with a GARCH process
+    vol = EWMAVariance(None) if case == "ewma" else GARCH()
+    mod = ConstantMean(unit * y, volatility=vol, **kwargs)
+    res = mod.fit(disp=DISPLAY, backcast=unit**2 * backcast, **fit_kwargs)
+    unit *= res.scale
+    assert_allclose(unit, 1.0 if case != "small-scale" else 0.01)
+    params = np.array(res.params)
+    params[:2] /= unit, unit**2
+    used = ~np.isnan(np.asarray(res.resid))
+    model = "ewma" if case == "ewma" else "garch"
+    expected = _reference_li_mak(y[used], params, backcast, lags, model, student_t)
+    assert_allclose(res.li_mak_test(lags=lags).stat, expected, rtol=1e-4)
+
+
+@pytest.mark.parametrize("form", ["vol", "var"])
+def test_li_mak_arch_in_mean(form):
+    dist = Normal(seed=0)
+    mod = ARCHInMean(np.zeros(600), volatility=GARCH(), form=form, distribution=dist)
+    y = np.asarray(mod.simulate([0.1, 0.5, 0.1, 0.3, 0.6], 600)["data"])
+    res = ARCHInMean(y, volatility=GARCH(), form=form).fit(disp=DISPLAY, backcast=3.0)
+    expected = _reference_li_mak(y, res.params, 3.0, 4, form)
+    assert_allclose(res.li_mak_test(lags=4).stat, expected, rtol=1e-4)
 
 
 def test_li_mak_covariance():
     """With normal errors, the covariance is that of Li and Mak, I - X G^-1 X' / 2."""
-    y = np.asarray(simulate_garch(0, 20000))
+    y = simulate_garch(0, 20000, (0.1, 0.3, 0.6))
     res = ZeroMean(y, volatility=GARCH()).fit(disp=DISPLAY)
-    omega, alpha, beta = res.params
+    beta = res.params["beta[1]"]
     sigma2 = np.asarray(res.conditional_volatility) ** 2
     nobs, lags = y.shape[0], 5
     deriv = np.zeros((nobs, 3))
@@ -1398,18 +1519,7 @@ def test_li_mak_covariance():
     a = a - a.mean()
     r = np.array([a[k:] @ a[:-k] for k in range(1, lags + 1)]) / (a @ a)
     expected = nobs * r @ np.linalg.solve(cov, r)
-    assert_allclose(res.li_mak_test(lags=lags).stat, expected, rtol=0.1)
-
-
-def test_li_mak_size():
-    """The test must reject a correct model in about 5% of the cases."""
-    rejections = 0
-    for seed in range(100):
-        y = simulate_garch(seed)
-        res = ConstantMean(y, volatility=GARCH()).fit(disp=DISPLAY)
-        rejections += res.li_mak_test(lags=3).pval < 0.05
-    # P(X > 12) = 0.15% for X ~ Binomial(100, 0.05)
-    assert rejections <= 12
+    assert_allclose(res.li_mak_test(lags=lags).stat, expected, rtol=0.05)
 
 
 @pytest.mark.parametrize("dist", [Normal, StudentsT])
@@ -1419,6 +1529,31 @@ def test_li_mak_models(simulated_data, vol, dist):
     wald = model.fit(disp=DISPLAY).li_mak_test(lags=5)
     assert wald.stat >= 0
     assert 0 <= wald.pval <= 1
+
+
+@pytest.mark.parametrize("vol", ["ewma", "constant", "fixed", "fixed-unit"])
+def test_li_mak_no_estimation_effect(simulated_data, vol):
+    """Close to the ARCH-LM test if the parameters do not change the autocorrelations."""
+    nobs = simulated_data.shape[0]
+    variance = np.linspace(1, 2, nobs)
+    volatility = {
+        "ewma": EWMAVariance(),
+        "constant": ConstantVariance(),
+        "fixed": FixedVariance(variance),
+        "fixed-unit": FixedVariance(variance, unit_scale=True),
+    }[vol]
+    mod = ZeroMean(simulated_data, volatility=volatility)
+    res = mod.fit(disp=DISPLAY, backcast=20.0)
+    z2 = np.asarray(res.std_resid) ** 2
+    z2 = z2 - z2.mean()
+    z2_lags = np.column_stack([np.r_[np.zeros(k), z2[:-k]] for k in range(1, 6)])
+    fitted = z2_lags @ np.linalg.lstsq(z2_lags, z2, rcond=None)[0]
+    expected = nobs * (fitted @ fitted) / (z2 @ z2)
+    # The level of the variance changes the autocorrelations of the first lags
+    rtol = 1e-8 if res.params.shape[0] == 0 else 1e-2
+    stat = res.li_mak_test(lags=5).stat
+    assert_allclose(stat, expected, rtol=rtol)
+    assert_allclose(stat, res.arch_lm_test(lags=5, standardized=True).stat, rtol=0.05)
 
 
 def test_li_mak_power():
