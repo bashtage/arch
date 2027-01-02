@@ -3,8 +3,9 @@ Table-driven tests of the argument validation of the univariate model base class
 
 The rows cover the arguments of ``ARCHModel`` (the constructor, ``fit``, ``fix`` and
 ``compute_param_cov``), of the result classes (``forecast``, ``hedgehog_plot``, ``plot``,
-``arch_lm_test``, ``conf_int``, ``hill_estimator`` and ``var_ratio``), of the
-functions in ``arch.univariate.base`` and of ``arch.univariate.diagnostics``.
+``arch_lm_test``, ``li_mak_test``, ``conf_int``, ``hill_estimator`` and
+``var_ratio``), of the functions in ``arch.univariate.base`` and of
+``arch.univariate.diagnostics``.
 """
 
 from arch.compat.matplotlib import HAS_MATPLOTLIB
@@ -598,6 +599,7 @@ HEDGEHOG_ROWS = [
 
 conf_int = result_method("conf_int")
 arch_lm_test = result_method("arch_lm_test")
+li_mak_test = result_method("li_mak_test")
 hill = result_method("hill_estimator")
 ratio = result_method("var_ratio")
 plot = result_method("plot")
@@ -633,6 +635,20 @@ RESULT_ROWS = [
     *good_value_rows("arch-lm", arch_lm_test, {}, "lags", [None, 1, *INT_GOOD]),
     *bad_value_rows("arch-lm", arch_lm_test, {}, "standardized", BOOL_BAD),
     *good_value_rows("arch-lm", arch_lm_test, {}, "standardized", BOOL_GOOD),
+    *bad_value_rows(
+        "li-mak",
+        li_mak_test,
+        {},
+        "lags",
+        plus(
+            without_none(INT_BAD),
+            (0, ValueError),
+            (-1, ValueError),
+            (NOBS, ValueError),
+        ),
+        rule=rf"an integer in \[1, {NOBS - 1}\] or None",
+    ),
+    *good_value_rows("li-mak", li_mak_test, {}, "lags", [None, 1, *INT_GOOD]),
     *bad_value_rows(
         "hill",
         hill,

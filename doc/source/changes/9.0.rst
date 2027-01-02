@@ -33,6 +33,12 @@ New features
   and one-sided alternatives. ``reuse=True`` reuses the replications of a previous call
   to ``conf_int``. The arguments after ``func`` must be passed by keyword. Contributed
   by LuYuan-Zjyy (:issue:`800`, :issue:`1023`).
+- Added :meth:`~arch.univariate.base.ARCHModelResult.li_mak_test` to the results of
+  ``fit``, the test of Li and Mak (1994) for remaining ARCH effects in the standardized
+  residuals. It accounts for the estimation of the parameters.
+  :meth:`~arch.univariate.base.ARCHModelResult.arch_lm_test` with ``standardized=True``
+  does not, and so rejects a correct model too rarely. Contributed by hass-nation
+  (:issue:`405`, :issue:`856`).
 - :func:`~arch.unitroot.cointegration.engle_granger` accepts up to 12 regressors in
   ``x``, as :func:`~arch.unitroot.cointegration.phillips_ouliaris` does. It accepted up
   to 11.
