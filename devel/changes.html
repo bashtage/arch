@@ -23,7 +23,7 @@
     
   
       
-        <title>Change Logs - arch v9.0.1 (+344)</title>
+        <title>Change Logs - arch v9.0.1 (+350)</title>
       
     
 
@@ -99,7 +99,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="index.html" title="arch v9.0.1 (+344)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+344)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+350)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+350)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -110,7 +110,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+344)
+            arch v9.0.1 (+350)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -205,10 +205,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="index.html" title="arch v9.0.1 (+344)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+344)" data-md-component="logo">
+    <a href="index.html" title="arch v9.0.1 (+350)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+350)" data-md-component="logo">
       <img src="_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+344)
+    arch v9.0.1 (+350)
   </label>
   
     <div class="md-nav__source">
@@ -1868,6 +1868,18 @@ process when it cannot be used, which is the case for
 <a class="reference internal" href="univariate/generated/arch.univariate.FixedVariance.html#arch.univariate.FixedVariance" title="arch.univariate.FixedVariance (Python class) — Fixed volatility process."><code class="xref py py-class docutils literal notranslate"><span class="pre">FixedVariance</span></code></a> and <a class="reference internal" href="univariate/generated/arch.univariate.APARCH.html#arch.univariate.APARCH" title="arch.univariate.APARCH (Python class) — Asymmetric Power ARCH (APARCH) volatility process."><code class="xref py py-class docutils literal notranslate"><span class="pre">APARCH</span></code></a>. A
 <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> with the message “Subclasses may optionally implement” was
 raised. <code class="docutils literal notranslate"><span class="pre">updateable</span></code> of these processes is now False.</p></li>
+<li><p>Setting <code class="docutils literal notranslate"><span class="pre">volatility</span></code> of an <a class="reference internal" href="univariate/generated/arch.univariate.ARCHInMean.html#arch.univariate.ARCHInMean" title="arch.univariate.ARCHInMean (Python class) — (G)ARCH-in-mean model and simulation."><code class="xref py py-class docutils literal notranslate"><span class="pre">ARCHInMean</span></code></a> model now changes
+the recursion that computes the residuals and the variance. The model kept the
+recursion of the process it was created with, so that a model created with
+<code class="docutils literal notranslate"><span class="pre">GARCH()</span></code> and then given <code class="docutils literal notranslate"><span class="pre">EGARCH(1,</span> <span class="pre">1,</span> <span class="pre">1)</span></code> returned a fit with a log-likelihood of
+-9,792.6 where a new model gives -1,068.5. A process that cannot be used raises a
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and leaves the model unchanged. Contributed by 0xKattyEye
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1165">GH1165</a>).</p></li>
+<li><p>Setting <code class="docutils literal notranslate"><span class="pre">volatility</span></code> of a model discards the backcasts of the previous process.
+Until the model was fitted again, <code class="docutils literal notranslate"><span class="pre">compute_param_cov</span></code> without <code class="docutils literal notranslate"><span class="pre">backcast</span></code> used the
+backcast of the previous process, which gave a wrong covariance, and so did
+<code class="docutils literal notranslate"><span class="pre">forecast</span></code> of a model that was fitted with a <code class="docutils literal notranslate"><span class="pre">backcast</span></code>, which raised a
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the new process is <a class="reference internal" href="univariate/generated/arch.univariate.RiskMetrics2006.html#arch.univariate.RiskMetrics2006" title="arch.univariate.RiskMetrics2006 (Python class) — RiskMetrics 2006 Variance process."><code class="xref py py-class docutils literal notranslate"><span class="pre">RiskMetrics2006</span></code></a>.</p></li>
 <li><p>Fixed <a class="reference internal" href="unitroot/generated/arch.unitroot.VarianceRatio.html#arch.unitroot.VarianceRatio" title="arch.unitroot.VarianceRatio (Python class) — Variance Ratio test of a random walk."><code class="xref py py-class docutils literal notranslate"><span class="pre">VarianceRatio</span></code></a> for data with changes larger than about
 1e75 or smaller than about 1e-79, which raised an <code class="docutils literal notranslate"><span class="pre">InfeasibleTestException</span></code>.
 Contributed by yinbowen-dc (<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1095">GH1095</a>).</p></li>

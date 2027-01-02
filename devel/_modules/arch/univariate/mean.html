@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.mean - arch v9.0.1 (+344)</title>
+        <title>arch.univariate.mean - arch v9.0.1 (+350)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+344)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+344)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+350)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+350)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+344)
+            arch v9.0.1 (+350)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+344)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+344)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+350)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+350)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+344)
+    arch v9.0.1 (+350)
   </label>
   
     <div class="md-nav__source">
@@ -2927,15 +2927,21 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">_form_power</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">form</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_form</span> <span class="o">=</span> <span class="n">form</span>
 
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="n">updateable</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_volatility</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_volatility</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">VolatilityProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="o">.</span><span class="n">updateable</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"The volatility process </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="vm">__class__</span><span class="si">}</span><span class="s2"> is not "</span>
+                <span class="sa">f</span><span class="s2">"The volatility process </span><span class="si">{</span><span class="n">value</span><span class="o">.</span><span class="vm">__class__</span><span class="si">}</span><span class="s2"> is not "</span>
                 <span class="s2">"updateable. Only time-varying processes that have implemented the "</span>
                 <span class="s2">"``update`` function and ``updateable`` returns True can be "</span>
                 <span class="s2">"used with ``ARCHInMean``, for example, ``volatility=GARCH()``."</span>
             <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_volatility_updater</span><span class="p">:</span> <span class="n">VolatilityUpdater</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">volatility</span><span class="o">.</span><span class="n">volatility_updater</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_recursion</span> <span class="o">=</span> <span class="n">ARCHInMeanRecursion</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_volatility_updater</span><span class="p">)</span>
+        <span class="c1"># Nothing is changed unless the recursion can be built</span>
+        <span class="n">updater</span><span class="p">:</span> <span class="n">VolatilityUpdater</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">volatility_updater</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_recursion</span> <span class="o">=</span> <span class="n">ARCHInMeanRecursion</span><span class="p">(</span><span class="n">updater</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_volatility_updater</span> <span class="o">=</span> <span class="n">updater</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_set_volatility</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">form</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"log"</span><span class="p">,</span> <span class="s2">"vol"</span><span class="p">,</span> <span class="s2">"var"</span><span class="p">]:</span>
