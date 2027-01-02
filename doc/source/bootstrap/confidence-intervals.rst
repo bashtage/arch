@@ -27,21 +27,20 @@ S&P 500, which is the ratio of the annualized mean to the annualized standard
 deviation.  The parameters will be the annualized mean, the annualized standard
 deviation and the Sharpe ratio.
 
-The setup makes use of return data downloaded from Yahoo!
+The setup makes use of monthly return data computed from the daily S&P 500
+prices distributed with ``arch``.
 
 .. code-block:: python
 
-    import datetime as dt
-
+    import numpy as np
     import pandas as pd
-    import pandas_datareader.data as web
 
-    start = dt.datetime(1951, 1, 1)
-    end = dt.datetime(2014, 1, 1)
-    sp500 = web.DataReader('^GSPC', 'yahoo', start=start, end=end)
+    import arch.data.sp500
+
+    sp500 = arch.data.sp500.load()
     low = sp500.index.min()
     high = sp500.index.max()
-    monthly_dates = pd.date_range(low, high, freq='M')
+    monthly_dates = pd.date_range(low, high, freq='ME')
     monthly = sp500.reindex(monthly_dates, method='ffill')
     returns = 100 * monthly['Adj Close'].pct_change().dropna()
 
@@ -102,6 +101,35 @@ Parametric Confidence Intervals
 See :doc:`Parametric Bootstraps <semiparametric-parametric-bootstrap>`
 
 
+P-values
+========
+
+``pvalues`` computes the p-value of the test that rejects the null if a
+confidence interval does not contain it. The p-value is 1 minus the smallest
+``size`` of the interval that contains the null, and every method of
+``conf_int`` can be used.
+
+.. code-block:: python
+
+    from arch.bootstrap import IIDBootstrap
+
+    bs = IIDBootstrap(returns)
+    p = bs.pvalues(sharpe_ratio, null=0.0, reps=1000, method='basic')
+
+By default ``pvalues`` tests the two-sided alternative that a parameter differs
+from ``null``. Pass ``alternative='less'`` or ``alternative='greater'`` for a
+one-sided test, which uses the upper or the lower bound of the interval, and
+pass an array with one value per parameter when the statistic is vector-valued.
+
+``reuse=True`` reuses the replications of a previous call to ``conf_int`` or
+``pvalues``, under the same conditions as in ``conf_int``. The interval with a
+``size`` of 1 minus the p-value then has the null on its bound, unless the p-value
+is 0 or 1. The p-values of
+the methods other than ``norm`` cannot be resolved more finely than about
+``1 / reps``, and they are 0 if no interval with a size less than 1 contains the
+null.
+
+
 Confidence Interval Methods
 ===========================
 
@@ -109,8 +137,8 @@ Confidence Interval Methods
 
     ``conf_int`` can construct two-sided, upper or lower (one-sided) confidence
     intervals.  All examples use two-sided, 95% confidence intervals (the
-    default).  This can be modified using the keyword inputs ``type``
-    (``'upper'``, ``'lower'`` or ``'two-sided'``) and ``size``.
+    default).  This can be modified using the keyword inputs ``tail``
+    (``'two'``, ``'upper'`` or ``'lower'``) and ``size``.
 
 Basic (``basic``)
 ~~~~~~~~~~~~~~~~~
@@ -168,7 +196,7 @@ distribution.  The confidence interval is then
 .. math::
 
     \left[\hat{\theta} + \hat{\sigma}\Phi^{-1}\left(\alpha/2\right),
-    \hat{\theta} - \hat{\sigma}\Phi^{-1}\left(\alpha/2\right), \right]
+    \hat{\theta} - \hat{\sigma}\Phi^{-1}\left(\alpha/2\right) \right]
 
 where :math:`\hat{\sigma}` is the bootstrap estimate of the parameter standard
 error.
@@ -193,12 +221,13 @@ The confidence interval is then
 
 .. math::
 
-    \left[\hat{\theta} + \hat{\sigma}\hat{G}^{-1}\left(\alpha/2\right),
-    \hat{\theta} + \hat{\sigma}\hat{G}^{-1}\left(1-\alpha/2\right), \right]
+    \left[\hat{\theta} - \hat{\sigma}\hat{G}^{-1}\left(1-\alpha/2\right),
+    \hat{\theta} - \hat{\sigma}\hat{G}^{-1}\left(\alpha/2\right) \right]
 
-where :math:`\hat{G}` is the estimated quantile function for the studentized
-data and where :math:`\hat{\sigma}` is a bootstrap estimate of the parameter
-standard error.
+where :math:`\hat{G}^{-1}` is the estimated quantile function of the studentized
+values :math:`(\hat{\theta}_b^\star - \hat{\theta}) / \hat{\sigma}_b^\star`,
+:math:`\hat{\sigma}_b^\star` is the standard error of replication :math:`b` and
+:math:`\hat{\sigma}` is a bootstrap estimate of the parameter standard error.
 
 The version that uses a nested bootstrap is simple to implement although it can
 be slow since it requires :math:`B` inner bootstraps of each of the :math:`B`
@@ -222,7 +251,7 @@ the mathematical formula is beyond the intent of this document.
         mu, sigma, sr = params
         y = 12 * x
         e1 = y - mu
-        e2 = y ** 2.0 - sigma ** 2.0
+        e2 = e1 ** 2.0 / 12 - sigma ** 2.0
         errors = np.vstack((e1, e2)).T
         t = errors.shape[0]
         vcv = errors.T.dot(errors) / t
