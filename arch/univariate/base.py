@@ -2670,108 +2670,169 @@ class ARCHModelResult(ARCHModelFixedResult):
 
     def li_mak_test(self, lags: int | None = None) -> WaldTestStatistic:
         r"""
-        Li-Mak test for remaining ARCH effects in the standardized residuals
+        Li-Mak test for remaining ARCH effects in the standardized residuals.
 
-        Tests the joint significance of the first autocorrelations of the
-        squared standardized residuals. Estimating the parameters makes these
-        less variable than those of the true errors, so that the usual
-        Ljung-Box test is undersized. This test uses their actual covariance.
+        Tests that the first ``lags`` autocorrelations of the squared standardized
+        residuals are all zero. The test accounts for the estimation of the model
+        parameters, which makes these autocorrelations less variable than those of
+        the true errors.
 
         Parameters
         ----------
         lags : int, optional
-            Number of autocorrelations to include. Defaults to
-            :math:`\lceil 12 (T/100)^{1/4} \rceil`.
+            Number of autocorrelations to include. Must be at least 1 and less than
+            the number of observations used to estimate the model, T. If not
+            specified, uses :math:`\lceil 12 (T/100)^{1/4} \rceil`, limited to
+            :math:`\lfloor T/2 \rfloor - 1`.
 
         Returns
         -------
-        result : WaldTestStatistic
-            Result of the test, which has a :math:`\chi^2` distribution with
-            ``lags`` degrees of freedom under the null.
+        result : arch.utility.testing.WaldTestStatistic
+            Result of the Li-Mak test.
+
+        Raises
+        ------
+        TypeError
+            If ``lags`` is not an integer.
+        ValueError
+            If ``lags`` is less than 1 or is not less than the number of
+            observations used to estimate the model.
+
+        See Also
+        --------
+        arch_lm_test
+            Test for ARCH effects in the residuals, or the standardized residuals,
+            that ignores the estimation of the parameters.
 
         Notes
         -----
-        The statistic is :math:`T \hat{r}^\prime \hat{V}^{-1} \hat{r}`, where
-        :math:`\hat{r}` contains the autocorrelations. Li and Mak derive
-        :math:`V` for normal errors and conditional variance parameters. Here
-        it is the sample covariance of the influence functions of
-        :math:`\hat{r}`, with numerical derivatives, which also covers the
-        parameters of the mean and of the distribution, and models estimated
-        by quasi-maximum likelihood. With fat-tailed errors, the test rejects
-        somewhat too often in samples of a few thousand observations.
+        The test statistic is :math:`T \hat{r}^\prime \hat{V}^{-1} \hat{r}`, where
+        :math:`\hat{r}` contains the autocorrelations and :math:`\hat{V}` estimates
+        the covariance of :math:`\sqrt{T}\hat{r}` when the errors are independent and
+        identically distributed. The statistic has an asymptotic
+        :math:`\chi^2_{\text{lags}}` distribution under the null. A test that ignores
+        the estimation of the parameters, such as ``arch_lm_test`` with
+        ``standardized=True``, rejects a correctly specified model too rarely if the
+        errors are normal. Both reject somewhat too often if the errors have fat tails
+        and ``lags`` is large.
+
+        Li and Mak [1]_ derive :math:`V` for normal errors and the parameters of the
+        conditional variance. Here it allows for all estimated parameters, including
+        those of the mean and the distribution, and the errors do not need to have
+        the distribution of the model. If no parameters are estimated, the statistic
+        is close to that of ``arch_lm_test`` with ``standardized=True``.
 
         References
         ----------
         .. [1] Li, W. K. and Mak, T. K. (1994). On the Squared Residual
                Autocorrelations in Non-Linear Time Series with Conditional
                Heteroskedasticity. *Journal of Time Series Analysis*,
-               15(6), 627--636.
+               15(6), 627-636.
 
         Examples
         --------
         >>> from arch import arch_model
-        >>> import numpy as np
-        >>> rng = np.random.default_rng(0)
-        >>> returns = rng.standard_normal(500)
-        >>> res = arch_model(returns, vol="Garch", p=1, q=1).fit(disp="off")
+        >>> from arch.data.sp500 import load
+        >>> returns = 100 * load()["Adj Close"].pct_change().dropna()
+        >>> res = arch_model(returns).fit(disp="off")
         >>> li_mak = res.li_mak_test(lags=10)
         """
-        model = self.model
-        params = np.asarray(self.params, dtype=float)
-        resids = np.asarray(model.resids(model.starting_values()), dtype=float)
-        nobs = resids.shape[0]
+        z = np.asarray(self.std_resid, dtype=float)
+        z = to_array_1d(z[~np.isnan(z)])
+        nobs = z.shape[0]
+        lags = check_int("lags", lags, lower=1, upper=nobs - 1, allow_none=True)
         if lags is None:
-            lags = min(int(np.ceil(12.0 * np.power(nobs / 100.0, 1 / 4.0))), nobs // 2)
-        if not 1 <= lags < nobs:
-            raise ValueError("lags must be at least 1 and less than the number of obs.")
-
-        backcast = model._backcast
-        if backcast is None:
-            backcast = model.volatility.backcast(resids)
-        kwargs: dict[str, Any] = {
-            "sigma2": np.zeros(nobs, dtype=float),
-            "backcast": backcast,
-            "var_bounds": model.volatility.variance_bounds(resids),
-        }
-
-        def squared_std_resids(theta: Float64Array1D) -> Float64Array1D:
-            mp, vp, _ = model._parse_parameters(theta)
-            e = np.asarray(model.resids(mp), dtype=float)
-            sigma2 = model.volatility.compute_variance(vp, e, **kwargs)
-            z2 = e**2 / sigma2
-            return z2 - z2.mean()
-
-        def products(a: Float64Array1D) -> Float64Array2D:
-            out = np.zeros((nobs, lags))
-            for k in range(1, lags + 1):
-                out[k:, k - 1] = a[k:] * a[:-k]
-            return out / a.dot(a) * nobs
-
-        def autocorr(theta: Float64Array1D) -> Float64Array1D:
-            return products(squared_std_resids(theta)).mean(0)
-
-        # Influence of each observation on the autocorrelations, directly and
-        # through the estimated parameters
-        influence = products(squared_std_resids(params))
-        r = influence.mean(0)
-        if params.shape[0] > 0:
-            hess = approx_hess(params, model._loglikelihood, kwargs=kwargs) / nobs
-            scores = approx_fprime(
-                params, model._loglikelihood, kwargs={**kwargs, "individual": True}
-            )
-            jacobian = approx_fprime(params, autocorr, centered=True)
-            jacobian = np.reshape(jacobian, (lags, params.shape[0]))
-            influence = influence - np.linalg.solve(hess, scores.T).T @ jacobian.T
-        cov = influence.T @ influence / nobs
-        stat = float(nobs * r @ np.linalg.solve(cov, r))
-
+            lags = int(np.ceil(12.0 * np.power(nobs / 100.0, 1 / 4.0)))
+            lags = min(lags, nobs // 2 - 1)
+        z2 = z**2 - np.mean(z**2)
+        z2_var = z2.dot(z2) / nobs
+        z2_lags = lagmat(z2, lags, "forward")
+        autocorr = z2 @ z2_lags / (nobs * z2_var)
+        if self.params.shape[0] > 0:
+            cov = self._squared_autocorr_cov(z, z2, z2_lags / z2_var)
+        else:
+            cov = z2_lags.T @ z2_lags / (nobs * z2_var)
+        stat = nobs * autocorr @ np.linalg.solve(cov, autocorr)
         return WaldTestStatistic(
-            stat,
+            float(stat),
             df=lags,
             null="Squared standardized residuals are uncorrelated.",
             alternative="Squared standardized residuals are autocorrelated.",
             name="Li-Mak Test",
         )
+
+    def _squared_autocorr_cov(
+        self, z: Float64Array1D, z2: Float64Array1D, z2_lags: Float64Array2D
+    ) -> Float64Array2D:
+        """
+        Covariance of the autocorrelations of the squared standardized residuals
+
+        Parameters
+        ----------
+        z
+            Standardized residuals
+        z2
+            Squared standardized residuals minus their mean
+        z2_lags
+            Lags of z2, with zeros before the first observation, divided by the
+            variance of z2
+
+        Returns
+        -------
+        cov
+            Covariance of the autocorrelations times the square root of the number
+            of observations, which includes the effect of the estimated parameters
+
+        Notes
+        -----
+        The effect of observation t on the autocorrelations, directly and through the
+        estimated parameters, is the sum of products of a function of the error at t
+        and a function of the past. The moments of the two are estimated separately,
+        as the error is independent of the past under the null. The moments of the
+        products would need far more observations if the errors have fat tails.
+        """
+        model = self.model
+        nobs, lags = z2_lags.shape
+        params = to_array_1d(self.params)
+        dist_params = model._parse_parameters(params)[2]
+        resids = model.resids(model.starting_values())
+        var_bounds = model.volatility.variance_bounds(resids)
+        backcast = model._backcast
+        if backcast is None:
+            backcast = model.volatility.backcast(resids)
+        scale = model._parameter_scale(params, resids, backcast, var_bounds)
+
+        def neg_llf(x: Float64Array1D) -> float:
+            sigma2 = np.zeros(nobs)
+            return model._loglikelihood(x * scale, sigma2, backcast, var_bounds)
+
+        def resids_log_var(x: Float64Array1D) -> Float64Array2D:
+            e, sigma2 = model._fitted_resids_variance(x * scale, backcast, var_bounds)
+            return np.column_stack((e, np.log(sigma2)))
+
+        def neg_llf_errors(x: Float64Array1D) -> float | Float64Array1D:
+            # Parameters of the distribution and a shift of the standardized residuals
+            dist = model.distribution
+            return -dist.loglikelihood(x[:-1], z + x[-1], np.ones(nobs), True)
+
+        x = params / scale
+        hess = approx_hess(x, neg_llf) / nobs
+        vol = np.exp(resids_log_var(x)[:, 1] / 2)
+        jac = approx_fprime(x, resids_log_var, centered=True)
+        d_mean, d_log_var = jac.reshape((2, nobs, x.shape[0]))
+        d_mean = d_mean / vol[:, None]
+        scores = approx_fprime(np.r_[dist_params, 0.0], neg_llf_errors, centered=True)
+        scores = scores.reshape((nobs, dist_params.shape[0] + 1))
+        d_z = scores[:, -1]
+
+        # Change in the autocorrelations for a change in the score of each parameter
+        loadings = np.linalg.solve(hess, d_log_var.T @ z2_lags / nobs)
+        errors = np.column_stack((z2, (1 - z * d_z) / 2, d_z, scores[:, :-1]))
+        past = [z2_lags, d_log_var @ loadings, d_mean @ loadings]
+        first = x.shape[0] - dist_params.shape[0]
+        past.extend(np.tile(loading, (nobs, 1)) for loading in loadings[first:])
+        weighted = np.tensordot(errors.T @ errors / nobs, np.array(past), axes=1)
+        return np.vstack(past).T @ weighted.reshape((-1, lags)) / nobs
 
     def conf_int(self, alpha: float = 0.05) -> pd.DataFrame:
         """
