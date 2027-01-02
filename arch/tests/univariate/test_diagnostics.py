@@ -34,6 +34,14 @@ def test_excess_kurtosis_constant():
         assert_equal(np.isnan(excess_kurtosis(np.array([1.0]))), True)
 
 
+@pytest.mark.parametrize("value", [0.1, np.finfo(float).max])
+def test_excess_kurtosis_constant_before_demeaning(value):
+    # The sample mean can round away from a constant or overflow.
+    x = np.array([np.nan, value, value, value])
+    with np.errstate(all="raise"):
+        assert np.isnan(excess_kurtosis(x))
+
+
 @pytest.mark.parametrize("scale", [1e100, 1e-100, 1e200, 1e-200])
 def test_excess_kurtosis_scale_invariance(scale):
     x = np.array([-1.5, -0.8, -0.4, 0.2, 0.7, 1.0, 1.8, 2.4])

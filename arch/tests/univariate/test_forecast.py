@@ -1080,9 +1080,9 @@ def test_x_exceptions():
     with pytest.raises(ValueError, match=r"The leading dimension of x"):
         res.forecast(x=_x2)
     with pytest.raises(ValueError, match=r"The number of values passed"):
-        res.forecast(x=np.empty((2, SP500.shape[0], 3)))
+        res.forecast(x=np.zeros((2, SP500.shape[0], 3)))
     with pytest.raises(ValueError, match=r"The shape of x does not satisfy the"):
-        res.forecast(x=np.empty((2, SP500.shape[0] // 2, 1)))
+        res.forecast(x=np.zeros((2, SP500.shape[0] // 2, 1)))
 
 
 def test_model_forecast():
@@ -1632,3 +1632,12 @@ def test_forecast_clears_fit_backcast(mean, clear):
     variance = model.forecast(params, **kwargs).variance
     expected = expected_model.forecast(params, **kwargs).variance
     assert_allclose(variance, expected)
+
+
+@pytest.mark.parametrize("mean", [ConstantMean, MAMean])
+def test_forecast_pickled_with_9_0(mean):
+    res = mean(SP500, volatility=GARCH()).fit(disp="off")
+    expected = res.forecast(horizon=2).variance
+    # Models that were pickled with 9.0 do not have this attribute
+    del res.model.__dict__["_fit_backcast"]
+    assert_allclose(res.forecast(horizon=2).variance, expected)

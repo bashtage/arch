@@ -86,24 +86,24 @@ T = np.array(
     )
 )
 
-# raw entropy (16 bits each) from random.org
+# raw entropy (16 bits each) from the secrets module
 RAW = [
-    13991,
-    62560,
-    42376,
-    1909,
-    45867,
-    59806,
-    25767,
-    65094,
-    54534,
-    46023,
-    16925,
-    34786,
-    20589,
-    8564,
-    55417,
-    41999,
+    54414,
+    3659,
+    7380,
+    51810,
+    62391,
+    32800,
+    1118,
+    34075,
+    19364,
+    29363,
+    59037,
+    32922,
+    10896,
+    58824,
+    59758,
+    16844,
 ]
 ENTROPY = [(RAW[i] << 16) + RAW[i + 1] for i in range(0, len(RAW), 2)]
 
@@ -180,7 +180,8 @@ def dfgls_simulation(
     xpx = np.sum(rhs**2.0, 0)
     gamma = xpy / xpx
     e = lhs - rhs * gamma
-    sigma2 = np.sum(e**2.0, axis=0) / (n - 1)  # DOF correction?
+    # n - 1 observations and 1 parameter, as in the OLS regression of DFGLS
+    sigma2 = np.sum(e**2.0, axis=0) / (n - 2)
     gamma_var = sigma2 / xpx
 
     stat = gamma / np.sqrt(gamma_var)

@@ -5,6 +5,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from functools import partial
 from typing import Any, NamedTuple, Union, cast
 import warnings
 
@@ -162,9 +163,10 @@ def _single_optimal_block(x: Float64Array) -> tuple[float, float]:
         cross_prod = current @ lagged
         acv[i] = cross_prod / nobs
         abs_acorr[i] = np.abs(cross_prod) / np.sqrt(v1 * v2)
-        if i >= kn:
-            if np.all(abs_acorr[i - kn : i] < cv) and opt_m is None:
-                opt_m = i - kn
+        if opt_m is None and i >= kn and np.all(abs_acorr[i - kn : i] < cv):
+            opt_m = i - kn
+        if opt_m is not None and i >= 2 * max(opt_m, 1):
+            break
     m = 2 * max(opt_m, 1) if opt_m is not None else m_max
     m = min(m, m_max)
 
@@ -367,7 +369,7 @@ def _loo_jackknife(
         if extra_kwargs is not None:
             kwargs_copy.update(extra_kwargs)
         results.append(np.array(func(*args_copy, **kwargs_copy)))
-    return np.array(results)
+    return _copy_statistic(results)
 
 
 def _check_block_size(block_size: Any, integer: bool = True) -> int | float:
@@ -410,6 +412,17 @@ def _replication_dtype(base: np.ndarray) -> type:
     replications are stored.
     """
     return np.complex128 if base.dtype.kind == "c" else np.float64
+
+
+def _copy_statistic(value: Any) -> np.ndarray:
+    """
+    Copy the values returned by func to an array with the type of the replications.
+
+    The data keep their type, so func can return small integers, whose differences
+    can overflow, or Booleans, which cannot be subtracted.
+    """
+    arr = np.array(value)
+    return arr.astype(_replication_dtype(arr))
 
 
 def _check_real_statistic(base: np.ndarray) -> None:
@@ -726,6 +739,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         """
         Set or get the instance PRNG.
 
+        Assigning a generator saves its current state for subsequent resets.
+
         Returns
         -------
         Generator or RandomState
@@ -737,6 +752,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     @generator.setter
     def generator(self, value: Generator | RandomState) -> None:
         self._generator = check_instance("generator", value, (Generator, RandomState))
+        self._initial_state = _get_prng_state(self._generator)
 
     @property
     def index(self) -> BootstrapIndexT:
@@ -778,14 +794,14 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         Reset the bootstrap to its initial state.
 
         The generator is reset to the state it had when the bootstrap was
-        created, which is the state determined by the seed if one was provided,
-        and the data are restored to their original order.
+        created or when a replacement generator was last assigned, and the data
+        are restored to their original order.
 
         Parameters
         ----------
         use_seed : bool, optional
-            This argument is not used. The generator is always reset to the
-            state it had when the bootstrap was created.
+            This argument is not used. The generator is always reset to its
+            saved state.
 
         Raises
         ------
@@ -1009,6 +1025,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         leave-one-out jackknife of the observations in the original data. It is
         the iid jackknife for all bootstraps, including the block bootstraps,
         and so does not take account of serial dependence or the block size.
+        :class:`~arch.bootstrap.IndependentSamplesBootstrap` leaves out one
+        observation of one sample at a time.
 
         When ``std_err_func`` is not provided, the standard error used by
         'studentized' is estimated in each bootstrap sample using a nested
@@ -1083,7 +1101,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             reps=reps,
             method=method_name,
             reuse=reuse,
-            std_err_func=std_err_func,
+            std_err_func=std_err_func if studentized else None,
             studentize_reps=studentize_reps if studentized else 0,
             sampling=cast("_Sampling", sampling_name),
         )
@@ -1276,6 +1294,17 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         """
         if not np.isfinite(null):
             return np.nan
+        # The bounds at the replications of a discrete statistic can be equal to
+        # null up to rounding error, and the interval contains null at these ties
+        assert self._base is not None
+        assert self._results is not None
+        base = np.atleast_1d(self._base)[param]
+        bounds = self._results[:, param]
+        if method == "basic":
+            bounds = 2.0 * base - bounds
+        ties = bounds[np.abs(bounds - null) <= 1e-12 * (abs(base) + abs(null))]
+        min_null = min([null, *ties])
+        max_null = max([null, *ties])
         low = 0.0
         high = 1.0
         for _ in range(60):
@@ -1286,7 +1315,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
             if np.isnan(lower) or np.isnan(upper):
                 return np.nan
             # The one-sided intervals have an infinite bound
-            if lower <= null <= upper:
+            if lower <= max_null and min_null <= upper:
                 high = size
             else:
                 low = size
@@ -1295,6 +1324,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     def pvalues(
         self,
         func: Callable[..., Float64Array],
+        *,
         null: float | ArrayLike = 0.0,
         alternative: Literal["two-sided", "less", "greater"] = "two-sided",
         reps: int = 1000,
@@ -1311,6 +1341,8 @@ class IIDBootstrap(metaclass=DocStringInheritor):
     ) -> Float64Array:
         """
         Compute bootstrap p-values by inverting a confidence interval.
+
+        The arguments after ``func`` must be passed by keyword.
 
         Parameters
         ----------
@@ -1389,7 +1421,9 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         interval that contains ``null``, which is the p-value of the test that
         rejects the null if the interval does not contain it. "less" uses the
         upper bound (``tail="upper"``), "greater" the lower bound
-        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  If
+        (``tail="lower"``) and "two-sided" both bounds (``tail="two"``).  A bound
+        that equals ``null`` up to rounding error does not exclude it, which
+        matters for discrete statistics, for example a proportion.  If
         :meth:`conf_int` then uses the same replications, for example with
         ``reuse=True``, the interval with a ``size`` of 1 minus the p-value has
         ``null`` on its bound when the p-value is between 0 and 1. The
@@ -1446,7 +1480,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         else:
             kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
             # Snapshot lists, tuples, scalars and arrays before evaluating func again.
-            base = np.array(func(*self._args, **kwargs))
+            base = _copy_statistic(func(*self._args, **kwargs))
         num_params = 1 if base.ndim == 0 else base.shape[0]
         null_values = _broadcast_null(null, null_arr, num_params)
         if not reused:
@@ -1653,7 +1687,7 @@ class IIDBootstrap(metaclass=DocStringInheritor):
         if base is None:
             kwargs = _add_extra_kwargs(self._kwargs, extra_kwargs)
             # Snapshot lists, tuples, scalars and arrays before evaluating func again.
-            base = np.array(func(*self._args, **kwargs))
+            base = _copy_statistic(func(*self._args, **kwargs))
         if real_only:
             _check_real_statistic(base)
 
@@ -2126,14 +2160,14 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         Reset the bootstrap to its initial state.
 
         The generator is reset to the state it had when the bootstrap was
-        created, which is the state determined by the seed if one was provided,
-        and the data are restored to their original order.
+        created or when a replacement generator was last assigned, and the data
+        are restored to their original order.
 
         Parameters
         ----------
         use_seed : bool, optional
-            This argument is not used. The generator is always reset to the
-            state it had when the bootstrap was created.
+            This argument is not used. The generator is always reset to its
+            saved state.
 
         Raises
         ------
@@ -2181,6 +2215,29 @@ class IndependentSamplesBootstrap(IIDBootstrap):
         self.kw_data = named_data
         self.data = (self.pos_data, named_data)
         return self.data
+
+    def _bca_acceleration(
+        self, func: Callable[..., Float64Array], extra_kwags: dict[str, Any] | None
+    ) -> Float64Array2D:
+        samples = [*self._args, *self._kwargs.values()]
+
+        def replace_sample(pos: int, sample: ArrayLike) -> Float64Array:
+            data = [*samples[:pos], sample, *samples[pos + 1 :]]
+            kwargs = dict(zip(self._kwargs, data[self._num_args :], strict=True))
+            kwargs = _add_extra_kwargs(kwargs, extra_kwags)
+            return func(*data[: self._num_args], **kwargs)
+
+        # Row i is not related across samples, so the jackknife leaves one
+        # observation out of one sample. The estimates of each sample are shifted
+        # to a common mean, since the deviations are from the mean of the sample.
+        jk_params = [
+            _loo_jackknife(partial(replace_sample, i), len(sample), [sample], {})
+            for i, sample in enumerate(samples)
+        ]
+        mean = jk_params[0].mean(0)
+        return _get_acceleration(
+            np.concatenate([jk + (mean - jk.mean(0)) for jk in jk_params])
+        )
 
 
 class CircularBlockBootstrap(IIDBootstrap):

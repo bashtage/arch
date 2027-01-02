@@ -53,6 +53,22 @@ def test_bca_acceleration_non_finite(bad):
         _get_acceleration(jk)
 
 
+def test_bca_acceleration_independent_samples():
+    def diff(x, y):
+        return x.mean() - y.mean()
+
+    x, y = np.random.default_rng(0).standard_exponential((2, 50))
+    # Each observation is left out of its own sample only
+    jk_x = (x.sum() - x) / 49 - y.mean()
+    jk_y = x.mean() - (y.sum() - y) / 49
+    u = np.concatenate([jk_x.mean() - jk_x, jk_y.mean() - jk_y])
+    expected = (u**3).sum() / (6 * (u**2).sum() ** 1.5)
+    # The order of the rows of a sample does not matter
+    for rows in (y, np.sort(y)):
+        bs = IndependentSamplesBootstrap(x, y=rows, seed=0)
+        assert_allclose(bs._bca_acceleration(diff, None), [[expected]])
+
+
 BLOCK_BOOTSTRAPS = [
     CircularBlockBootstrap,
     MovingBlockBootstrap,

@@ -1116,7 +1116,7 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         if lags.ndim == 1:
             lags = np.unique(lags)
             temp = cast("Int64Array2D", np.array([lags, lags], dtype=int))
-            if self.use_rotated:
+            if self.use_rotated and lags.size:
                 temp[0, 1:] = temp[0, 0:-1]
                 temp[0, 0] = 0
             else:
@@ -1124,7 +1124,7 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
             self._lags = temp
         else:
             ind = np.lexsort(np.flipud(lags))
-            lags = cast("Int64Array2D", lags[:, ind])
+            lags = cast("Int64Array2D", lags[:, ind].astype(np.int64))
             test_mat = np.zeros((lags.shape[1], np.max(lags)), dtype=int)
             # Subtract 1 so first is 0 indexed
             lags = lags - np.array([[1], [0]])
@@ -2242,8 +2242,10 @@ class ARCHInMean(ARX):
         lag lengths to estimate on the common sample.  Must be a non-negative
         integer.
     volatility : VolatilityProcess, optional
-        Volatility process to use in the model. ``volatility.updateable`` must
-        return ``True``.
+        Volatility process to use in the model, for example ``GARCH()``. Must be
+        provided, since the process used when it is None, ``ConstantVariance``,
+        cannot be used in this model. ``volatility.updateable`` must return
+        ``True``, which also excludes ``FixedVariance`` and ``APARCH``.
     distribution : Distribution, optional
         Error distribution to use in the model.
     rescale : bool, optional
@@ -2274,8 +2276,8 @@ class ARCHInMean(ARX):
         If ``lags`` is negative, empty or in an unsupported format, if the largest lag
         is not smaller than the number of observations, if ``hold_back`` is negative,
         if ``form`` is a string other than "log", "vol" or "var" or is not finite or
-        is 0, or if ``x`` contains NaN or inf or does not have a row for each
-        observation of ``y``.
+        is 0, if ``volatility`` is None or is not updateable, or if ``x`` contains NaN
+        or inf or does not have a row for each observation of ``y``.
 
     Notes
     -----
@@ -2338,15 +2340,21 @@ class ARCHInMean(ARX):
             self._form_power = float(form)
         self._form = form
 
-        if not self.volatility.updateable:
+        self._set_volatility(self.volatility)
+
+    def _set_volatility(self, value: VolatilityProcess) -> None:
+        if not value.updateable:
             raise ValueError(
-                f"The volatility process {self.volatility.__class__} is not "
-                "updateable. Only processes that have implemented the "
+                f"The volatility process {value.__class__} is not "
+                "updateable. Only time-varying processes that have implemented the "
                 "``update`` function and ``updateable`` returns True can be "
-                "used with ``ARCHInMean``."
+                "used with ``ARCHInMean``, for example, ``volatility=GARCH()``."
             )
-        self._volatility_updater: VolatilityUpdater = self.volatility.volatility_updater
-        self._recursion = ARCHInMeanRecursion(self._volatility_updater)
+        # Nothing is changed unless the recursion can be built
+        updater: VolatilityUpdater = value.volatility_updater
+        self._recursion = ARCHInMeanRecursion(updater)
+        self._volatility_updater = updater
+        super()._set_volatility(value)
 
     @property
     def form(self) -> int | float | Literal["log", "vol", "var"]:
@@ -3269,7 +3277,11 @@ def arch_model(
     q : int, optional
         Lag order of lagged volatility or equivalent.  Must be at least 0.
     power : float, optional
-        Power to use with GARCH and related models.  Must be finite and positive.
+        Power to use when vol is 'garch' or 'figarch', where it must be finite
+        and positive.  Ignored for every other vol.  The 'aparch' and 'fiaparch'
+        models estimate their power, which can only be fixed by using the
+        ``delta`` argument of :class:`~arch.univariate.APARCH` or
+        :class:`~arch.univariate.FIAPARCH`.
     dist : str, optional
         Name of the error distribution.  Not case sensitive.  Currently
         supported options are:

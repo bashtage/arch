@@ -746,7 +746,7 @@ def test_errors(setup):
     with pytest.raises(
         ValueError, match=r"tau0 must be a finite float greater than tau1 \(10\)"
     ):
-        RiskMetrics2006(tau0=1, tau1=10)
+        RiskMetrics2006(tau0=2, tau1=10)
     with pytest.raises(ValueError, match=r"tau1 must be a finite float > 0; got -10"):
         RiskMetrics2006(tau1=-10)
     with pytest.raises(
@@ -1128,6 +1128,22 @@ def test_egarch_fit_scale(scale, distribution):
     assert_allclose(res.params, expected, rtol=1e-2)
     llf = res.loglikelihood + returns.shape[0] * np.log(scale)
     assert_allclose(llf, base.loglikelihood, atol=1e-2)
+
+
+def test_egarch_negative_beta(setup):
+    # The betas of a stationary model with q > 1 can be negative
+    vol = EGARCH(p=1, o=1, q=2)
+    assert_equal(vol.bounds(setup.resids)[3:], [(-2.0, 2.0)] * 2)
+
+    params = np.array([0.01, 0.15, -0.1, 1.6, -0.62])
+    mod = ZeroMean(volatility=vol, distribution=Normal(seed=RandomState(0)))
+    data = mod.simulate(params, 4000)["data"]
+    mod = ZeroMean(data, volatility=EGARCH(p=1, o=1, q=2))
+    assert mod.volatility.starting_values(data)[-1] < 0
+    res = mod.fit(disp="off")
+    assert res.convergence_flag == 0
+    assert res.loglikelihood >= mod.fix(params).loglikelihood
+    assert_allclose(res.params, params, atol=0.05)
 
 
 @pytest.mark.parametrize("initial_value", [None, 2.0])
@@ -2565,7 +2581,7 @@ def test_fiaparch_backcast_scale(setup):
         assert_allclose(fiaparch.backcast_transform(backcast), backcast)
         users = np.array([backcast, 2 * backcast])
         assert_allclose(fiaparch.backcast_transform(users), users)
-        with pytest.raises(ValueError, match=r"User backcast value must be strictly"):
+        with pytest.raises(ValueError, match=r"backcast must be a finite float > 0"):
             fiaparch.backcast_transform(-1.0)
 
 

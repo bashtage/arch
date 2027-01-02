@@ -40,7 +40,11 @@ from arch.univariate.diagnostics import (
     var_ratio as _var_ratio,
 )
 from arch.univariate.distribution import Distribution, Normal
-from arch.univariate.volatility import ConstantVariance, VolatilityProcess
+from arch.univariate.volatility import (
+    ConstantVariance,
+    FixedVariance,
+    VolatilityProcess,
+)
 from arch.utility._regression import centered_ols
 from arch.utility._validation import (
     check_array,
@@ -313,6 +317,9 @@ class ARCHModel(metaclass=ABCMeta):
     # Whether the r-squared is centered, that is computed from the deviations of y
     # from its mean. Mean models without a constant use the uncentered r-squared.
     _r2_centered: bool = True
+    # Backcast passed to fit, which forecasts must continue from. Set in the class
+    # since models pickled with arch 9.0 do not have it.
+    _fit_backcast: float | Float64Array1D | None = None
 
     def __init__(
         self,
@@ -349,8 +356,6 @@ class ARCHModel(metaclass=ABCMeta):
         self.scale: float = 1.0
 
         self._backcast: float | Float64Array1D | None = None
-        # Backcast passed to fit, which forecasts must continue from
-        self._fit_backcast: float | Float64Array1D | None = None
         self._var_bounds: Float64Array | None = None
 
         volatility = check_instance(
@@ -552,7 +557,13 @@ class ARCHModel(metaclass=ABCMeta):
 
     @volatility.setter
     def volatility(self, value: VolatilityProcess) -> None:
-        self._volatility = check_instance("volatility", value, VolatilityProcess)
+        self._set_volatility(check_instance("volatility", value, VolatilityProcess))
+
+    def _set_volatility(self, value: VolatilityProcess) -> None:
+        self._volatility = value
+        # The backcasts of the previous process do not apply to the new one
+        self._backcast = None
+        self._fit_backcast = None
 
     @property
     def distribution(self) -> Distribution:
@@ -590,6 +601,69 @@ class ARCHModel(metaclass=ABCMeta):
             )
             return
         self.scale = rescale
+
+    def _rescale_backcast(
+        self, backcast: float | Float64Array1D
+    ) -> float | Float64Array1D:
+        if self.scale == 1.0:
+            return backcast
+        scaled = backcast * self.scale**2
+        if np.ndim(scaled) == 0:
+            return float(scaled)
+        return to_array_1d(scaled)
+
+    def _parameter_scale(
+        self,
+        params: Float64Array1D,
+        resids: ArrayLike1D,
+        backcast: float | Float64Array1D,
+        var_bounds: Float64Array2D,
+    ) -> Float64Array1D:
+        """
+        Scale of the parameters in the optimizer and the numerical derivatives
+
+        Their steps suit parameters near 1, and are too large for much smaller ones,
+        such as the constant in the variance of daily returns in decimals.
+
+        Parameters
+        ----------
+        params
+            All model parameters
+        resids
+            Residuals at the starting values of the mean model
+        backcast
+            Value to use for pre-sample observations
+        var_bounds
+            Bounds on the conditional variance
+
+        Returns
+        -------
+        scale
+            Ones, unless the data are poorly scaled. Then the change in a parameter
+            that changes the standardized residuals (mean parameters) or the log of
+            the variance (volatility parameters) by about 1.
+        """
+        scale = np.ones(params.shape[0])
+        var = float(np.var(resids))
+        if 0.1 <= var < 10000.0 or var == 0.0:
+            # The cases where _check_scale does not recommend a different scale
+            return scale
+
+        def effects(x: Float64Array1D) -> Float64Array2D:
+            e, sigma2 = self._fitted_resids_variance(x, backcast, var_bounds)
+            return np.column_stack((e / np.sqrt(var), np.log(sigma2)))
+
+        # A parameter can be 0, or close to it by chance
+        step = 1e-6 * np.maximum(np.abs(params), min(var, 1.0))
+        jac = approx_fprime(params, effects, epsilon=step)
+        rms = np.sqrt(np.mean(jac.reshape((2, -1, params.shape[0])) ** 2, axis=1))
+        km = int(self.num_params)
+        effect = np.r_[rms[0, :km], rms[1, km:]]
+        # The parameters of the distribution have no effect. The limit is for those
+        # with almost none, for example an asymmetry if the ARCH coefficient is near 0
+        has_effect = effect > 0
+        scale[has_effect] = np.minimum(1 / effect[has_effect], max(var, 1.0))
+        return scale
 
     @abstractmethod
     def _scale_changed(self) -> None:
@@ -1039,7 +1113,8 @@ class ARCHModel(metaclass=ABCMeta):
         first_obs : int, str, date, datetime, Timestamp or Period, optional
             First observation to use when estimating model. Dates, strings and
             periods can only be used with pandas inputs that have a
-            DatetimeIndex or a PeriodIndex. An integer must be in [-nobs, nobs],
+            DatetimeIndex or a PeriodIndex. A date without a time zone is a time
+            in the time zone of the index. An integer must be in [-nobs, nobs],
             and a date must be in the index. A negative integer counts from the
             end, as in a slice, so that ``first_obs=-100`` uses the last 100
             observations.
@@ -1088,7 +1163,9 @@ class ARCHModel(metaclass=ABCMeta):
         estimated parameters of the volatility process are problematic, for
         example an NGARCH process with a persistence of 1 or more.
 
-        Parameters are optimized using SLSQP.
+        Parameters are optimized using SLSQP. If the variance of the residuals is
+        below 0.1 or at least 10,000, the optimizer uses scaled parameters. The
+        results are in the units of the data.
         """
         if self._y_original is None:
             raise RuntimeError("Cannot estimate model without data.")
@@ -1144,6 +1221,8 @@ class ARCHModel(metaclass=ABCMeta):
                 f"used to estimate the model ({nobs_fit}); got {total_params} (int)"
             )
         self._check_scale(resids)
+        if isinstance(v, FixedVariance):
+            v._rescale(self.scale)
         if self.scale != 1.0:
             # Scale changed, rescale data and reset model
             self._y = to_array_1d(
@@ -1158,7 +1237,7 @@ class ARCHModel(metaclass=ABCMeta):
             self._fit_backcast = None
         else:
             assert backcast is not None
-            backcast = v.backcast_transform(backcast)
+            backcast = v.backcast_transform(self._rescale_backcast(backcast))
             self._fit_backcast = backcast
 
         if has_closed_form:
@@ -1244,9 +1323,24 @@ class ARCHModel(metaclass=ABCMeta):
             _callback_info["display"] = update_freq
         disp_flag = True if disp == "final" else False
 
-        func = self._loglikelihood
+        scale = self._parameter_scale(sv, resids, backcast, var_bounds)
+
+        # The best point of the line searches, which is returned if the optimizer
+        # fails at a worse one. A point that differs from the last point of a line
+        # search in one parameter is a step of the numerical gradient.
+        best: list[Any] = [np.inf, sv / scale]
+        last = [sv / scale]
+
+        def func(x: Float64Array1D, *args: Any) -> float:
+            llf = self._loglikelihood(x * scale, *args)
+            if np.count_nonzero(x != last[0]) != 1:
+                last[0] = x.copy()
+                if llf < best[0] and np.all(a.dot(x * scale) - b >= 0):
+                    best[:] = llf, last[0]
+            return llf
+
         args = (sigma2, backcast, var_bounds)
-        ineq_constraints = constraint(a, b)
+        ineq_constraints = constraint(a * scale, b)
 
         # Copy so that the caller's dict is not modified
         options = {} if options is None else dict(options)
@@ -1259,16 +1353,18 @@ class ARCHModel(metaclass=ABCMeta):
             )
             opt = minimize(  # type: ignore[call-overload]
                 func,
-                sv,
+                sv / scale,
                 args=args,
                 method="SLSQP",
-                bounds=bounds,
+                bounds=np.asarray(bounds, dtype=float) / scale[:, None],
                 constraints=ineq_constraints,
                 tol=tol,
                 callback=_callback,
                 options=options,
             )
 
+        if opt.status != 0 and best[0] < opt.fun:
+            opt.fun, opt.x = best
         if opt.status != 0 and show_warning:
             warnings.warn(
                 convergence_warning.format(code=opt.status, string_message=opt.message),
@@ -1277,6 +1373,7 @@ class ARCHModel(metaclass=ABCMeta):
             )
 
         # 5. Return results
+        opt.x, opt.jac = opt.x * scale, opt.jac / scale  # Undo the scaling
         params = opt.x
         loglikelihood = -1.0 * opt.fun
 
@@ -1494,7 +1591,10 @@ class ARCHModel(metaclass=ABCMeta):
         elif backcast is None:
             backcast = self._backcast
         else:
-            backcast = self.volatility.backcast_transform(backcast)
+            backcast = self.volatility.backcast_transform(
+                self._rescale_backcast(backcast)
+            )
+        assert backcast is not None
 
         kwargs = {
             "sigma2": np.zeros(resids.shape[0], dtype=float),
@@ -1503,18 +1603,24 @@ class ARCHModel(metaclass=ABCMeta):
             "individual": False,
         }
 
-        hess = approx_hess(params, self._loglikelihood, kwargs=kwargs)
+        scale = self._parameter_scale(params, resids, backcast, var_bounds)
+
+        def func(x: Float64Array1D, **kwargs: Any) -> float | Float64Array1D:
+            return self._loglikelihood(x * scale, **kwargs)
+
+        hess = approx_hess(params / scale, func, kwargs=kwargs)
         hess /= nobs
         inv_hess = np.linalg.inv(hess)
         if robust:
             kwargs["individual"] = True
             scores = approx_fprime(
-                params, self._loglikelihood, kwargs=kwargs
+                params / scale, func, kwargs=kwargs
             )  # type: np.ndarray
             score_cov = np.cov(scores.T)
-            return inv_hess.dot(score_cov).dot(inv_hess) / nobs
+            param_cov = inv_hess.dot(score_cov).dot(inv_hess) / nobs
         else:
-            return inv_hess / nobs
+            param_cov = inv_hess / nobs
+        return param_cov * np.outer(scale, scale)
 
     @abstractmethod
     def forecast(
@@ -2371,7 +2477,8 @@ class ARCHModelFixedResult(_SummaryRepr):
             plot_fn = _plot_date
         x_values = np.array(plot_index)
         if plot_mean:
-            y_values = np.asarray(self._dep_var)
+            # The forecasts are in the units of the rescaled data
+            y_values = self.model.scale * np.asarray(self._dep_var)
         else:
             y_values = np.asarray(self.conditional_volatility)
 

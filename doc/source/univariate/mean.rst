@@ -30,7 +30,7 @@ distribution. The model is
    :nowrap:
 
    \begin{eqnarray}
-      y_t        & = & \mu + \epsilon_t + \theta_1 \epsilon_{t-1} + \ldots + \theta_q \epsilon_{t-q} \
+      y_t        & = & \mu + \epsilon_t + \theta_1 \epsilon_{t-1} + \ldots + \theta_q \epsilon_{t-q} \\
       \epsilon_t & = & \sigma_t e_t
    \end{eqnarray}
 
@@ -95,8 +95,11 @@ Special Requirements
 ~~~~~~~~~~~~~~~~~~~~
 A volatility process can only be used in AIM modeling if it supports updating.
 Specifically, the property ``updateable`` must be ``True``. All of the volatility
-processes in the package support updating. A process that is written by the
-user must provide a volatility updater, see :ref:`volatility-processes`.
+processes in the package support updating except
+:class:`~arch.univariate.ConstantVariance`, :class:`~arch.univariate.FixedVariance`
+and :class:`~arch.univariate.APARCH`. The default of the mean models is
+``ConstantVariance``, so ``volatility`` must be provided. A process that is written by
+the user must provide a volatility updater, see :ref:`volatility-processes`.
 
 .. ipython::
 

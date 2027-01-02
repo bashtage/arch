@@ -10,12 +10,13 @@ def stationary_bootstrap_sample_python(
     Generate indices for sampling from the stationary bootstrap.
 
     Parameters
-    -------
-    indices: ndarray
-        Single-dimensional array containing draws from randint with the same
-        size as the data in the range of [0,nobs).
+    ----------
+    indices : ndarray
+        Single-dimensional int64 array containing draws from randint with the same
+        size as the data in the range of [0,nobs). Modified in place.
     u : ndarray
-        Single-dimensional Array of standard uniforms.
+        Single-dimensional float64 array of standard uniforms, with at least as many
+        elements as indices.
     p : float
         Probability that a new block is started in the stationary bootstrap.
         The multiplicative reciprocal of the window length.
@@ -24,6 +25,12 @@ def stationary_bootstrap_sample_python(
     -------
     ndarray
         Indices for an iteration of the stationary bootstrap.
+
+    Notes
+    -----
+    The arrays cannot be None. For speed, the length of u is not checked. If it is
+    shorter than indices, it is read past its end, which can return wrong values or
+    crash Python.
     """
     num_items = indices.shape[0]
     for i in range(1, num_items):

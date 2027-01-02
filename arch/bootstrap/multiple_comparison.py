@@ -774,6 +774,7 @@ class StepM(MultipleComparison):
         # Reset SPA
         selector = np.ones(self.k, dtype=np.bool_)
         self.spa.subset(selector)
+        self.spa.compute()
         all_better_models.sort()
         self._superior_models = all_better_models
 
@@ -860,7 +861,7 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
     Notes
     -----
     The three p-value correspond to different re-centering decisions.
-        - Upper : Never recenter to all models are relevant to distribution
+        - Upper : Always recenter so all models are relevant to distribution
         - Consistent : Only recenter if closer than a log(log(t)) bound
         - Lower : Never recenter a model if worse than benchmark
 
@@ -1036,32 +1037,42 @@ class SPA(MultipleComparison, metaclass=DocStringInheritor):
 
         Parameters
         ----------
-        selector : ndarray
+        selector : array_like
             Boolean array with k elements indicating which columns to use when
-            computing the p-values.  At least one element must be True. This is
-            primarily for use by StepM.
+            computing the p-values, either 1-d or a column (k by 1).  At least one
+            element must be True. This is primarily for use by StepM.
 
         Raises
         ------
         TypeError
             If selector is not an array of Booleans.
         ValueError
-            If selector does not have one element for each model or selects no
-            model.
+            If selector does not have one element for each model, is not 1-d or a
+            column, or selects no model.
         """
-        checked = check_array("selector", selector, shape=(self.k,))
-        rule = f"a Boolean array with {self.k} elements and at least one True"
-        if np.asarray(selector).dtype != np.bool_:
+        check_array("selector", selector, shape=(self.k,))
+        rule = (
+            f"a 1-d or column Boolean array with {self.k} elements and at least one "
+            "True"
+        )
+        values = np.asarray(selector)
+        if values.dtype != np.bool_:
             raise TypeError(
-                f"selector must be {rule}; got {np.asarray(selector).dtype} data "
+                f"selector must be {rule}; got {values.dtype} data "
                 f"({type(selector).__name__})"
             )
-        if not checked.any():
+        # check_array also accepts a row, a scalar if k is 1, and more dimensions
+        if values.shape not in ((self.k,), (self.k, 1)):
+            raise ValueError(
+                f"selector must be {rule}; got shape {values.shape} "
+                f"({type(selector).__name__})"
+            )
+        if not values.any():
             raise ValueError(
                 f"selector must be {rule}; got no True element "
                 f"({type(selector).__name__})"
             )
-        self._selector = np.asarray(selector)
+        self._selector = values.ravel()
 
     def compute(self) -> None:
         """

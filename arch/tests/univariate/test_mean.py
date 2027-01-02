@@ -868,6 +868,8 @@ class TestMeanModel:
         cm.distribution = StudentsT()
         cm.fit(update_freq=UPDATE_FREQ, disp=DISPLAY)
 
+    # Some EGARCH fits with q of 2 or 3 do not converge
+    @pytest.mark.filterwarnings("ignore::arch.utility.exceptions.ConvergenceWarning")
     def test_multiple_lags(self):
         """Smoke test to ensure models estimate with multiple lags"""
         vp = {"garch": GARCH, "egarch": EGARCH, "harch": HARCH, "arch": ARCH}
@@ -1023,6 +1025,8 @@ class TestMeanModel:
         finally:
             sys.stdout = orig_stdout
 
+    # The fit of 14 parameters to 25 observations may also not converge
+    @pytest.mark.filterwarnings("ignore::arch.utility.exceptions.ConvergenceWarning")
     def test_convergence_warning(self):
         y = np.array(
             [
@@ -1230,7 +1234,7 @@ def test_backcast_error(simulated_data):
     with pytest.raises(ValueError, match=r"backcast must be a finite float > 0"):
         zm.fit(backcast=-1, disp=DISPLAY)
     zm = ZeroMean(simulated_data, volatility=RiskMetrics2006())
-    with pytest.raises(ValueError, match=r"User backcast must be either"):
+    with pytest.raises(ValueError, match=r"backcast must be a 1-d array"):
         zm.fit(backcast=np.ones(100), disp=DISPLAY)
 
 
@@ -1619,7 +1623,7 @@ def test_param_cov_riskmetrics_backcast_array():
     cov = res.model.compute_param_cov(res.params, backcast=bc_vec)
     assert_allclose(cov, res.param_cov.to_numpy())
 
-    with pytest.raises(ValueError, match=r"User backcast must be either"):
+    with pytest.raises(ValueError, match=r"backcast must be a 1-d array"):
         res.model.compute_param_cov(res.params, backcast=np.ones(vol.kmax + 1))
 
 

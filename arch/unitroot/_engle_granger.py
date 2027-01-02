@@ -167,8 +167,9 @@ def engle_granger(
     num_x = setup.x.shape[1]
     cv = engle_granger_cv(setup.trend, num_x, nobs)
     pv = engle_granger_pval(stat, setup.trend, num_x)
+    # Without cointegration y and every column of x have their own stochastic trend
     return EngleGrangerTestResults(
-        stat, pv, cv, order=num_x, adf=adf, xsection=xsection, trend=setup.trend
+        stat, pv, cv, order=num_x + 1, adf=adf, xsection=xsection, trend=setup.trend
     )
 
 
@@ -199,6 +200,11 @@ class EngleGrangerTestResults(ResidualCointegrationTestResult):
     xsection : RegressionResults, optional
         The OLS results used in the cross-sectional regression. They must be
         provided.
+
+    Notes
+    -----
+    The results are created by ``engle_granger``. The arguments of the
+    constructor are not validated.
     """
 
     def __init__(

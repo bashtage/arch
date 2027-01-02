@@ -727,7 +727,7 @@ class TestProcess:
         assert_allclose(process.backcast(resids), garch.backcast(resids))
         assert process.backcast_transform(0.5) == 0.5
         assert_allclose(process.backcast_transform([0.5, 0.25]), [0.5, 0.25])
-        with pytest.raises(ValueError, match="User backcast value must be strictly"):
+        with pytest.raises(ValueError, match="backcast must be a finite float > 0"):
             process.backcast_transform(-0.5)
 
     def test_check_forecasting_method(self):

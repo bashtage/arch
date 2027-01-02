@@ -41,6 +41,7 @@ from arch.univariate import (
     FixedVariance,
     MIDASHyperbolic,
     RiskMetrics2006,
+    ZeroMean,
 )
 from arch.univariate.volatility import BootstrapRng
 from arch.utility.exceptions import ValueWarning
@@ -122,6 +123,7 @@ LAGS_BAD = [
     (np.ones((2, 2), dtype=int), ValueError),
     ([[1, 2], [3]], ValueError),
     ([1, INT_MAX + 1], ValueError),
+    ([1, 5, 5], ValueError),
     ([1.5, 2], TypeError),
     ([1.0, 2.0], TypeError),
     ([True, False], TypeError),
@@ -156,6 +158,8 @@ add_good(EWMAVariance, "lam", [*FLOAT_GOOD, None, 0.94, np.float32(0.94), 0.001]
 # RiskMetrics2006
 TAU_GOOD = [2000, 2000.0, np.float32(2000.0), np.float64(2000.0), np.int64(2000)]
 add_bad(RiskMetrics2006, "tau0", [*FLOAT_BAD, (0.0, ValueError), (4.0, ValueError)])
+TAU0_BAD = [(1.0, ValueError), (0.8, ValueError)]
+add_bad(RiskMetrics2006, "tau0", TAU0_BAD, {"tau1": 0.5, "kmax": 1})
 add_good(RiskMetrics2006, "tau0", TAU_GOOD)
 add_bad(RiskMetrics2006, "tau1", [*FLOAT_BAD, (0.0, ValueError), (-1.0, ValueError)])
 CONSTRUCTOR_ROWS.append(
@@ -559,6 +563,123 @@ def test_forecast_start_at_the_end_has_no_rows():
     result = PROCESS.forecast(**FORECAST_BASE, start=RESIDS.shape[0], horizon=2)
     assert result.forecasts is not None
     assert result.forecasts.shape == (0, 2)
+
+
+# Methods that prepare the inputs of the recursions
+POSITIVE_BAD = [*FLOAT_BAD, (0, ValueError), (-1.0, ValueError)]
+BACKCAST_BAD = [
+    # A list is transformed element by element
+    *[(value, exc) for value, exc in POSITIVE_BAD if not isinstance(value, list)],
+    ([], ValueError),
+    ([1.0, 0.0], ValueError),
+    ([1.0, np.nan], ValueError),
+    (["a", "b"], TypeError),
+]
+METHOD_ROWS: list[Row] = []
+for cls in (GARCH, EGARCH, NGARCH, FIGARCH, EWMAVariance, ConstantVariance):
+    METHOD_ROWS += bad_value_rows(
+        cls.__name__,
+        cls().backcast_transform,
+        {},
+        "backcast",
+        BACKCAST_BAD,
+    )
+RM = RiskMetrics2006()
+METHOD_ROWS += bad_value_rows(
+    "RiskMetrics2006",
+    RM.backcast_transform,
+    {},
+    "backcast",
+    [
+        *BACKCAST_BAD,
+        (np.ones(RM.kmax + 1), ValueError),
+        (np.zeros(RM.kmax), ValueError),
+        (np.full(RM.kmax, np.nan), ValueError),
+        (["a"] * RM.kmax, TypeError),
+    ],
+)
+METHOD_ROWS += good_value_rows(
+    "RiskMetrics2006",
+    RM.backcast_transform,
+    {},
+    "backcast",
+    [*FLOAT_GOOD, np.ones(RM.kmax), [1] * RM.kmax, pd.Series(np.ones(RM.kmax))],
+)
+METHOD_ROWS += good_value_rows(
+    "GARCH", GARCH().backcast_transform, {}, "backcast", FLOAT_GOOD
+)
+# FIAPARCH uses the power that is passed. GARCH uses its own power
+METHOD_ROWS += bad_value_rows(
+    "FIAPARCH", FIAPARCH().variance_bounds, {"resids": RESIDS}, "power", POSITIVE_BAD
+)
+METHOD_ROWS += good_value_rows(
+    "FIAPARCH", FIAPARCH().variance_bounds, {"resids": RESIDS}, "power", FLOAT_GOOD
+)
+METHOD_ROWS += bad_value_rows(
+    "variance_bounds", GARCH().variance_bounds, {}, "resids", [([], ValueError)]
+)
+
+
+@pytest.mark.parametrize("row", to_params(METHOD_ROWS))
+def test_methods(row):
+    run_row(row)
+
+
+@pytest.mark.parametrize(
+    ("process", "transform"),
+    [
+        (GARCH(power=1.5), lambda x: x**0.75),
+        (FIGARCH(power=1.0), np.sqrt),
+        (EGARCH(), np.log),
+        (NGARCH(), lambda x: x),
+    ],
+    ids=["GARCH", "FIGARCH", "EGARCH", "NGARCH"],
+)
+def test_backcast_transform_array(process, transform):
+    values = np.array([0.5, 2.0])
+    np.testing.assert_allclose(process.backcast_transform(values), transform(values))
+    scalar = process.backcast_transform(2)
+    assert type(scalar) is float
+    np.testing.assert_allclose(scalar, transform(2.0))
+
+
+@pytest.mark.parametrize("process", [GARCH(), EGARCH()], ids=["GARCH", "EGARCH"])
+def test_fit_backcast_array_needs_components(process):
+    with pytest.raises(TypeError, match=r"^backcast must be a float .*; got shape"):
+        ZeroMean(RESIDS, volatility=process).fit(backcast=[1.0, 2.0], disp="off")
+
+
+@pytest.mark.parametrize(("name", "lower"), [("start", 0), ("stop", -1)])
+def test_start_stop(name, lower):
+    process = GARCH()
+    for value, exc in [*INT_BAD, (lower - 1, ValueError)]:
+        with pytest.raises(exc, match=f"^{name} must be an integer >= {lower}; got "):
+            setattr(process, name, value)
+    for value in (lower, *INT_GOOD):
+        setattr(process, name, value)
+        assert type(getattr(process, name)) is int
+        assert getattr(process, name) == value
+
+
+@pytest.mark.parametrize("process", [EWMAVariance(), RiskMetrics2006()], ids=str)
+@pytest.mark.parametrize("method", ["analytic", "simulation"])
+def test_forecast_ignores_unused_var_bounds(process, method):
+    # The recursions of these processes do not use the bounds
+    def run(var_bounds):
+        draws = np.random.RandomState(0).standard_normal
+        return process.forecast(
+            [],
+            RESIDS,
+            process.backcast(RESIDS),
+            var_bounds,
+            horizon=3,
+            method=method,
+            simulations=5,
+            rng=draws,
+        ).forecasts
+
+    expected = run(process.variance_bounds(RESIDS))
+    np.testing.assert_allclose(run(None), expected, rtol=1e-12)
 
 
 def test_ewma_float32_lam():
