@@ -8,10 +8,15 @@ from pandas import DataFrame, Series
 from scipy import stats
 from statsmodels.iolib.summary import Summary, fmt_2cols, fmt_params
 from statsmodels.iolib.table import SimpleTable
-from statsmodels.regression.linear_model import OLS, RegressionResults
+from statsmodels.regression.linear_model import RegressionResults
 
 from arch._typing import ArrayLike1D, ArrayLike2D, Float64Array, Literal, UnitRootTrend
-from arch.covariance.kernel import CovarianceEstimate, CovarianceEstimator
+from arch.covariance.kernel import (
+    CovarianceEstimate,
+    CovarianceEstimator,
+    _check_bandwidth_method,
+    get_kernel_estimator,
+)
 from arch.unitroot._engle_granger import EngleGrangerTestResults, engle_granger
 from arch.unitroot._phillips_ouliaris import (
     CriticalValueWarning,
@@ -19,13 +24,22 @@ from arch.unitroot._phillips_ouliaris import (
     phillips_ouliaris,
 )
 from arch.unitroot._shared import (
-    KERNEL_ERR,
-    KERNEL_ESTIMATORS,
+    _COINTEGRATION_SINGULAR,
+    _TREND_TERMS,
     _check_cointegrating_regression,
-    _check_kernel,
+    _check_finite_data,
+    _check_finite_estimates,
     _cross_section,
+    _fit_ols,
+    _infeasible_on_error,
 )
 from arch.unitroot.unitroot import SHORT_TREND_DESCRIPTION
+from arch.utility._validation import (
+    check_bool,
+    check_float,
+    check_int,
+    check_option,
+)
 from arch.utility.array import ensure2d
 from arch.utility.io import pval_format, str_format
 from arch.utility.timeseries import add_trend
@@ -72,13 +86,13 @@ class _CommonCointegrationResults:
 
     @property
     def params(self) -> Series:
-        """The estimated parameters of the cointegrating vector"""
+        """The estimated parameters of the cointegrating vector."""
         return self._params.iloc[: self._ci_size]
 
     @cached_property
     def std_errors(self) -> Series:
         """
-        Standard errors  of the parameters in the cointegrating vector
+        Standard errors of the parameters in the cointegrating vector.
         """
         se = np.sqrt(np.diag(self.cov))
         return Series(se, index=self.params.index, name="std_errors")
@@ -86,45 +100,45 @@ class _CommonCointegrationResults:
     @cached_property
     def tvalues(self) -> Series:
         """
-        T-statistics of the parameters in the cointegrating vector
+        T-statistics of the parameters in the cointegrating vector.
         """
         return Series(self.params / self.std_errors, name="tvalues")
 
     @cached_property
     def pvalues(self) -> Series:
         """
-        P-value of the parameters in the cointegrating vector
+        P-values of the parameters in the cointegrating vector.
         """
-        return Series(2 * (1 - stats.norm.cdf(np.abs(self.tvalues))), name="pvalues")
+        return Series(2 * stats.norm.sf(np.abs(self.tvalues)), name="pvalues")
 
     @property
     def cov(self) -> pd.DataFrame:
-        """The estimated parameter covariance of the cointegrating vector"""
+        """The estimated parameter covariance of the cointegrating vector."""
         return self._cov.iloc[: self._ci_size, : self._ci_size]
 
     @property
     def resid(self) -> Series:
-        """The model residuals"""
+        """The model residuals."""
         return self._resid
 
     @property
     def kernel(self) -> str:
-        """The kernel used to estimate the covariance"""
+        """The kernel used to estimate the covariance."""
         return self._kernel
 
     @property
     def bandwidth(self) -> float:
-        """The bandwidth used in the parameter covariance estimation"""
+        """The bandwidth used in the parameter covariance estimation."""
         return self._bandwidth
 
     @property
     def rsquared(self) -> float:
-        """The model R²"""
+        """The model R²."""
         return self._rsquared
 
     @property
     def rsquared_adj(self) -> float:
-        """The degree-of-freedom adjusted R²"""
+        """The degree-of-freedom adjusted R²."""
         return self._rsquared_adj
 
     @cached_property
@@ -162,9 +176,14 @@ class _CommonCointegrationResults:
 
         .. math::
 
-            \hat{\sigma}^2 = T^{-1} \sum _{t=p}^{T-q} \hat{\epsilon}_t^2
+            \hat{\sigma}^2 = n^{-1} \sum _{t} \hat{\epsilon}_t^2
 
-        If `df_adjust` is True, then the estimator is rescaled by T/(T-m) where
+        where n is the number of residuals. Fully Modified OLS and Canonical
+        Cointegrating Regression have a residual for each observation. Dynamic
+        OLS with p lags and q leads has residuals for t = p+2, ..., T-q, where
+        T is the number of observations, so that n = T-p-q-1.
+
+        If `df_adjust` is True, then the estimator is rescaled by n/(n-m) where
         m is the number of regressors in the model.
         """
         return float(np.asarray(self._df_scale * self._cov_est.short_run)[0, 0])
@@ -256,12 +275,12 @@ class _CommonCointegrationResults:
 
     def summary(self) -> Summary:
         """
-        Summary of the model, containing estimated parameters and std. errors
+        Summary of the model, containing estimated parameters and std. errors.
 
         Returns
         -------
-        Summary
-            A summary instance with method that support export to text, csv
+        statsmodels.iolib.summary.Summary
+            A summary instance with methods that support export to text, csv
             or latex.
         """
         if self._bandwidth != int(self._bandwidth):
@@ -300,7 +319,7 @@ class _CommonCointegrationResults:
 
 class DynamicOLSResults(_CommonCointegrationResults):
     """
-    Estimation results for Dynamic OLS models
+    Estimation results for Dynamic OLS models.
 
     Parameters
     ----------
@@ -319,10 +338,19 @@ class DynamicOLSResults(_CommonCointegrationResults):
     kernel_est : CovarianceEstimator
         The covariance estimator instance used to estimate the parameter
         covariance.
+    num_x : int
+        The number of right-hand-side variables in the cointegrating regression.
+    trend : {"n", "c", "ct", "ctt"}
+        The trend included in the cointegrating regression.
     reg_results : RegressionResults
         Regression results from fitting statsmodels OLS.
     df_adjust : bool
         Whether to degree of freedom adjust the estimator.
+
+    Notes
+    -----
+    The results are created by ``DynamicOLS.fit``. The arguments of the
+    constructor are not validated.
     """
 
     def __init__(
@@ -358,29 +386,29 @@ class DynamicOLSResults(_CommonCointegrationResults):
 
     @property
     def full_params(self) -> Series:
-        """The complete set of parameters, including leads and lags"""
+        """The complete set of parameters, including leads and lags."""
         return self._params
 
     @property
     def full_cov(self) -> pd.DataFrame:
         """
-        Parameter covariance of the all model parameters, incl. leads and lags
+        Parameter covariance of all the model parameters, incl. leads and lags.
         """
         return self._cov
 
     @property
     def lags(self) -> int:
-        """The number of lags included in the model"""
+        """The number of lags included in the model."""
         return self._lags
 
     @property
     def leads(self) -> int:
-        """The number of leads included in the model"""
+        """The number of leads included in the model."""
         return self._leads
 
     @property
     def cov_type(self) -> str:
-        """The type of parameter covariance estimator used"""
+        """The type of parameter covariance estimator used."""
         return self._cov_type
 
     @property
@@ -393,20 +421,26 @@ class DynamicOLSResults(_CommonCointegrationResults):
 
     def summary(self, full: bool = False) -> Summary:
         """
-        Summary of the model, containing estimated parameters and std. errors
+        Summary of the model, containing estimated parameters and std. errors.
 
         Parameters
         ----------
-        full : bool, default False
+        full : bool, optional
             Flag indicating whether to include all estimated parameters
-            (True) or only the parameters of the cointegrating vector
+            (True) or only the parameters of the cointegrating vector.
 
         Returns
         -------
-        Summary
-            A summary instance with method that support export to text, csv
+        statsmodels.iolib.summary.Summary
+            A summary instance with methods that support export to text, csv
             or latex.
+
+        Raises
+        ------
+        TypeError
+            If full is not a bool.
         """
+        full = check_bool("full", full)
         if self._bandwidth != int(self._bandwidth):
             bw = str_format(self._bandwidth)
         else:
@@ -434,7 +468,7 @@ class DynamicOLSResults(_CommonCointegrationResults):
             stubs = list(self.full_params.index)
             se = np.sqrt(np.diag(self.full_cov))
             tstats = params / se
-            pvalues = 2 * (1 - stats.norm.cdf(np.abs(tstats)))
+            pvalues = 2 * stats.norm.sf(np.abs(tstats))
         else:
             params = np.asarray(self.params)
             stubs = list(self.params.index)
@@ -452,41 +486,71 @@ class DynamicOLSResults(_CommonCointegrationResults):
 
 class DynamicOLS:
     r"""
-    Dynamic OLS (DOLS) cointegrating vector estimation
+    Dynamic OLS (DOLS) cointegrating vector estimation.
 
     Parameters
     ----------
     y : array_like
-        The left-hand-side variable in the cointegrating regression.
+        The left-hand-side variable in the cointegrating regression. It must be
+        1-d and contain only finite values.
     x : array_like
-        The right-hand-side variables in the cointegrating regression.
-    trend : {"n","c","ct","ctt"}, default "c"
-        Trend to include in the cointegrating regression. Trends are:
+        The right-hand-side variables in the cointegrating regression. It must
+        be 1-d or 2-d with the same number of rows as y, at least 1 column,
+        the same index as y if both are pandas objects, and contain only finite
+        values. The number of rows must be at least two more than the number of
+        parameters in the cointegrating regression (the number of columns of x
+        and the number of terms in trend).
+    trend : {"n", "c", "ct", "ctt"}, optional
+        Trend to include in the cointegrating regression. Not case sensitive.
+        Trends are:
 
         * "n": No deterministic terms
         * "c": Constant
         * "ct": Constant and linear trend
         * "ctt": Constant, linear and quadratic trends
-    lags : int, default None
+
+    lags : int, optional
         The number of lags to include in the model.  If None, the optimal
-        number of lags is chosen using method.
-    leads : int, default None
+        number of lags is chosen using method. It must be an integer between 0
+        and nobs - 2.
+    leads : int, optional
         The number of leads to include in the model.  If None, the optimal
-        number of leads is chosen using method.
-    common : bool, default False
+        number of leads is chosen using method. It must be an integer between 0
+        and nobs - 2.
+    common : bool, optional
         Flag indicating that lags and leads should be restricted to the same
-        value. When common is None, lags must equal leads and max_lag must
+        value. When common is True, lags must equal leads and max_lag must
         equal max_lead.
-    max_lag : int, default None
-        The maximum lag to consider. See Notes for value used when None.
-    max_lead : int, default None
-        The maximum lead to consider. See Notes for value used when None.
-    method : {"aic","bic","hqic"}, default "bic"
-        The method used to select lag length when lags or leads is None.
+    max_lag : int, optional
+        The maximum lag to consider. See Notes for value used when None. It
+        must be an integer between 0 and nobs - 2.
+    max_lead : int, optional
+        The maximum lead to consider. See Notes for value used when None. It
+        must be an integer between 0 and nobs - 2.
+    method : {"aic", "bic", "hqic"}, optional
+        The method used to select lag length when lags or leads is None. Not
+        case sensitive.
 
         * "aic" - Akaike Information Criterion
         * "hqic" - Hannan-Quinn Information Criterion
         * "bic" - Schwartz/Bayesian Information Criterion
+
+    Raises
+    ------
+    TypeError
+        If y or x cannot be converted to float64, lags, leads, max_lag or
+        max_lead is not an integer or None, common is not a bool, or trend or
+        method is not a string.
+    ValueError
+        If y or x contains NaN or inf, does not have the required dimensions, the
+        same number of rows or the same index, or has too few rows. Also if lags,
+        leads, max_lag or max_lead is not between 0 and nobs - 2, if common is
+        True and lags and leads (or max_lag and max_lead) differ, if the sample
+        that remains after the differences, lags and leads is not larger than
+        the number of parameters of the largest model in the search, or if
+        trend or method is not one of the options.
+    InfeasibleTestException
+        If y is constant. This is also a ``ValueError``.
 
     Notes
     -----
@@ -499,18 +563,31 @@ class DynamicOLS:
              + \sum _{j=1}^q \Delta X_{t+j} \lambda_j + \epsilon_t
 
     where p is the lag length and q is the lead length.  :math:`D_t` is a
-    vector containing the deterministic terms, if any. All specifications
+    vector containing the deterministic terms, if any. The time trends equal 1
+    in the first observation that is used in the regression. All specifications
     include the contemporaneous difference :math:`\Delta X_{t}`.
 
-    When lag lengths are not provided, the optimal lag length is chosen to
-    minimize an Information Criterion of the form
+    When lags or leads are not provided, the model minimizes an information
+    criterion over the orders being selected. A fixed order takes precedence
+    over its corresponding maximum. All candidates use the sample left by
+    the largest lag and lead under consideration. The selected model is
+    then fitted on all observations available for its orders.
+
+    If max_lag or max_lead is None, it is :math:`12 (T/100)^{1/4}` rounded up,
+    where T is the number of observations, or the largest smaller value that
+    leaves at least two observations for each parameter of the largest model in
+    the search.
+
+    The information criterion has the form
 
     .. math::
 
         \ln\left(\hat{\sigma}^2\right) + k\frac{c}{T}
 
     where c is 2 for Akaike, :math:`2\ln\ln T` for Hannan-Quinn and
-    :math:`\ln T` for Schwartz/Bayesian.
+    :math:`\ln T` for Schwartz/Bayesian, k is the number of regressors, T is
+    the number of observations in the sample that the candidates share and
+    :math:`\hat{\sigma}^2` is the sum of the squared residuals divided by T.
 
     See [1]_ and [2]_ for further details.
 
@@ -540,30 +617,23 @@ class DynamicOLS:
         self._y = setup.y
         self._x = setup.x
         self._trend = setup.trend
-        self._lags = lags
-        self._leads = leads
-        self._max_lag = max_lag
-        self._max_lead = max_lead
-        self._method = method
-        self._common = bool(common)
+        # At least one observation must remain after the first difference
+        upper = self._y.shape[0] - 2
+        self._lags = check_int("lags", lags, lower=0, upper=upper, allow_none=True)
+        self._leads = check_int("leads", leads, lower=0, upper=upper, allow_none=True)
+        self._max_lag = check_int(
+            "max_lag", max_lag, lower=0, upper=upper, allow_none=True
+        )
+        self._max_lead = check_int(
+            "max_lead", max_lead, lower=0, upper=upper, allow_none=True
+        )
+        self._method = check_option("method", method, ("aic", "bic", "hqic"))
+        self._common = check_bool("common", common)
         self._y_df = pd.DataFrame(self._y)
         self._check_inputs()
 
     def _check_inputs(self) -> None:
         """Validate the inputs"""
-        if not isinstance(self._method, str) or self._method.lower() not in (
-            "aic",
-            "bic",
-            "hqic",
-        ):
-            raise ValueError('method must be one of "aic", "bic", or "hqic"')
-        max_lag = self._max_lag
-        self._max_lag = int(max_lag) if max_lag is not None else max_lag
-        max_lead = self._max_lead
-        self._max_lead = int(max_lead) if max_lead is not None else max_lead
-        self._leads = int(self._leads) if self._leads is not None else self._leads
-        self._lags = int(self._lags) if self._lags is not None else self._lags
-
         if self._common and self._leads != self._lags:
             raise ValueError(
                 "common is specified but leads and lags have different values"
@@ -572,16 +642,25 @@ class DynamicOLS:
             raise ValueError(
                 "common is specified but max_lead and max_lag have different values"
             )
-        max_ll = self._max_lead_lag()
-
-        obs_remaining = self._y.shape[0] - 1
-        obs_remaining -= max_ll if max_lag is None else max_lag
-        obs_remaining -= max_ll if max_lead is None else max_lead
-        if obs_remaining <= 0:
+        max_lag, max_lead = self._order_limits()
+        rows = self._y.shape[0] - 1 - max_lag - max_lead
+        if rows <= 0 and self._lags is None and self._leads is None:
             raise ValueError(
                 "max_lag and max_lead are too large for the amount of "
                 "data. The largest model specification in the search "
                 "cannot be estimated."
+            )
+        # The largest model must have fewer parameters than the common sample
+        # has rows. Otherwise it can fit the data exactly.
+        num_x = self._x.shape[1]
+        # x, the trend, and the difference of x with its lags and leads
+        num_params = num_x * (max_lag + max_lead + 2) + _TREND_TERMS[self._trend]
+        if rows <= num_params:
+            raise ValueError(
+                "lags, leads, max_lag and max_lead are too large for the amount of "
+                f"data. {rows} observations remain after the differences, lags and "
+                f"leads, which is not more than the {num_params} parameters of the "
+                "largest model in the search."
             )
 
     def _format_variables(
@@ -600,7 +679,7 @@ class DynamicOLS:
                 [f"D.{c}.{typ}{abs(lag)}" for c in lag_data.columns]
             )
             if lag == 0:
-                lag_data.columns = pd.Index([f"D.{c}" for c in lag_data.columns])
+                lag_data.columns = pd.Index([f"D.{c}" for c in delta_x.columns])
             data.append(lag_data)
         data_df: pd.DataFrame = pd.concat(data, axis=1).dropna()
         lhs, rhs = data_df.iloc[:, :1], data_df.iloc[:, 1:]
@@ -630,26 +709,27 @@ class DynamicOLS:
             penalty = float(np.log(nobs))
         return np.log(sigma2) + nparam * penalty / nobs
 
-    def _max_lead_lag(self) -> int:
-        nobs = self._y.shape[0]
-        return int(np.ceil(12.0 * (nobs / 100) ** (1 / 4)))
+    def _order_limits(self) -> tuple[int, int]:
+        """Return the largest lag and lead used to form the estimation sample."""
+        nobs, num_x = self._x.shape
+        lag = self._lags if self._lags is not None else self._max_lag
+        lead = self._leads if self._leads is not None else self._max_lead
+        # The largest lag + lead that leaves 2 observations for each parameter of the
+        # largest model, both counted as in _check_inputs, less the order that is given
+        limit = nobs - 1 - 2 * (2 * num_x + _TREND_TERMS[self._trend])
+        limit = limit // (2 * num_x + 1) - (lag or 0) - (lead or 0)
+        if lag is None and lead is None:
+            limit //= 2
+        default = int(np.ceil(12.0 * (nobs / 100) ** (1 / 4)))
+        default = min(default, max(limit, 0))
+        return (default if lag is None else lag, default if lead is None else lead)
 
     def _leads_and_lags(self) -> tuple[int, int]:
         """Select the optimal number of leads and lags"""
         if self._lags is not None and self._leads is not None:
             return self._leads, self._lags
-        nobs = self._y.shape[0]
-        max_lead_lag = int(np.ceil(12.0 * (nobs / 100) ** (1 / 4)))
-        if self._lags is None:
-            max_lag = max_lead_lag if self._max_lag is None else self._max_lag
-            min_lag = 0
-        else:
-            min_lag = max_lag = self._lags
-        if self._leads is None:
-            max_lead = max_lead_lag if self._max_lead is None else self._max_lead
-            min_lead = 0
-        else:
-            min_lead = max_lead = self._leads
+        max_lag, max_lead = self._order_limits()
+        min_lag, min_lead = self._lags or 0, self._leads or 0
         variables = self._format_variables(max_lead, max_lag)
         lhs = np.asarray(variables[0])
         rhs = np.asarray(variables[1])
@@ -678,54 +758,74 @@ class DynamicOLS:
                     best_leads_and_lags = (lead, lag)
         return best_leads_and_lags
 
+    @_infeasible_on_error("Dynamic OLS", "estimates")
     def fit(
         self,
         cov_type: Literal[
             "unadjusted", "homoskedastic", "robust", "kernel"
         ] = "unadjusted",
         kernel: str = "bartlett",
-        bandwidth: int | None = None,
+        bandwidth: float | None = None,
         force_int: bool = False,
         df_adjust: bool = False,
+        bandwidth_method: str = "newey-west",
     ) -> DynamicOLSResults:
         r"""
-        Estimate the Dynamic OLS regression
+        Estimate the Dynamic OLS regression.
 
         Parameters
         ----------
-        cov_type : str, default "unadjusted"
-            Either "unadjusted" (or is equivalent "homoskedastic") or "robust"
-            (or its equivalent "kernel").
-        kernel : str, default "bartlett"
-            The string name of any of any known kernel-based long-run
-            covariance estimators. Common choices are "bartlett" for the
+        cov_type : {"unadjusted", "homoskedastic", "robust", "kernel"}, optional
+            Either "unadjusted" (or its equivalent "homoskedastic") or "robust"
+            (or its equivalent "kernel"). Not case sensitive.
+        kernel : str, optional
+            The string name of any known kernel-based long-run
+            covariance estimator. Common choices are "bartlett" for the
             Bartlett kernel (Newey-West), "parzen" for the Parzen kernel
-            and "quadratic-spectral" for the Quadratic Spectral kernel.
-        bandwidth : int, default None
-            The bandwidth to use. If not provided, the optimal bandwidth is
-            estimated from the data. Setting the bandwidth to 0 and using
-            "unadjusted" produces the classic OLS covariance estimator.
-            Setting the bandwidth to 0 and using "robust" produces White's
-            covariance estimator.
-        force_int : bool, default False
-            Whether the force the estimated optimal bandwidth to be an integer.
-        df_adjust : bool, default False
-            Whether the adjust the parameter covariance to account for the
+            and "quadratic-spectral" for the Quadratic Spectral kernel. Not case
+            sensitive.
+        bandwidth : float, optional
+            The bandwidth to use. It must be a finite non-negative number. If
+            not provided, the optimal bandwidth is estimated from the data.
+            Setting the bandwidth to 0 and using "unadjusted" produces the
+            classic OLS covariance estimator. Setting the bandwidth to 0 and
+            using "robust" produces White's covariance estimator.
+        force_int : bool, optional
+            Whether to force the estimated optimal bandwidth to be an integer.
+        df_adjust : bool, optional
+            Whether to adjust the parameter covariance to account for the
             number of parameters estimated in the regression. If true, the
             parameter covariance estimator is multiplied by T/(T-k) where
             k is the number of regressors in the model.
+        bandwidth_method : {"newey-west", "andrews"}, optional
+            The method used to estimate the bandwidth when bandwidth is None.
+            "newey-west" uses the nonparametric estimate of Newey and West (1994)
+            and "andrews" uses the AR(1) plug-in estimate of Andrews (1991), see
+            ``opt_bandwidth`` of the kernel estimators. Not case sensitive, and
+            hyphens and underscores are ignored as in the names of kernels.
+            Ignored if bandwidth is provided.
 
         Returns
         -------
         DynamicOLSResults
             The estimation results.
 
+        Raises
+        ------
+        TypeError
+            If bandwidth is not a real number or None, force_int or df_adjust is
+            not a bool, or cov_type, kernel or bandwidth_method is not a string.
+        ValueError
+            If bandwidth is negative, NaN or inf, cov_type, kernel or
+            bandwidth_method is not one of the options, or bandwidth_method is
+            "andrews" and the AR(1) cannot be fitted to the residuals or scores.
+
         See Also
         --------
         arch.unitroot.cointegration.engle_granger
-            Cointegration testing using the Engle-Granger methodology
+            Cointegration testing using the Engle-Granger methodology.
         statsmodels.regression.linear_model.OLS
-            Ordinal Least Squares regression.
+            Ordinary Least Squares regression.
 
         Notes
         -----
@@ -751,19 +851,47 @@ class DynamicOLS:
         Consistent estimator of the covariance of the regression scores
         :math:`Z_t\epsilon_t`.
         """
+        cov_type = cast(
+            "Literal['unadjusted', 'homoskedastic', 'robust', 'kernel']",
+            check_option(
+                "cov_type",
+                cov_type,
+                ("unadjusted", "homoskedastic", "robust", "kernel"),
+            ),
+        )
+        get_kernel_estimator(kernel)
+        bandwidth = check_float("bandwidth", bandwidth, lower=0.0, allow_none=True)
+        force_int = check_bool("force_int", force_int)
+        df_adjust = check_bool("df_adjust", df_adjust)
+        bandwidth_method = _check_bandwidth_method(bandwidth_method)
         leads, lags = self._leads_and_lags()
         # TODO: Rank check and drop??
         lhs, rhs = self._format_variables(leads, lags)
-        mod = OLS(lhs, rhs)
-        res = mod.fit()
+        # The leads and lags of the differences of x can be collinear even if the
+        # cointegrating regression is not, for example if a column of x is a trend
+        res = _fit_ols(
+            lhs,
+            rhs,
+            "Dynamic OLS",
+            hint=_COINTEGRATION_SINGULAR,
+            result="the parameters cannot be estimated",
+        )
         coeffs = np.asarray(res.params)
         resid = pd.Series(
             lhs.squeeze() - np.asarray(rhs @ coeffs).squeeze(), name="resid"
         )
         cov, est = self._cov(
-            cov_type, kernel, bandwidth, force_int, df_adjust, rhs, resid
+            cov_type,
+            kernel,
+            bandwidth,
+            force_int,
+            df_adjust,
+            rhs,
+            resid,
+            bandwidth_method,
         )
         params = Series(np.squeeze(coeffs), index=rhs.columns, name="params")
+        _check_finite_estimates(params, cov, "Dynamic OLS")
         num_x = self._x.shape[1]
         return DynamicOLSResults(
             params,
@@ -783,39 +911,85 @@ class DynamicOLS:
     def _cov(
         cov_type: Literal["unadjusted", "homoskedastic", "robust", "kernel"],
         kernel: str,
-        bandwidth: int | None,
+        bandwidth: float | None,
         force_int: bool,
         df_adjust: bool,
         rhs: pd.DataFrame,
         resids: Series,
+        bandwidth_method: str = "newey-west",
     ) -> tuple[pd.DataFrame, CovarianceEstimator]:
         """Estimate the covariance"""
-        kernel = kernel.lower().replace("-", "").replace("_", "")
-        if kernel not in KERNEL_ESTIMATORS:
-            raise ValueError(KERNEL_ERR)
+        kernel_est = get_kernel_estimator(kernel)
         x = np.asarray(rhs)
         eps = ensure2d(np.asarray(resids), "eps")
         nobs, nx = x.shape
         sigma_xx = x.T @ x / nobs
         sigma_xx_inv = np.linalg.inv(sigma_xx)
-        kernel_est = KERNEL_ESTIMATORS[kernel]
         scale = nobs / (nobs - nx) if df_adjust else 1.0
         if cov_type in ("unadjusted", "homoskedastic"):
-            est = kernel_est(eps, bandwidth, center=False, force_int=force_int)
+            est = kernel_est(
+                eps,
+                bandwidth,
+                center=False,
+                force_int=force_int,
+                bandwidth_method=bandwidth_method,
+            )
             sigma2 = np.squeeze(est.cov.long_run)
             cov = (scale * sigma2) * sigma_xx_inv / nobs
         elif cov_type in ("robust", "kernel"):
             scores = x * eps
-            est = kernel_est(scores, bandwidth, center=False, force_int=force_int)
+            est = kernel_est(
+                scores,
+                bandwidth,
+                center=False,
+                force_int=force_int,
+                bandwidth_method=bandwidth_method,
+            )
             s = est.cov.long_run
             cov = scale * sigma_xx_inv @ s @ sigma_xx_inv / nobs
         else:
-            raise ValueError("Unknown cov_type")
+            raise ValueError(f"Unknown cov_type: {cov_type}")
         cov_df = pd.DataFrame(cov, columns=rhs.columns, index=rhs.columns)
         return cov_df, est
 
 
 class CointegrationAnalysisResults(_CommonCointegrationResults):
+    """
+    Estimation results for cointegrating vector estimators.
+
+    Returned by the ``fit`` method of FullyModifiedOLS and CanonicalCointegratingReg.
+
+    Parameters
+    ----------
+    params : Series
+        The estimated model parameters.
+    cov : DataFrame
+        The estimated parameter covariance.
+    resid : Series
+        The model residuals.
+    omega_112 : float
+        The long-run variance estimate used in the parameter covariance estimator.
+    kernel_est : CovarianceEstimator
+        The covariance estimator instance used to estimate the long-run variance
+        of the residuals.
+    num_x : int
+        The number of right-hand-side variables in the cointegrating regression.
+    trend : {"n", "c", "ct", "ctt"}
+        The trend included in the cointegrating regression.
+    df_adjust : bool
+        Whether the parameter covariance was adjusted for degrees of freedom.
+    rsquared : float
+        The model R-squared.
+    rsquared_adj : float
+        The degree-of-freedom adjusted R-squared.
+    estimator_type : str
+        The name of the estimator, which is used in the summary.
+
+    Notes
+    -----
+    The arguments of the constructor are not validated.
+    """
+
     def __init__(
         self,
         params: Series,
@@ -847,7 +1021,7 @@ class CointegrationAnalysisResults(_CommonCointegrationResults):
     @property
     def long_run_variance(self) -> float:
         """
-        Long-run variance estimate used in the parameter covariance estimator
+        Long-run variance estimate used in the parameter covariance estimator.
         """
         return self._omega_112
 
@@ -858,21 +1032,41 @@ COMMON_DOCSTRING = r"""
     Parameters
     ----------
     y : array_like
-        The left-hand-side variable in the cointegrating regression.
+        The left-hand-side variable in the cointegrating regression. It must be
+        1-d and contain only finite values.
     x : array_like
-        The right-hand-side variables in the cointegrating regression.
-    trend : {"n","c","ct","ctt"}, default "c"
-        Trend to include in the cointegrating regression. Trends are:
+        The right-hand-side variables in the cointegrating regression. It must
+        be 1-d or 2-d with the same number of rows as y, at least 1 column,
+        the same index as y if both are pandas objects, and contain only finite
+        values. The number of rows must be at least two more than the number of
+        parameters in the cointegrating regression (the number of columns of x
+        and the number of terms in trend).
+    trend : {"n", "c", "ct", "ctt"}, optional
+        Trend to include in the cointegrating regression. Not case sensitive.
+        Trends are:
 
         * "n": No deterministic terms
         * "c": Constant
         * "ct": Constant and linear trend
         * "ctt": Constant, linear and quadratic trends
-    x_trend : {None,"c","ct","ctt"}, default None
-        Trends that affects affect the x-data but do not appear in the
+
+    x_trend : {"c", "ct", "ctt"}, optional
+        Trends that affect the x-data but do not appear in the
         cointegrating regression. x_trend must be at least as large as
         trend, so that if trend is "ct", x_trend must be either "ct" or
-        "ctt".
+        "ctt". If None, x_trend is the same as trend. Not case sensitive.
+
+    Raises
+    ------
+    TypeError
+        If y or x cannot be converted to float64, or trend or x_trend is not a
+        string.
+    ValueError
+        If y or x contains NaN or inf, does not have the required dimensions, the
+        same number of rows or the same index, or has too few rows. Also if trend
+        or x_trend is not one of the options.
+    InfeasibleTestException
+        If y is constant. This is also a ``ValueError``.
 
     Notes
     -----
@@ -912,6 +1106,17 @@ COMMON_DOCSTRING = r"""
                          \omega'_{12} & \Omega_{22}
                 \end{array} \right]
 
+    .. math::
+
+       \Lambda_0 = \left[\begin{array}{cc}
+                         \lambda_{11} & \lambda_{12} \\
+                         \lambda_{21} & \Lambda_{22}
+                \end{array} \right]
+
+    The estimates of the covariance matrices use the residuals
+    :math:`\hat{\eta}_t`, :math:`t=2,\ldots,T`, and divide the autocovariances
+    by T-1.
+
     The cointegrating vector is then estimated using modified data
 
 %(estimator)s
@@ -926,12 +1131,18 @@ CCR_ESTIMATOR = r"""
         Y^\star_t & = Y_t - (\hat{\Sigma}^{-1} \hat{\Lambda}_2 \hat{\beta}
                            + \hat{\kappa})' \hat{\eta}_t
 
-    where :math:`\hat{\kappa} = (0,\hat{\Omega}_{22}^{-1}\hat{\Omega}'_{12})` and
-    the regression
+    where :math:`\hat{\Sigma}` is the estimate of the short-run covariance
+    :math:`E[\eta_t\eta_t']`, :math:`\hat{\Lambda}_2` contains the columns of
+    :math:`\hat{\Lambda}_0` that correspond to :math:`\eta_{2t}`,
+    :math:`\hat{\beta}` is the OLS estimate of :math:`\beta` and
+    :math:`\hat{\kappa} = (0,\hat{\Omega}_{22}^{-1}\hat{\omega}'_{12})`. The
+    regression
 
     .. math::
 
        Y^\star_t = D_{1t} \delta + X^\star_t \beta + \eta^\star_{1t}
+
+    is then estimated using OLS.
 
     See [1]_ for further details.
 
@@ -946,25 +1157,25 @@ FMOLS_METHOD = "Fully Modified OLS"
 FMOLS_ESTIMATOR = r"""
     .. math::
 
-       Y^\star_t = Y_t - \hat{\omega}_{12}\hat{\Omega}_{22}\hat{\eta}_{2t}
+       Y^\star_t = Y_t - \hat{\omega}_{12}\hat{\Omega}_{22}^{-1}\hat{\eta}_{2t}
 
     as
 
     .. math::
 
-        \hat{\theta} = \left[\begin{array}{c}\hat{\gamma}_1 \\
-                       \hat{\beta} \end{array}\right]
+        \hat{\theta} = \left[\begin{array}{c}\hat{\beta} \\
+                       \hat{\delta} \end{array}\right]
                      = \left(\sum_{t=2}^T Z_tZ'_t\right)^{-1}
-                       \left(\sum_{t=2}^t Z_t Y^\star_t -
-                       T \left[\begin{array}{c} 0 \\ \lambda^{\star\prime}_{12}
-                       \end{array}\right]\right)
+                       \left(\sum_{t=2}^T Z_t Y^\star_t -
+                       (T-1) \left[\begin{array}{c} \hat{\lambda}^{\star\prime}_{12}
+                       \\ 0 \end{array}\right]\right)
 
-    where the bias term is defined
+    where :math:`Z_t = (X_t, D_{1t})'` and the bias term is defined
 
     .. math::
 
-       \lambda^\star_{12} = \hat{\lambda}_{12}
-                            - \hat{\omega}_{12}\hat{\Omega}_{22}\hat{\omega}_{21}
+       \hat{\lambda}^\star_{12} = \hat{\lambda}_{12}
+                            - \hat{\omega}_{12}\hat{\Omega}_{22}^{-1}\hat{\Lambda}_{22}
 
     See [1]_ for further details.
 
@@ -974,6 +1185,23 @@ FMOLS_ESTIMATOR = r"""
        models of cointegration: A simulation study. Advances in Econometrics,
        8(1989), 225-248.
 """
+
+
+def _check_fit_arguments(
+    bandwidth: float | None,
+    force_int: bool,
+    diff: bool,
+    df_adjust: bool,
+    bandwidth_method: str,
+) -> tuple[float | None, bool, bool, bool, str]:
+    """Check the arguments of the fit method of FMOLS and CCR"""
+    return (
+        check_float("bandwidth", bandwidth, lower=0.0, allow_none=True),
+        cast("bool", check_bool("force_int", force_int)),
+        cast("bool", check_bool("diff", diff)),
+        cast("bool", check_bool("df_adjust", df_adjust)),
+        _check_bandwidth_method(bandwidth_method),
+    )
 
 
 @Substitution(method=FMOLS_METHOD, estimator=FMOLS_ESTIMATOR)
@@ -990,13 +1218,29 @@ class FullyModifiedOLS:
         self._y = setup.y
         self._x = setup.x
         self._trend = setup.trend
-        self._x_trend = x_trend
+        self._x_trend: UnitRootTrend | None = None
+        if x_trend is not None:
+            # The documented options are "c", "ct" and "ctt", "n" and "t" also work
+            self._x_trend = cast(
+                "UnitRootTrend",
+                check_option(
+                    "x_trend",
+                    x_trend,
+                    ("n", "c", "ct", "ctt", "t"),
+                    display=("c", "ct", "ctt"),
+                ),
+            )
         self._y_df = pd.DataFrame(self._y)
 
     def _common_fit(
-        self, kernel: str, bandwidth: float | None, force_int: bool, diff: bool
+        self,
+        kernel: str,
+        bandwidth: float | None,
+        force_int: bool,
+        diff: bool,
+        bandwidth_method: str = "newey-west",
     ) -> tuple[CovarianceEstimator, Float64Array, Float64Array]:
-        kernel = _check_kernel(kernel)
+        kern_est = get_kernel_estimator(kernel)
         res = _cross_section(self._y, self._x, self._trend)
         x = np.asarray(self._x)
         eta_1 = np.asarray(res.resid)
@@ -1018,9 +1262,13 @@ class FullyModifiedOLS:
                 eps = x
             eta_2 = np.diff(eps, axis=0)
         eta = np.column_stack([eta_1[1:], eta_2])
-        kernel = _check_kernel(kernel)
-        kern_est = KERNEL_ESTIMATORS[kernel]
-        cov_est = kern_est(eta, bandwidth=bandwidth, center=False, force_int=force_int)
+        cov_est = kern_est(
+            eta,
+            bandwidth=bandwidth,
+            center=False,
+            force_int=force_int,
+            bandwidth_method=bandwidth_method,
+        )
         beta = np.asarray(res.params)[: x.shape[1]]
         return cov_est, eta, beta
 
@@ -1041,6 +1289,7 @@ class FullyModifiedOLS:
         r2_adj = 1.0 - (ssr / (nobs - nvar)) / (tss / (nobs - tss_df))
         return resid, r2, r2_adj
 
+    @_infeasible_on_error("Fully Modified OLS", "estimates")
     def fit(
         self,
         kernel: str = "bartlett",
@@ -1048,39 +1297,61 @@ class FullyModifiedOLS:
         force_int: bool = True,
         diff: bool = False,
         df_adjust: bool = False,
+        bandwidth_method: str = "newey-west",
     ) -> CointegrationAnalysisResults:
         """
         Estimate the cointegrating vector.
 
         Parameters
         ----------
-        diff : bool, default False
-            Use differenced data to estimate the residuals.
-        kernel : str, default "bartlett"
-            The string name of any of any known kernel-based long-run
-            covariance estimators. Common choices are "bartlett" for the
+        kernel : str, optional
+            The string name of any known kernel-based long-run
+            covariance estimator. Common choices are "bartlett" for the
             Bartlett kernel (Newey-West), "parzen" for the Parzen kernel
-            and "quadratic-spectral" for the Quadratic Spectral kernel.
-        bandwidth : int, default None
-            The bandwidth to use. If not provided, the optimal bandwidth is
-            estimated from the data. Setting the bandwidth to 0 and using
-            "unadjusted" produces the classic OLS covariance estimator.
-            Setting the bandwidth to 0 and using "robust" produces White's
-            covariance estimator.
-        force_int : bool, default False
-            Whether the force the estimated optimal bandwidth to be an integer.
-        df_adjust : bool, default False
-            Whether the adjust the parameter covariance to account for the
+            and "quadratic-spectral" for the Quadratic Spectral kernel. Not case
+            sensitive.
+        bandwidth : float, optional
+            The bandwidth to use. It must be a finite non-negative number. If
+            not provided, the optimal bandwidth is estimated from the data.
+        force_int : bool, optional
+            Whether to force the estimated optimal bandwidth to be an integer.
+        diff : bool, optional
+            Use differenced data to estimate the residuals.
+        df_adjust : bool, optional
+            Whether to adjust the parameter covariance to account for the
             number of parameters estimated in the regression. If true, the
             parameter covariance estimator is multiplied by T/(T-k) where
             k is the number of regressors in the model.
+        bandwidth_method : {"newey-west", "andrews"}, optional
+            The method used to estimate the bandwidth when bandwidth is None.
+            "newey-west" uses the nonparametric estimate of Newey and West (1994)
+            and "andrews" uses the AR(1) plug-in estimate of Andrews (1991), see
+            ``opt_bandwidth`` of the kernel estimators. Not case sensitive, and
+            hyphens and underscores are ignored as in the names of kernels.
+            Ignored if bandwidth is provided.
 
         Returns
         -------
         CointegrationAnalysisResults
             The estimation results instance.
+
+        Raises
+        ------
+        TypeError
+            If bandwidth is not a real number or None, force_int, diff or
+            df_adjust is not a bool, or kernel or bandwidth_method is not a
+            string.
+        ValueError
+            If bandwidth is negative, NaN or inf, kernel or bandwidth_method is
+            not one of the options, or bandwidth_method is "andrews" and the
+            AR(1) cannot be fitted to the residuals.
         """
-        cov_est, eta, _ = self._common_fit(kernel, bandwidth, force_int, diff)
+        bandwidth, force_int, diff, df_adjust, bandwidth_method = _check_fit_arguments(
+            bandwidth, force_int, diff, df_adjust, bandwidth_method
+        )
+        cov_est, eta, _ = self._common_fit(
+            kernel, bandwidth, force_int, diff, bandwidth_method
+        )
         omega = np.asarray(cov_est.cov.long_run)
         lmbda = np.asarray(cov_est.cov.one_sided)
         omega_12 = omega[:1, 1:]
@@ -1115,9 +1386,13 @@ class FullyModifiedOLS:
         cols = z_df.columns
         params_s = Series(params.squeeze(), index=cols, name="params")
         param_cov = pd.DataFrame(param_cov, columns=cols, index=cols)
+        _check_finite_estimates(params_s, param_cov, "Fully Modified OLS")
         resid, r2, r2_adj = self._final_statistics(params_s)
-        resid_kern = KERNEL_ESTIMATORS[kernel](
-            resid, bandwidth=cov_est.bandwidth, force_int=cov_est.force_int
+        resid_kern = type(cov_est)(
+            resid,
+            bandwidth=cov_est.bandwidth,
+            force_int=cov_est.force_int,
+            bandwidth_method=cov_est.bandwidth_method,
         )
         return CointegrationAnalysisResults(
             params_s,
@@ -1147,6 +1422,7 @@ class CanonicalCointegratingReg(FullyModifiedOLS):
         super().__init__(y, x, trend, x_trend)
 
     @Appender(FullyModifiedOLS.fit.__doc__)
+    @_infeasible_on_error("Canonical Cointegrating Regression", "estimates")
     def fit(
         self,
         kernel: str = "bartlett",
@@ -1154,8 +1430,14 @@ class CanonicalCointegratingReg(FullyModifiedOLS):
         force_int: bool = True,
         diff: bool = False,
         df_adjust: bool = False,
+        bandwidth_method: str = "newey-west",
     ) -> CointegrationAnalysisResults:
-        cov_est, eta, beta = self._common_fit(kernel, bandwidth, force_int, diff)
+        bandwidth, force_int, diff, df_adjust, bandwidth_method = _check_fit_arguments(
+            bandwidth, force_int, diff, df_adjust, bandwidth_method
+        )
+        cov_est, eta, beta = self._common_fit(
+            kernel, bandwidth, force_int, diff, bandwidth_method
+        )
         omega = np.asarray(cov_est.cov.long_run)
         lmbda = np.asarray(cov_est.cov.one_sided)
         sigma = np.asarray(cov_est.cov.short_run)
@@ -1174,22 +1456,34 @@ class CanonicalCointegratingReg(FullyModifiedOLS):
         # K x K        K by 1
         #  K by 1
         y_star = y[1:] - eta @ (sigma_inv @ lmbda2 @ beta[:, None] + bias)
-        z_star = add_trend(x_star, trend=self._trend)
+        # Use the deterministic terms of the full sample without the first observation,
+        # as FMOLS and the residuals do, rather than a trend that restarts at 1
+        trend_terms = add_trend(nobs=x.shape[0], trend=self._trend)[1:]
+        z_star = np.column_stack([x_star, trend_terms])
+        # The transformed data are not finite when the covariance of the residuals
+        # is nearly singular, and some LAPACK builds never return from lstsq then
+        _check_finite_data(
+            "transformed data of the Canonical Cointegrating Regression", z_star, y_star
+        )
         params = np.linalg.lstsq(z_star, y_star, rcond=None)[0]
 
         omega_11 = omega[:1, :1]
         nobs, nvar = z_star.shape
         scale = 1.0 if not df_adjust else nobs / (nobs - nvar)
-        omega_112 = scale * omega_11 - omega_12 @ omega_22_inv @ omega_12.T
+        omega_112 = scale * (omega_11 - omega_12 @ omega_22_inv @ omega_12.T)
         param_cov = omega_112 * np.linalg.inv(z_star.T @ z_star)
-        with_trend = add_trend(self._x.iloc[:10], self._trend)
+        with_trend = add_trend(self._x, trend=self._trend)
         assert isinstance(with_trend, pd.DataFrame)
         cols = with_trend.columns
         params = Series(params.squeeze(), index=cols, name="params")
         param_cov = pd.DataFrame(param_cov, columns=cols, index=cols)
+        _check_finite_estimates(params, param_cov, "Canonical Cointegrating Regression")
         resid, r2, r2_adj = self._final_statistics(params)
-        resid_kern = KERNEL_ESTIMATORS[kernel](
-            resid, bandwidth=cov_est.bandwidth, force_int=cov_est.force_int
+        resid_kern = type(cov_est)(
+            resid,
+            bandwidth=cov_est.bandwidth,
+            force_int=cov_est.force_int,
+            bandwidth_method=cov_est.bandwidth_method,
         )
         return CointegrationAnalysisResults(
             params,
@@ -1202,5 +1496,5 @@ class CanonicalCointegratingReg(FullyModifiedOLS):
             df_adjust,
             r2,
             r2_adj,
-            "Fully Modified OLS",
+            "Canonical Cointegrating Regression",
         )

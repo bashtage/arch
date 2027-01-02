@@ -43,6 +43,18 @@ def test_add_trend_prepend_dataframe(rng):
     assert_frame_equal(trend_1.iloc[:, :2], trend_2.iloc[:, 1:])
 
 
+@pytest.mark.parametrize("prepend", [False, True])
+def test_add_trend_dataframe_with_duplicate_index(prepend):
+    index = pd.Index(["a", "b", "a"])
+    x = pd.DataFrame({"value": [10.0, 20.0, 30.0]}, index=index)
+    trend = pd.DataFrame(
+        {"const": [1.0, 1.0, 1.0], "trend": [1.0, 2.0, 3.0]}, index=index
+    )
+    expected = pd.concat((trend, x) if prepend else (x, trend), axis=1)
+
+    assert_frame_equal(add_trend(x, trend="ct", prepend=prepend), expected)
+
+
 def test_add_trend_duplicate_name():
     x = pd.DataFrame(np.zeros((10, 1)), columns=["trend"])
     with pytest.warns(ColumnNameConflict, match=r"Some of the column names being"):
@@ -106,7 +118,7 @@ def test_skip_constant():
 
 def test_errors():
     n = 100
-    with pytest.raises(ValueError, match=r"trend unknown not understood"):
+    with pytest.raises(ValueError, match=r"trend must be one of "):
         add_trend(x=None, trend="unknown", nobs=n)
     with pytest.raises(
         ValueError, match=r"One and only one of x or nobs must be provided"
@@ -127,3 +139,68 @@ def test_addtrend_bad_nobs():
         add_trend(None, trend="ct")
     with pytest.raises(ValueError, match=r"nobs must"):
         add_trend(None, trend="ct", nobs=-3)
+
+
+@pytest.mark.parametrize(
+    ("trend", "added_cols"),
+    [
+        ("n", []),
+        ("c", ["const"]),
+        ("t", ["trend"]),
+        ("ct", ["const", "trend"]),
+        ("ctt", ["const", "trend", "quadratic_trend"]),
+    ],
+)
+@pytest.mark.parametrize("prepend", [False, True])
+@pytest.mark.parametrize("has_constant", ["raise", "add", "skip"])
+def test_add_trend_empty_rows_ndarray(trend, added_cols, prepend, has_constant):
+    x = np.empty((0, 2), dtype=float)
+    result = add_trend(x, trend=trend, prepend=prepend, has_constant=has_constant)
+    assert isinstance(result, np.ndarray)
+    assert result.shape == (0, 2 + len(added_cols))
+    assert result.dtype == np.float64
+
+
+@pytest.mark.parametrize(
+    ("trend", "added_cols"),
+    [
+        ("n", []),
+        ("c", ["const"]),
+        ("t", ["trend"]),
+        ("ct", ["const", "trend"]),
+        ("ctt", ["const", "trend", "quadratic_trend"]),
+    ],
+)
+@pytest.mark.parametrize("prepend", [False, True])
+@pytest.mark.parametrize("has_constant", ["raise", "add", "skip"])
+def test_add_trend_empty_rows_dataframe(trend, added_cols, prepend, has_constant):
+    index = pd.Index([], name="empty_idx")
+    x = pd.DataFrame(
+        {
+            "a": pd.Series([], index=index, dtype=float),
+            "b": pd.Series([], index=index, dtype=float),
+        }
+    )
+    result = add_trend(x, trend=trend, prepend=prepend, has_constant=has_constant)
+    expected_cols = added_cols + ["a", "b"] if prepend else ["a", "b"] + added_cols
+    expected = pd.DataFrame(
+        {col: pd.Series([], index=index, dtype=float) for col in expected_cols}
+    )
+    assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("trend", ["c", "ct", "ctt"])
+def test_add_trend_empty_zero_cols_and_series(trend):
+    expected_trend_cols = len(trend)
+    arr_res = add_trend(
+        np.empty((0, 0), dtype=float), trend=trend, has_constant="raise"
+    )
+    assert arr_res.shape == (0, expected_trend_cols)
+
+    df_res = add_trend(pd.DataFrame(), trend=trend, has_constant="raise")
+    assert df_res.shape == (0, expected_trend_cols)
+
+    series_res = add_trend(
+        pd.Series([], dtype=float), trend=trend, has_constant="raise"
+    )
+    assert series_res.shape == (0, 1 + expected_trend_cols)
