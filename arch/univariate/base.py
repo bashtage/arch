@@ -557,7 +557,13 @@ class ARCHModel(metaclass=ABCMeta):
 
     @volatility.setter
     def volatility(self, value: VolatilityProcess) -> None:
-        self._volatility = check_instance("volatility", value, VolatilityProcess)
+        self._set_volatility(check_instance("volatility", value, VolatilityProcess))
+
+    def _set_volatility(self, value: VolatilityProcess) -> None:
+        self._volatility = value
+        # The backcasts of the previous process do not apply to the new one
+        self._backcast = None
+        self._fit_backcast = None
 
     @property
     def distribution(self) -> Distribution:

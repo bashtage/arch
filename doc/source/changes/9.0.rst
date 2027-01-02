@@ -420,6 +420,18 @@ Bug fixes
   :class:`~arch.univariate.FixedVariance` and :class:`~arch.univariate.APARCH`. A
   ``NotImplementedError`` with the message "Subclasses may optionally implement" was
   raised. ``updateable`` of these processes is now False.
+- Setting ``volatility`` of an :class:`~arch.univariate.ARCHInMean` model now changes
+  the recursion that computes the residuals and the variance. The model kept the
+  recursion of the process it was created with, so that a model created with
+  ``GARCH()`` and then given ``EGARCH(1, 1, 1)`` returned a fit with a log-likelihood of
+  -9,792.6 where a new model gives -1,068.5. A process that cannot be used raises a
+  ``ValueError`` and leaves the model unchanged. Contributed by 0xKattyEye
+  (:issue:`1165`).
+- Setting ``volatility`` of a model discards the backcasts of the previous process.
+  Until the model was fitted again, ``compute_param_cov`` without ``backcast`` used the
+  backcast of the previous process, which gave a wrong covariance, and so did
+  ``forecast`` of a model that was fitted with a ``backcast``, which raised a
+  ``ValueError`` when the new process is :class:`~arch.univariate.RiskMetrics2006`.
 - Fixed :class:`~arch.unitroot.VarianceRatio` for data with changes larger than about
   1e75 or smaller than about 1e-79, which raised an ``InfeasibleTestException``.
   Contributed by yinbowen-dc (:issue:`1095`).
