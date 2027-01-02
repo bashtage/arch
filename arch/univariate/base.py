@@ -2224,10 +2224,12 @@ class ARCHModelFixedResult(_SummaryRepr):
             are case insensitive. 'horizon' is an alias of 'target'.
         method : {"analytic", "simulation", "bootstrap"}, optional
             Method to use when producing the forecast. The default is analytic.
-            The method only affects the variance forecast generation.  Not all
-            volatility models support all methods. In particular, volatility
-            models that do not evolve in squares such as EGARCH or TARCH do not
-            support the 'analytic' method for horizons > 1. Not case sensitive.
+            The method only affects the variance forecast generation, except in
+            :class:`~arch.univariate.ARCHInMean` models, where it also affects the
+            mean.  Not all volatility models support all methods. In particular,
+            volatility models that do not evolve in squares such as EGARCH or TARCH,
+            and ARCHInMean models with a form other than "var", do not support the
+            'analytic' method for horizons > 1. Not case sensitive.
         simulations : int, optional
             Number of simulations to run when computing the forecast using
             either simulation or bootstrap. Must be positive for every method.
@@ -2378,10 +2380,12 @@ class ARCHModelFixedResult(_SummaryRepr):
             sensitive.
         method : {"analytic", "simulation", "bootstrap"}, optional
             Method to use when producing the forecast. The default is analytic.
-            The method only affects the variance forecast generation.  Not all
-            volatility models support all methods. In particular, volatility
-            models that do not evolve in squares such as EGARCH or TARCH do not
-            support the 'analytic' method for horizons > 1. For these models,
+            The method only affects the variance forecast generation, except in
+            :class:`~arch.univariate.ARCHInMean` models, where it also affects the
+            mean.  Not all volatility models support all methods. In particular,
+            volatility models that do not evolve in squares such as EGARCH or TARCH,
+            and ARCHInMean models with a form other than "var", do not support the
+            'analytic' method for horizons > 1. For these models,
             hedgehog_plot raises a ValueError unless horizon is 1 or method is
             'simulation' or 'bootstrap'. Not case sensitive.
         simulations : int, optional

@@ -1,11 +1,12 @@
 import numpy as np
 from numpy.testing import assert_allclose
 import pandas as pd
+from pandas.testing import assert_frame_equal
 import pytest
-from scipy import stats
+from scipy import integrate, stats
 
 from arch.data import sp500
-from arch.univariate import ARCHInMean, Normal
+from arch.univariate import ARX, ARCHInMean, Normal
 from arch.univariate.recursions_python import ARCHInMeanRecursion
 from arch.univariate.volatility import (
     APARCH,
@@ -78,10 +79,11 @@ def test_smoke(form):
     assert res.param_cov.shape == (5, 5)
     assert isinstance(res.param_cov, pd.DataFrame)
 
-    with pytest.raises(
-        NotImplementedError, match=r"forecasts are not implemented for \(G\)ARCH"
-    ):
-        res.forecast(reindex=True)
+    fc = res.forecast()
+    assert fc.mean.shape == (1, 1)
+    assert np.isfinite(fc.mean.values).all()
+    assert np.isfinite(fc.variance.values).all()
+    assert np.isfinite(fc.residual_variance.values).all()
 
 
 def test_example_smoke():
@@ -391,3 +393,374 @@ def test_reassign_volatility_rejects_invalid():
         mod.volatility = "GARCH"
     assert mod.volatility is vol
     assert mod._volatility_updater is vol.volatility_updater
+
+
+FORECAST_Y = SP500.iloc[-300:]
+FORECAST_SPECS = [
+    {"lags": None, "x": None},
+    {"lags": [1], "x": None},
+    {"lags": [1, 2], "x": X.iloc[-300:]},
+]
+FORECAST_VOL_PARAMS = [0.05, 0.08, 0.9]
+
+
+def _forecast_params(spec):
+    """Mean parameters, kappa and the parameters of a GARCH(1,1)"""
+    phi = [] if spec["lags"] is None else [0.25, -0.15][: len(spec["lags"])]
+    gamma = [] if spec["x"] is None else [0.3, -0.2]
+    return np.r_[0.02, phi, gamma, 0.15, FORECAST_VOL_PARAMS]
+
+
+def _default_backcast(y, spec):
+    """Backcast of fit and fix, which use the OLS residuals of the mean model"""
+    y = np.asarray(y, dtype=float)
+    lags = spec["lags"] or []
+    max_lag = max(lags, default=0)
+    columns = [np.ones(y.shape[0] - max_lag)]
+    columns.extend(y[max_lag - lag : y.shape[0] - lag] for lag in lags)
+    if spec["x"] is not None:
+        columns.extend(np.asarray(spec["x"])[max_lag:].T)
+    regressors = np.column_stack(columns)
+    lhs = y[max_lag:]
+    resid = lhs - regressors @ np.linalg.lstsq(regressors, lhs, rcond=None)[0]
+    weights = 0.94 ** np.arange(75)
+    return weights @ resid[:75] ** 2 / weights.sum()
+
+
+def _in_mean_forecasts(y, spec, form, params, backcast, horizon, x_fcast=None):
+    """
+    Forecasts of the GARCH(1,1)-in-mean model in _in_mean_reference from each origin
+
+    These are exact for horizon 1 and, if form is "var", for all horizons. Returns
+    the forecasts of the mean, the variance and the variance of the residuals. The
+    first origin is the first observation that has a residual.
+    """
+    _, eps, sigma2 = _in_mean_reference(
+        y, spec["lags"], spec["x"], form, params, backcast
+    )
+    y = np.asarray(y, dtype=float)
+    lags = spec["lags"] or []
+    max_lag = max(lags, default=0)
+    phi = params[1 : 1 + len(lags)]
+    gamma = params[1 + len(lags) : -4]
+    kappa, omega, alpha, beta = params[-4:]
+    # Effect of a shock on y after j periods
+    psi = [1.0]
+    for j in range(1, horizon):
+        psi.append(
+            sum(p * psi[j - lag] for p, lag in zip(phi, lags, strict=True) if j >= lag)
+        )
+    shape = (eps.shape[0], horizon)
+    mean, variance, resid_variance = np.empty(shape), np.empty(shape), np.empty(shape)
+    for i in range(shape[0]):
+        path = list(y[: max_lag + i + 1])
+        value = omega + alpha * eps[i] ** 2 + beta * sigma2[i]
+        for h in range(horizon):
+            if h > 0:
+                value = omega + (alpha + beta) * value
+            resid_variance[i, h] = value
+            expected = params[0] + kappa * _in_mean_function(form, value)
+            expected += sum(p * path[-lag] for p, lag in zip(phi, lags, strict=True))
+            if x_fcast is not None:
+                expected += gamma @ x_fcast[:, i, h]
+            path.append(expected)
+            mean[i, h] = expected
+            variance[i, h] = sum(
+                psi[h - j] ** 2 * resid_variance[i, j] for j in range(h + 1)
+            )
+    return mean, variance, resid_variance
+
+
+def _x_forecasts(spec, norigin, horizon):
+    if spec["x"] is None:
+        return None
+    return np.random.RandomState(0).standard_normal((2, norigin, horizon))
+
+
+def _assert_forecasts(fcast, expected, slc=slice(None), rtol=1e-8):
+    mean, variance, resid_variance = expected
+    assert_allclose(fcast.mean, mean[slc], rtol=rtol, atol=1e-10)
+    assert_allclose(fcast.variance, variance[slc], rtol=rtol)
+    assert_allclose(fcast.residual_variance, resid_variance[slc], rtol=rtol)
+
+
+@pytest.mark.parametrize("method", ["analytic", "simulation"])
+@pytest.mark.parametrize("spec", FORECAST_SPECS, ids=IN_MEAN_SPEC_IDS)
+@pytest.mark.parametrize("form", IN_MEAN_FORMS, ids=IN_MEAN_FORM_IDS)
+def test_forecast_one_step(form, spec, method):
+    # The variance is known one step ahead, so the forecast is exact
+    params = _forecast_params(spec)
+    mod = ARCHInMean(FORECAST_Y, volatility=GARCH(), form=form, **spec)
+    backcast = _default_backcast(FORECAST_Y, spec)
+    first = max(spec["lags"] or [0])
+    x = _x_forecasts(spec, 300 - first, 1)
+    expected = _in_mean_forecasts(FORECAST_Y, spec, form, params, backcast, 1, x)
+    kwargs = {"start": first, "method": method, "simulations": 3, "x": x}
+    fcast = mod.fix(params).forecast(**kwargs)
+    assert_frame_equal(fcast.mean, mod.forecast(params, **kwargs).mean)
+    assert fcast.mean.index.equals(FORECAST_Y.index[first:])
+    _assert_forecasts(fcast, expected)
+
+
+@pytest.mark.parametrize("spec", FORECAST_SPECS, ids=IN_MEAN_SPEC_IDS)
+@pytest.mark.parametrize("form", ["var", 2])
+def test_forecast_multi_step_var(form, spec):
+    params = _forecast_params(spec)
+    res = ARCHInMean(FORECAST_Y, volatility=GARCH(), form=form, **spec).fix(params)
+    backcast = _default_backcast(FORECAST_Y, spec)
+    first = max(spec["lags"] or [0])
+    x = _x_forecasts(spec, 300 - first, 4)
+    expected = _in_mean_forecasts(FORECAST_Y, spec, form, params, backcast, 4, x)
+    _assert_forecasts(res.forecast(horizon=4, start=first, x=x), expected)
+
+
+def test_forecast_start_align_reindex():
+    spec = FORECAST_SPECS[2]
+    params = _forecast_params(spec)
+    res = ARCHInMean(FORECAST_Y, volatility=GARCH(), form="var", **spec).fix(params)
+    x = _x_forecasts(spec, 298, 3)
+    backcast = _default_backcast(FORECAST_Y, spec)
+    expected = _in_mean_forecasts(FORECAST_Y, spec, "var", params, backcast, 3, x)
+
+    # The default is the last observation
+    _assert_forecasts(res.forecast(horizon=3, x=x[:, -1:]), expected, slice(-1, None))
+    start = FORECAST_Y.index[200]
+    fcast = res.forecast(horizon=3, x=x[:, 198:], start=start)
+    assert fcast.mean.index[0] == start
+    _assert_forecasts(fcast, expected, slice(198, None))
+
+    fcast = res.forecast(horizon=3, x=x[:, 198:], start=start, reindex=True)
+    assert fcast.mean.index.equals(FORECAST_Y.index)
+    assert np.all(np.isnan(fcast.mean.iloc[:200]))
+    assert_allclose(fcast.mean.iloc[200:], expected[0][198:], rtol=1e-8)
+
+    fcast = res.forecast(horizon=3, x=x[:, 198:], start=start, align="target")
+    for h in range(3):
+        actual = fcast.mean.iloc[:, h]
+        assert np.all(np.isnan(actual.iloc[: h + 1]))
+        assert_allclose(actual.iloc[h + 1 :], expected[0][198 : 297 - h, h], rtol=1e-8)
+
+    # One observation before the first residual is allowed, but has no forecast
+    full_x = np.concatenate([x[:, :1], x], axis=1)
+    fcast = res.forecast(horizon=3, x=full_x, start=1)
+    assert np.all(np.isnan(fcast.mean.iloc[0]))
+    _assert_forecasts(res.forecast(horizon=3, x=x, start=2), expected)
+    assert_allclose(fcast.mean.iloc[1:], expected[0], rtol=1e-8)
+    sim = res.forecast(horizon=3, x=full_x, start=1, method="simulation", simulations=4)
+    assert sim.simulations.values.shape == (299, 4, 3)
+    assert np.all(np.isnan(sim.simulations.values[0]))
+    assert np.all(np.isfinite(sim.simulations.values[1:]))
+    with pytest.raises(ValueError, match=r"Due to backcasting.*this value is 1"):
+        res.forecast(horizon=3, x=x, start=0)
+
+
+def test_forecast_last_obs():
+    # The backcast only uses the estimation sample, and the forecasts start at its
+    # last observation and use the observations that follow
+    spec = FORECAST_SPECS[1]
+    params = _forecast_params(spec)
+    mod = ARCHInMean(FORECAST_Y, lags=1, volatility=GARCH(), form="var")
+    res = mod.fix(params, last_obs=100)
+    backcast = _default_backcast(FORECAST_Y.iloc[:100], spec)
+    expected = _in_mean_forecasts(FORECAST_Y, spec, "var", params, backcast, 2)
+    fcast = res.forecast(horizon=2)
+    assert fcast.mean.index.equals(FORECAST_Y.index[99:])
+    _assert_forecasts(fcast, expected, slice(98, None))
+    _assert_forecasts(res.forecast(horizon=2, start=1), expected)
+
+
+@pytest.mark.parametrize("rescale", [False, True])
+@pytest.mark.parametrize("backcast", [None, 9.0])
+def test_forecast_fit_backcast_rescale(backcast, rescale):
+    spec = FORECAST_SPECS[1]
+    factor = 100 if rescale else 1
+    mod = ARCHInMean(
+        FORECAST_Y / factor, lags=1, volatility=GARCH(), form="var", rescale=rescale
+    )
+    res = mod.fit(
+        disp="off",
+        # backcast is in the units of the data
+        backcast=None if backcast is None else backcast / factor**2,
+        starting_values=_forecast_params(spec),
+        options={"maxiter": 0},
+        show_warning=False,
+    )
+    assert res.scale == factor
+    params = res.params.to_numpy()
+    assert params[2] != 0
+    if backcast is None:
+        backcast = _default_backcast(FORECAST_Y, spec)
+    expected = _in_mean_forecasts(FORECAST_Y, spec, "var", params, backcast, 3)
+    # The forecasts have the units of the rescaled data
+    _assert_forecasts(res.forecast(horizon=3, start=1), expected)
+    vol = res.conditional_volatility.to_numpy()
+    fcast = res.forecast(start=1)
+    assert_allclose(fcast.residual_variance.iloc[:-1, 0], vol[2:] ** 2, rtol=1e-8)
+
+
+@pytest.mark.parametrize("volatility", [*SUPPORTED, FIAPARCH])
+def test_forecast_continues_fitted_variance(volatility):
+    # The one-step forecast is the variance that is used for the next observation
+    y = FORECAST_Y.iloc[:60]
+    mod = ARCHInMean(y, lags=1, volatility=volatility(), form="log")
+    sv = mod.volatility.starting_values(y.to_numpy() - y.mean())
+    res = mod.fix(np.r_[0.05, 0.2, 0.1, sv])
+    fcast = res.forecast(start=1)
+    vol = res.conditional_volatility.to_numpy()
+    assert_allclose(fcast.residual_variance.iloc[:-1, 0], vol[2:] ** 2, rtol=1e-8)
+    mean = y.to_numpy() - res.resid.to_numpy()
+    assert_allclose(fcast.mean.iloc[:-1, 0], mean[2:], rtol=1e-8, atol=1e-10)
+
+
+@pytest.mark.parametrize("method", ["simulation", "bootstrap"])
+@pytest.mark.parametrize("form", ["log", "vol", "var", 1.5, -1])
+def test_forecast_simulation_expected_value(form, method):
+    # Two steps ahead, sigma2 = omega + (alpha z^2 + beta) * v where v is the known
+    # one-step variance. The expected value of its transformation is an integral
+    # over the density of z, or the average over the standardized residuals.
+    spec = FORECAST_SPECS[1]
+    params = _forecast_params(spec)
+    params[-3:] = 0.05, 0.3, 0.6
+    kappa, omega, alpha, beta = params[-4:]
+    backcast = _default_backcast(FORECAST_Y, spec)
+    _, eps, sigma2 = _in_mean_reference(
+        FORECAST_Y, spec["lags"], spec["x"], form, params, backcast
+    )
+    one_step = _in_mean_forecasts(FORECAST_Y, spec, form, params, backcast, 1)
+    mean, _, variance = (values[-1, 0] for values in one_step)
+
+    def two_step_variance(z):
+        return omega + (alpha * z**2 + beta) * variance
+
+    def in_mean(z):
+        return _in_mean_function(form, two_step_variance(z))
+
+    def expectation(func):
+        if method == "bootstrap":
+            return func(eps / np.sqrt(sigma2)).mean()
+        return 2 * integrate.quad(lambda z: func(z) * stats.norm.pdf(z), 0, np.inf)[0]
+
+    expected_in_mean = expectation(in_mean)
+    expected = params[0] + params[1] * mean + kappa * expected_in_mean
+
+    simulations = 50_000
+    res = ARCHInMean(FORECAST_Y, lags=1, volatility=GARCH(), form=form).fix(params)
+    random_state = np.random.RandomState(20270102)
+    fcast = res.forecast(
+        horizon=2,
+        method=method,
+        simulations=simulations,
+        rng=random_state.standard_normal,
+        random_state=random_state,
+    )
+    # 4 standard errors of the average of the simulated values
+    in_mean_var = expectation(lambda z: (in_mean(z) - expected_in_mean) ** 2)
+    std_err = kappa * np.sqrt(in_mean_var / simulations)
+    assert_allclose(fcast.mean.iloc[0, 0], mean, rtol=1e-8)
+    assert_allclose(fcast.mean.iloc[0, 1], expected, rtol=0, atol=4 * std_err)
+    if form in ("log", "vol"):
+        # The tolerance detects using the transformation of the expected variance
+        plug_in = _in_mean_function(form, expectation(two_step_variance))
+        assert kappa * (plug_in - expected_in_mean) > 10 * std_err
+
+
+@pytest.mark.parametrize("form", IN_MEAN_FORMS, ids=IN_MEAN_FORM_IDS)
+def test_forecast_simulated_paths(form):
+    # The paths computed from the model equations using the same shocks
+    spec = FORECAST_SPECS[2]
+    params = _forecast_params(spec)
+    mu, phi, gamma = params[0], params[1:3], params[3:5]
+    kappa, omega, alpha, beta = params[-4:]
+    simulations, horizon = 7, 4
+    z = np.random.RandomState(1).standard_normal((simulations, horizon))
+    x = _x_forecasts(spec, 1, horizon)
+    backcast = _default_backcast(FORECAST_Y, spec)
+    _, eps, sigma2 = _in_mean_reference(
+        FORECAST_Y, [1, 2], spec["x"], form, params, backcast
+    )
+    values = np.empty((simulations, horizon))
+    resid_variances, resids = np.empty_like(values), np.empty_like(values)
+    in_mean = np.empty_like(values)
+    for i in range(simulations):
+        path = list(FORECAST_Y.iloc[-2:])
+        s2, e = sigma2[-1], eps[-1]
+        for h in range(horizon):
+            s2 = omega + alpha * e**2 + beta * s2
+            e = np.sqrt(s2) * z[i, h]
+            in_mean[i, h] = kappa * _in_mean_function(form, s2)
+            value = mu + phi[0] * path[-1] + phi[1] * path[-2] + gamma @ x[:, 0, h]
+            path.append(value + in_mean[i, h] + e)
+            values[i, h], resid_variances[i, h], resids[i, h] = path[-1], s2, e
+    # Expected values use the average of the in-mean term, and 0 for the residuals
+    path = list(FORECAST_Y.iloc[-2:])
+    for h in range(horizon):
+        value = mu + phi[0] * path[-1] + phi[1] * path[-2] + gamma @ x[:, 0, h]
+        path.append(value + in_mean[:, h].mean())
+
+    res = ARCHInMean(FORECAST_Y, volatility=GARCH(), form=form, **spec).fix(params)
+    fcast = res.forecast(
+        horizon=horizon,
+        method="simulation",
+        simulations=simulations,
+        rng=z.reshape,
+        x=x,
+    )
+    assert_allclose(fcast.simulations.values[0], values, rtol=1e-8, atol=1e-10)
+    assert_allclose(fcast.simulations.residuals[0], resids, rtol=1e-8, atol=1e-10)
+    assert_allclose(fcast.simulations.residual_variances[0], resid_variances, rtol=1e-8)
+    assert_allclose(fcast.mean.iloc[0], path[2:], rtol=1e-8, atol=1e-10)
+    assert_allclose(fcast.residual_variance.iloc[0], resid_variances.mean(0), rtol=1e-8)
+
+
+@pytest.mark.parametrize("form", ["log", "vol", 1.5])
+def test_forecast_analytic_multi_step_not_available(form):
+    params = _forecast_params(FORECAST_SPECS[1])
+    mod = ARCHInMean(FORECAST_Y, lags=1, volatility=GARCH(), form=form)
+    msg = "Analytic forecasts not available for horizon > 1 when form is not 'var'"
+    with pytest.raises(ValueError, match=msg):
+        mod.forecast(params, horizon=2)
+    assert mod.forecast(params, horizon=1).mean.shape == (1, 1)
+
+
+def test_forecast_egarch_analytic_horizon():
+    mod = ARCHInMean(FORECAST_Y, volatility=EGARCH(), form="var")
+    params = [0.02, 0.15, 0.0, 0.1, 0.95]
+    assert mod.forecast(params).mean.shape == (1, 1)
+    with pytest.raises(ValueError, match="Analytic forecasts not available for hor"):
+        mod.forecast(params, horizon=2)
+
+
+@pytest.mark.parametrize("method", ["analytic", "simulation", "bootstrap"])
+def test_forecast_kappa_zero_matches_arx(method):
+    params = _forecast_params(FORECAST_SPECS[1])
+    params[2] = 0.0
+    fcasts = []
+    for mod, mod_params in (
+        (ARCHInMean(SP500, lags=1, volatility=GARCH(), form="var"), params),
+        (ARX(SP500, lags=1, volatility=GARCH()), np.delete(params, 2)),
+    ):
+        random_state = np.random.RandomState(0)
+        fcasts.append(
+            mod.forecast(
+                mod_params,
+                horizon=3,
+                method=method,
+                simulations=10,
+                rng=random_state.standard_normal,
+                random_state=random_state,
+            )
+        )
+    for attr in ("mean", "variance", "residual_variance"):
+        assert_frame_equal(getattr(fcasts[0], attr), getattr(fcasts[1], attr))
+
+
+def test_forecast_after_append():
+    params = _forecast_params(FORECAST_SPECS[1])
+    mod = ARCHInMean(FORECAST_Y.iloc[:-5], lags=1, volatility=GARCH(), form="var")
+    mod.fix(params)
+    mod.append(FORECAST_Y.iloc[-5:])
+    direct = ARCHInMean(FORECAST_Y, lags=1, volatility=GARCH(), form="var")
+    fcast = mod.forecast(params, horizon=3, start=1)
+    expected = direct.forecast(params, horizon=3, start=1)
+    assert_frame_equal(fcast.mean, expected.mean)
+    assert_frame_equal(fcast.variance, expected.variance)
