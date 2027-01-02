@@ -2342,21 +2342,6 @@ class ARCHInMean(ARX):
 
         self._set_volatility(self.volatility)
 
-    @property
-    def volatility(self) -> VolatilityProcess:
-        """
-        Get or set the volatility process.
-
-        Volatility processes must be an updateable subclass of VolatilityProcess.
-        Setting a value of another type raises a TypeError, and setting a process
-        that is not updateable raises a ValueError.
-        """
-        return self._volatility
-
-    @volatility.setter
-    def volatility(self, value: VolatilityProcess) -> None:
-        self._set_volatility(check_instance("volatility", value, VolatilityProcess))
-
     def _set_volatility(self, value: VolatilityProcess) -> None:
         if not value.updateable:
             raise ValueError(
@@ -2365,11 +2350,11 @@ class ARCHInMean(ARX):
                 "``update`` function and ``updateable`` returns True can be "
                 "used with ``ARCHInMean``, for example, ``volatility=GARCH()``."
             )
-        updater = value.volatility_updater
-        recursion = ARCHInMeanRecursion(updater)
-        self._volatility = value
-        self._volatility_updater: VolatilityUpdater = updater
-        self._recursion = recursion
+        # Nothing is changed unless the recursion can be built
+        updater: VolatilityUpdater = value.volatility_updater
+        self._recursion = ARCHInMeanRecursion(updater)
+        self._volatility_updater = updater
+        super()._set_volatility(value)
 
     @property
     def form(self) -> int | float | Literal["log", "vol", "var"]:
