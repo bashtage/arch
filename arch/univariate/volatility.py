@@ -3617,6 +3617,10 @@ class FixedVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     -----
     Allows a fixed set of variances to be used when estimating a mean model,
     allowing GLS estimation.
+
+    ``variance`` is in the units of the data passed to the model. When the model
+    rescales the data, which requires ``rescale=True``, it uses ``variance``
+    multiplied by the square of the ``scale`` of the result.
     """
 
     _updatable = False
