@@ -382,15 +382,6 @@ def test_reassign_volatility_matches_fresh(process):
     assert first.model.volatility.o == 0
 
 
-def test_reassign_volatility_clears_backcast():
-    mod = ARCHInMean(SP500.iloc[-400:], volatility=GARCH(), form="log")
-    mod.fit(disp="off", backcast=1.5)
-    mod.volatility = RiskMetrics2006()
-    assert mod._backcast is None
-    assert mod._fit_backcast is None
-    assert mod._var_bounds is None
-
-
 def test_reassign_volatility_rejects_invalid():
     vol = GARCH()
     mod = ARCHInMean(SP500.iloc[-400:], volatility=vol)

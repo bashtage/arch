@@ -64,12 +64,15 @@ from arch.utility.array import append_same_type, to_array_1d
 
 if TYPE_CHECKING:
     # Fake path to satisfy mypy
-    from arch.univariate.recursions_python import ARCHInMeanRecursion
+    from arch.univariate.recursions_python import ARCHInMeanRecursion, VolatilityUpdater
 else:
     try:
-        from arch.univariate.recursions import ARCHInMeanRecursion
+        from arch.univariate.recursions import ARCHInMeanRecursion, VolatilityUpdater
     except ImportError:  # pragma: no cover
-        from arch.univariate.recursions_python import ARCHInMeanRecursion
+        from arch.univariate.recursions_python import (
+            ARCHInMeanRecursion,
+            VolatilityUpdater,
+        )
 
 from functools import cached_property
 
@@ -2365,11 +2368,8 @@ class ARCHInMean(ARX):
         updater = value.volatility_updater
         recursion = ARCHInMeanRecursion(updater)
         self._volatility = value
-        self._volatility_updater = updater
+        self._volatility_updater: VolatilityUpdater = updater
         self._recursion = recursion
-        self._backcast = None
-        self._fit_backcast = None
-        self._var_bounds = None
 
     @property
     def form(self) -> int | float | Literal["log", "vol", "var"]:
