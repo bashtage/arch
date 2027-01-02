@@ -365,6 +365,13 @@ Bug fixes
   forecasts when the model has rescaled the data. With decimal returns and
   ``rescale=True``, the data were plotted in the original units, and the forecasts,
   which use the rescaled data, were 100 times larger.
+- :class:`~arch.univariate.FixedVariance` now uses variances in the units of the
+  rescaled data when the model rescales the data, which requires ``rescale=True``. The
+  variances stayed in the original units. With ``unit_scale=True`` and decimal returns,
+  the conditional volatility was 100 times too small, and the standardized residuals
+  and the log-likelihood were wrong. With ``unit_scale=False`` only the estimated
+  ``scale`` was wrong, by a factor of 10,000. Contributed by 0xKattyEye
+  (:issue:`1163`).
 - Fixed ``simulate`` with a vector ``initial_value`` in ARCH, GARCH, EGARCH, HARCH,
   APARCH and NGARCH. When ``nobs + burn`` was smaller than the largest lag, assigning
   the full vector to the shorter path raised a broadcasting error. The simulation now
