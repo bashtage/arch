@@ -19,7 +19,7 @@
     
   
       
-        <title>arch.univariate.volatility - arch v9.0.1 (+338)</title>
+        <title>arch.univariate.volatility - arch v9.0.1 (+344)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../index.html" title="arch v9.0.1 (+338)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+338)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+344)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+344)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+338)
+            arch v9.0.1 (+344)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../../index.html" title="arch v9.0.1 (+338)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+338)" data-md-component="logo">
+    <a href="../../../index.html" title="arch v9.0.1 (+344)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+344)" data-md-component="logo">
       <img src="../../../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+338)
+    arch v9.0.1 (+344)
   </label>
   
     <div class="md-nav__source">
@@ -4369,6 +4369,10 @@
 <span class="sd">    -----</span>
 <span class="sd">    Allows a fixed set of variances to be used when estimating a mean model,</span>
 <span class="sd">    allowing GLS estimation.</span>
+
+<span class="sd">    ``variance`` is in the units of the data passed to the model. When the model</span>
+<span class="sd">    rescales the data, which requires ``rescale=True``, it uses ``variance``</span>
+<span class="sd">    multiplied by the square of the ``scale`` of the result.</span>
 <span class="sd">    """</span>
 
     <span class="n">_updatable</span> <span class="o">=</span> <span class="kc">False</span>
@@ -4388,6 +4392,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">+=</span> <span class="s2">" (Unit Scale)"</span> <span class="k">if</span> <span class="n">unit_scale</span> <span class="k">else</span> <span class="s2">""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_variance_series</span> <span class="o">=</span> <span class="n">ensure1d</span><span class="p">(</span><span class="n">variance</span><span class="p">,</span> <span class="s2">"variance"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_variance</span> <span class="o">=</span> <span class="n">ensure1d</span><span class="p">(</span><span class="n">variance</span><span class="p">,</span> <span class="s2">"variance"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_rescale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scale</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_variance</span> <span class="o">=</span> <span class="n">to_array_1d</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_variance_series</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">*</span> <span class="n">scale</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 
 <div class="viewcode-block" id="FixedVariance.compute_variance">
 <a class="viewcode-back" href="../../../univariate/generated/generated/arch.univariate.FixedVariance.compute_variance.html#arch.univariate.FixedVariance.compute_variance">[docs]</a>

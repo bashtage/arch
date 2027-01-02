@@ -19,7 +19,7 @@
     
   
       
-        <title>Version 9 - arch v9.0.1 (+338)</title>
+        <title>Version 9 - arch v9.0.1 (+344)</title>
       
     
 
@@ -90,7 +90,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="arch v9.0.1 (+338)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+338)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+344)" class="md-header__button md-logo" aria-label="arch v9.0.1 (+344)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -101,7 +101,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            arch v9.0.1 (+338)
+            arch v9.0.1 (+344)
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -196,10 +196,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="arch v9.0.1 (+338)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+338)" data-md-component="logo">
+    <a href="../index.html" title="arch v9.0.1 (+344)" class="md-nav__button md-logo" aria-label="arch v9.0.1 (+344)" data-md-component="logo">
       <img src="../_static/bw-logo.svg" alt="logo">
     </a>
-    arch v9.0.1 (+338)
+    arch v9.0.1 (+344)
   </label>
   
     <div class="md-nav__source">
@@ -900,6 +900,13 @@ yinbowen-dc (<a class="extlink-issue reference external" href="https://github.co
 forecasts when the model has rescaled the data. With decimal returns and
 <code class="docutils literal notranslate"><span class="pre">rescale=True</span></code>, the data were plotted in the original units, and the forecasts,
 which use the rescaled data, were 100 times larger.</p></li>
+<li><p><a class="reference internal" href="../univariate/generated/arch.univariate.FixedVariance.html#arch.univariate.FixedVariance" title="arch.univariate.FixedVariance (Python class) — Fixed volatility process."><code class="xref py py-class docutils literal notranslate"><span class="pre">FixedVariance</span></code></a> now uses variances in the units of the
+rescaled data when the model rescales the data, which requires <code class="docutils literal notranslate"><span class="pre">rescale=True</span></code>. The
+variances stayed in the original units. With <code class="docutils literal notranslate"><span class="pre">unit_scale=True</span></code> and decimal returns,
+the conditional volatility was 100 times too small, and the standardized residuals
+and the log-likelihood were wrong. With <code class="docutils literal notranslate"><span class="pre">unit_scale=False</span></code> only the estimated
+<code class="docutils literal notranslate"><span class="pre">scale</span></code> was wrong, by a factor of 10,000. Contributed by 0xKattyEye
+(<a class="extlink-issue reference external" href="https://github.com/bashtage/arch/issues/1163">GH1163</a>).</p></li>
 <li><p>Fixed <code class="docutils literal notranslate"><span class="pre">simulate</span></code> with a vector <code class="docutils literal notranslate"><span class="pre">initial_value</span></code> in ARCH, GARCH, EGARCH, HARCH,
 APARCH and NGARCH. When <code class="docutils literal notranslate"><span class="pre">nobs</span> <span class="pre">+</span> <span class="pre">burn</span></code> was smaller than the largest lag, assigning
 the full vector to the shorter path raised a broadcasting error. The simulation now
