@@ -3617,6 +3617,10 @@ class FixedVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
     -----
     Allows a fixed set of variances to be used when estimating a mean model,
     allowing GLS estimation.
+
+    ``variance`` is in the units of the data passed to the model. When the model
+    rescales the data, which requires ``rescale=True``, it uses ``variance``
+    multiplied by the square of the ``scale`` of the result.
     """
 
     _updatable = False
@@ -3636,6 +3640,9 @@ class FixedVariance(VolatilityProcess, metaclass=AbstractDocStringInheritor):
         self._name += " (Unit Scale)" if unit_scale else ""
         self._variance_series = ensure1d(variance, "variance", True)
         self._variance = ensure1d(variance, "variance")
+
+    def _rescale(self, scale: float) -> None:
+        self._variance = to_array_1d(self._variance_series.to_numpy() * scale**2)
 
     def compute_variance(
         self,

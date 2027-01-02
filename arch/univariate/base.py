@@ -40,7 +40,11 @@ from arch.univariate.diagnostics import (
     var_ratio as _var_ratio,
 )
 from arch.univariate.distribution import Distribution, Normal
-from arch.univariate.volatility import ConstantVariance, VolatilityProcess
+from arch.univariate.volatility import (
+    ConstantVariance,
+    FixedVariance,
+    VolatilityProcess,
+)
 from arch.utility._regression import centered_ols
 from arch.utility._validation import (
     check_array,
@@ -1211,6 +1215,8 @@ class ARCHModel(metaclass=ABCMeta):
                 f"used to estimate the model ({nobs_fit}); got {total_params} (int)"
             )
         self._check_scale(resids)
+        if isinstance(v, FixedVariance):
+            v._rescale(self.scale)
         if self.scale != 1.0:
             # Scale changed, rescale data and reset model
             self._y = to_array_1d(
