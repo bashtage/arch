@@ -411,6 +411,9 @@ Bug fixes
 - :func:`~arch.univariate.excess_kurtosis` returns NaN for constant residuals even
   when computing their mean would round to a different value or overflow. Contributed by
   yuanshane76-lang (:issue:`1120`).
+- Fixed :func:`~arch.univariate.excess_kurtosis` for nonconstant residuals when
+  the sum overflowed or rounding the mean distorted small deviations.
+  Contributed by loaff123 (:issue:`1137`).
 - ``arch.utility.array.find_index`` raises a ``ValueError`` and not a ``TypeError`` when
   the date appears more than once in the index. Contributed by yinbowen-dc
   (:issue:`1100`).
