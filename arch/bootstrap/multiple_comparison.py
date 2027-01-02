@@ -774,6 +774,7 @@ class StepM(MultipleComparison):
         # Reset SPA
         selector = np.ones(self.k, dtype=np.bool_)
         self.spa.subset(selector)
+        self.spa.compute()
         all_better_models.sort()
         self._superior_models = all_better_models
 

@@ -763,6 +763,24 @@ class TestStepM:
         superior_models = stepm.superior_models
         assert len(superior_models) > 0
 
+    def test_restores_full_spa_pvalues(self):
+        rng = np.random.default_rng(123)
+        bench = rng.normal(0.0, 0.01, 200)
+        models = np.column_stack(
+            [
+                bench - offset + rng.normal(0.0, 0.005, 200)
+                for offset in (0.008, 0.006, 0.004, -0.002, -0.004, -0.006)
+            ]
+        )
+        stepm = StepM(bench, models, size=0.05, reps=200, seed=42)
+        stepm.compute()
+        assert 0 < len(stepm.superior_models) < models.shape[1]
+        spa = SPA(bench, models, reps=200, seed=42)
+        spa.compute()
+        assert_allclose(stepm.spa.pvalues, spa.pvalues)
+        assert_allclose(stepm.spa.critical_values(0.05), spa.critical_values(0.05))
+        assert_equal(stepm.spa.better_models(0.05), spa.better_models(0.05))
+
     def test_str_repr(self):
         stepm = StepM(self.benchmark_series, self.models, size=0.10)
         expected = (
