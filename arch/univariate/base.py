@@ -592,6 +592,16 @@ class ARCHModel(metaclass=ABCMeta):
             return
         self.scale = rescale
 
+    def _rescale_backcast(
+        self, backcast: float | Float64Array1D
+    ) -> float | Float64Array1D:
+        if self.scale == 1.0:
+            return backcast
+        scaled = backcast * self.scale**2
+        if np.ndim(scaled) == 0:
+            return float(scaled)
+        return to_array_1d(scaled)
+
     def _parameter_scale(
         self,
         params: Float64Array1D,
@@ -1215,7 +1225,7 @@ class ARCHModel(metaclass=ABCMeta):
             self._fit_backcast = None
         else:
             assert backcast is not None
-            backcast = v.backcast_transform(backcast)
+            backcast = v.backcast_transform(self._rescale_backcast(backcast))
             self._fit_backcast = backcast
 
         if has_closed_form:
@@ -1569,7 +1579,9 @@ class ARCHModel(metaclass=ABCMeta):
         elif backcast is None:
             backcast = self._backcast
         else:
-            backcast = self.volatility.backcast_transform(backcast)
+            backcast = self.volatility.backcast_transform(
+                self._rescale_backcast(backcast)
+            )
         assert backcast is not None
 
         kwargs = {
