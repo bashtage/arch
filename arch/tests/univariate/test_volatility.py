@@ -1139,6 +1139,7 @@ def test_egarch_negative_beta(setup):
     mod = ZeroMean(volatility=vol, distribution=Normal(seed=RandomState(0)))
     data = mod.simulate(params, 4000)["data"]
     mod = ZeroMean(data, volatility=EGARCH(p=1, o=1, q=2))
+    assert mod.volatility.starting_values(data)[-1] < 0
     res = mod.fit(disp="off")
     assert res.convergence_flag == 0
     assert res.loglikelihood >= mod.fix(params).loglikelihood

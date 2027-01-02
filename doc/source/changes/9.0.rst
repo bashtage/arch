@@ -217,6 +217,12 @@ Changes that alter results
   coefficient was held at 0. In a model of S&P 500 returns with ``p``, ``o`` and ``q``
   of 2, the coefficients change from 0.97 and 0 to 1.87 and -0.87, and the
   log-likelihood from -6797.9 to -6769.8. Models with ``q`` of 0 or 1 do not change.
+- ``fit`` now returns the best point of the optimizer's line searches when the
+  optimizer fails. It returned the last point, which can be far from the best one. In
+  an :class:`~arch.univariate.EGARCH` model with ``p``, ``o`` and ``q`` of 2 fitted to
+  1,000 S&P 500 returns, the optimizer failed at a point with a log-likelihood of
+  -305,956 after a point with -1,304.6. Only fits that issue a ``ConvergenceWarning``
+  can change.
 - ``rsquared`` and ``rsquared_adj`` of models with regressors and ``constant=False`` now
   use the correct total sum of squares when the regressors are linearly dependent, for
   example with two full sets of dummy variables. Previously such a model was treated as

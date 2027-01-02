@@ -868,6 +868,8 @@ class TestMeanModel:
         cm.distribution = StudentsT()
         cm.fit(update_freq=UPDATE_FREQ, disp=DISPLAY)
 
+    # Some EGARCH fits with q of 2 or 3 do not converge
+    @pytest.mark.filterwarnings("ignore::arch.utility.exceptions.ConvergenceWarning")
     def test_multiple_lags(self):
         """Smoke test to ensure models estimate with multiple lags"""
         vp = {"garch": GARCH, "egarch": EGARCH, "harch": HARCH, "arch": ARCH}
