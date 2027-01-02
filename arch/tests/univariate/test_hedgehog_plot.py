@@ -5,7 +5,7 @@ from numpy.testing import assert_allclose
 import pandas as pd
 import pytest
 
-from arch.univariate import ARX, EGARCH, Normal, arch_model
+from arch.univariate import ARX, EGARCH, GARCH, ARCHInMean, Normal, arch_model
 
 if HAS_MATPLOTLIB:
     import matplotlib.dates as mdates
@@ -105,6 +105,23 @@ def test_hedgehog_analytic_multistep(data, spec, monkeypatch, agg_backend):
     guard_forecast_calls(res, monkeypatch)
     fig = res.hedgehog_plot(step=50)
     assert len(fig.axes[0].get_lines()) > 1
+
+
+@pytest.mark.parametrize("form", ["var", "vol"])
+def test_hedgehog_arch_in_mean(data, form, monkeypatch, agg_backend):
+    # The mean has analytic multi-step forecasts only if the variance enters it
+    res = ARCHInMean(data, volatility=GARCH(), form=form).fix([0.1, 0.2, 0.1, 0.1, 0.8])
+    calls = guard_forecast_calls(res, monkeypatch)
+    kwargs = {}
+    if form == "vol":
+        with pytest.raises(ValueError, match="horizon > 1 when form is not 'var'"):
+            res.hedgehog_plot(step=50)
+        assert len(calls) == 1
+        kwargs = {"method": "simulation", "simulations": 20}
+    for plot_type in ("mean", "volatility"):
+        fig = res.hedgehog_plot(step=50, plot_type=plot_type, **kwargs)
+        # the data and the spines from origins 0, 50, 100 and 150
+        assert len(fig.axes[0].get_lines()) == 5
 
 
 def hedgehog_lines(fig):

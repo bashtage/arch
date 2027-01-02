@@ -534,6 +534,7 @@ FIT_PARAMS = {
     "ARX": ARX(Y, lags=2, volatility=GARCH()),
     "HARX": HARX(Y, lags=[1, 3], volatility=GARCH()),
     "MAMean": MAMean(Y, lags=1, volatility=GARCH()),
+    "ARCHInMean": ARCHInMean(Y, lags=1, volatility=GARCH(), form="var"),
 }
 FORECAST_PARAMS = {
     "ConstantMean": np.r_[0.1, 0.05, 0.1, 0.8],
@@ -541,6 +542,7 @@ FORECAST_PARAMS = {
     "ARX": np.r_[0.1, 0.1, 0.1, 0.05, 0.1, 0.8],
     "HARX": np.r_[0.1, 0.1, 0.1, 0.05, 0.1, 0.8],
     "MAMean": np.r_[0.1, 0.1, 0.05, 0.1, 0.8],
+    "ARCHInMean": np.r_[0.1, 0.1, 0.1, 0.05, 0.1, 0.8],
 }
 
 
