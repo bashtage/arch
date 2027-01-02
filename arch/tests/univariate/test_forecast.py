@@ -887,6 +887,22 @@ def test_reindex(model_spec, reindex, first_obs, last_obs):
         res.forecast(horizon=0, reindex=reindex)
 
 
+@pytest.mark.parametrize("start", [2, 3])
+@pytest.mark.parametrize("align", ["origin", "target"])
+def test_reindex_duplicate_labels(start, align):
+    # The repeated date is either in the forecast sample twice or straddles start.
+    index = pd.date_range("2000-01-01", periods=4)[[0, 1, 2, 2, 3]]
+    y = pd.Series([1.0, -2.0, 1.0, 4.0, -1.0], index=index)
+    res = ARX(y, lags=1, volatility=GARCH(q=0)).fix([0.0, 0.5, 1.0, 0.5])
+    compact = res.forecast(horizon=2, start=start, align=align)
+    padded = res.forecast(horizon=2, start=start, align=align, reindex=True)
+    for name in ("mean", "variance", "residual_variance"):
+        frame = getattr(padded, name)
+        assert frame.index.equals(index)
+        assert frame.iloc[:start].isna().all().all()
+        assert_frame_equal(frame.iloc[start:], getattr(compact, name))
+
+
 def test_invalid_horizon():
     res = arch_model(SP500).fit(disp="off")
     with pytest.raises(ValueError, match=r"horizon must be"):

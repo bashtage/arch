@@ -2943,15 +2943,21 @@ def _align_forecast(f: pd.DataFrame, align: ForecastAlignment) -> pd.DataFrame:
 
 
 def _format_forecasts(
-    values: Float64Array, index: list[Label] | pd.Index, start_index: int
+    values: Float64Array,
+    index: list[Label] | pd.Index,
+    start_index: int,
+    reindex: bool,
 ) -> pd.DataFrame:
     horizon = values.shape[1]
     format_str = "{0:>0" + str(int(np.ceil(np.log10(horizon + 0.5)))) + "}"
     columns = ["h." + format_str.format(h + 1) for h in range(horizon)]
-    forecasts = pd.DataFrame(
-        values, index=index[start_index:], columns=columns, dtype="float"
-    )
-    return forecasts
+    if reindex and start_index:
+        # A label can occur on both sides of the first forecast origin.
+        padding = np.full((len(index[:start_index]), horizon), np.nan)
+        values = np.concatenate((padding, values))
+    else:
+        index = index[start_index:]
+    return pd.DataFrame(values, index=index, columns=columns, dtype="float")
 
 
 class ARCHModelForecastSimulation:
@@ -3093,13 +3099,11 @@ class ARCHModelForecast:
         *,
         reindex: bool = False,
     ) -> None:
-        mean_df = _format_forecasts(mean, index, start_index)
-        variance_df = _format_forecasts(variance, index, start_index)
-        residual_variance_df = _format_forecasts(residual_variance, index, start_index)
-        if reindex:
-            mean_df = mean_df.reindex(index)
-            variance_df = variance_df.reindex(index)
-            residual_variance_df = residual_variance_df.reindex(index)
+        mean_df = _format_forecasts(mean, index, start_index, reindex)
+        variance_df = _format_forecasts(variance, index, start_index, reindex)
+        residual_variance_df = _format_forecasts(
+            residual_variance, index, start_index, reindex
+        )
         self._mean = _align_forecast(mean_df, align=align)
         self._variance = _align_forecast(variance_df, align=align)
         self._residual_variance = _align_forecast(residual_variance_df, align=align)

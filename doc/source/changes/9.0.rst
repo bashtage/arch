@@ -246,6 +246,12 @@ Changes that alter results
   1 have at most ``nobs`` elements when ``bandwidth`` is larger than ``nobs - 1``. The
   covariance estimates do not change, and a very large ``bandwidth`` no longer raises a
   ``MemoryError``. Contributed by yinbowen-dc (:issue:`1094`).
+- Fixed ``forecast`` with ``reindex=True`` when the data have repeated index labels. A
+  forecast could appear in an earlier row with the same label, or pandas could raise a
+  ``ValueError`` if the label occurred twice among the forecast origins. Rows before
+  the first origin are now filled with NaN by position. Forecasts with a unique index
+  or with ``reindex=False``, the default, do not change. Contributed by 0xKattyEye
+  (:issue:`1119`).
 - :class:`~arch.unitroot.cointegration.DynamicOLS` now raises a ``ValueError`` if the
   largest model in the search has at least as many parameters as observations left
   after differencing and accounting for lags and leads. Previously the search could
