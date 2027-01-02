@@ -77,8 +77,9 @@ def hill_estimator(
         sample.
     k : int, optional
         Number of upper order statistics to use. If not provided, uses
-        ``int(sqrt(n))`` where ``n`` is the number of finite residuals. Must be at
-        least 1 and less than the number of non-zero finite residuals.
+        ``int(sqrt(n))`` where ``n`` is the number of non-zero finite residuals.
+        Must be at least 1 and less than the number of non-zero finite
+        residuals.
 
     Returns
     -------
@@ -107,7 +108,6 @@ def hill_estimator(
     """
     k = check_int("k", k, lower=1, allow_none=True)
     abs_resids = np.abs(_clean_std_resid(std_resid))
-    nobs = abs_resids.shape[0]
     resids = np.sort(abs_resids[abs_resids > 0.0])
     positive = resids.shape[0]
     if positive < 2:
@@ -116,7 +116,7 @@ def hill_estimator(
         )
 
     if k is None:
-        k = int(np.sqrt(nobs))
+        k = int(np.sqrt(positive))
     # k is at most the number of non-zero finite observations less one
     k = check_int("k", k, lower=1, upper=positive - 1)
 
