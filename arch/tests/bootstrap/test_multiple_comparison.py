@@ -1047,42 +1047,6 @@ class TestMCS:
         assert len(mcs.included) > 0
         assert (len(mcs.included) + len(mcs.excluded)) == 20
 
-    @pytest.mark.parametrize("k", [2, 3])
-    def test_max_all_identical_losses(self, k):
-        base = np.arange(50, dtype=float)
-        losses = np.column_stack([base] * k)
-        mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
-        with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
-            mcs.compute()
-        assert mcs.pvalues.shape == (k, 1)
-        assert np.all(np.isfinite(mcs.pvalues["Pvalue"]))
-        assert mcs.pvalues.iloc[-1, 0] == 1.0
-        assert mcs.included == [k - 1]
-        assert mcs.excluded == list(range(k - 1))
-
-    def test_max_all_identical_losses_dataframe(self):
-        base = np.arange(50, dtype=float)
-        losses = pd.DataFrame({"m0": base, "m1": base, "m2": base})
-        mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
-        with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
-            mcs.compute()
-        assert list(mcs.pvalues.index) == ["m0", "m1", "m2"]
-        assert mcs.pvalues.loc["m2", "Pvalue"] == 1.0
-        assert mcs.included == ["m2"]
-        assert mcs.excluded == ["m0", "m1"]
-
-    def test_max_remaining_tied_models_after_elimination(self):
-        base = np.arange(50, dtype=float)
-        # Model 0 is clearly worse; models 1 and 2 are identical and remain tied
-        losses = np.column_stack([base + 10.0, base, base])
-        mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
-        with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
-            mcs.compute()
-        assert list(mcs.pvalues.index) == [0, 1, 2]
-        assert mcs.pvalues.loc[2, "Pvalue"] == 1.0
-        assert mcs.included == [2]
-        assert mcs.excluded == [0, 1]
-
     def test_max_tied_worse_models_with_better_model(self):
         rng = np.random.default_rng(0)
         base = rng.standard_normal(50)
@@ -1094,16 +1058,6 @@ class TestMCS:
         assert mcs.pvalues.loc[2, "Pvalue"] == 1.0
         assert mcs.included == [2]
         assert mcs.excluded == [0, 1]
-
-    def test_max_constant_and_single_obs_tied_losses(self):
-        for losses in (np.ones((20, 3)), np.array([[0.5, 0.5]])):
-            k = losses.shape[1]
-            mcs = MCS(losses, 0.05, reps=50, method="max", seed=1)
-            with pytest.warns(RuntimeWarning, match=r"During computation of a step"):
-                mcs.compute()
-            assert mcs.pvalues.iloc[-1, 0] == 1.0
-            assert mcs.included == [k - 1]
-            assert mcs.excluded == list(range(k - 1))
 
     def test_max_distinct_series_equal_means(self):
         # Distinct series with exact equal means produce identical std_loss_diffs == 0
@@ -1135,29 +1089,12 @@ def test_bad_values(method):
     assert_allclose(pvals.to_numpy(), [0.0, 0.0, 1.0])
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        "identical_pair",
-        "two_identical_models",
-        "single_obs_tied",
-        "constant_losses",
-        "constant_offset",
-    ],
-)
+@pytest.mark.parametrize("case", ["single_obs_tied", "constant_offset"])
 def test_mcs_r_zero_variance_losses(case):
+    # Models that differ, with a variance of the loss difference that is 0
     rng = np.random.default_rng(12345)
-    if case == "identical_pair":
-        x = rng.standard_normal(50)
-        y = rng.standard_normal(50) + 0.5
-        losses = np.column_stack([x, x, y])
-    elif case == "two_identical_models":
-        x = rng.standard_normal(50)
-        losses = np.column_stack([x, x])
-    elif case == "single_obs_tied":
+    if case == "single_obs_tied":
         losses = np.array([[0.5, 0.5, 0.2]])
-    elif case == "constant_losses":
-        losses = np.ones((20, 3))
     else:
         # Power-of-two sample size keeps the constant offset exact in float64
         x = np.arange(16, dtype=float)
@@ -1180,6 +1117,78 @@ def test_mcs_r_zero_variance_losses(case):
     if case == "constant_offset":
         assert pvals.index[0] == 1
         assert pvals.iloc[0] == 0.0
+    else:
+        assert list(pvals.index) == [0, 1, 2]
+        assert_equal(pvals.to_numpy(), [0.0, 0.0, 1.0])
+
+
+def _compute_mcs(losses, method, **kwargs):
+    """p-values in the order of the models, without any warning"""
+    mcs = MCS(losses, 0.1, method=method, seed=1, **kwargs)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        mcs.compute()
+    return mcs, mcs.pvalues["Pvalue"].sort_index().to_numpy()
+
+
+@pytest.mark.parametrize("method", ["r", "max"])
+@pytest.mark.parametrize(
+    "case",
+    ["identical_pair", "two_identical_models", "constant_losses", "single_obs"],
+)
+def test_mcs_identical_models(method, case):
+    rng = np.random.default_rng(12345)
+    x = rng.standard_normal(50)
+    if case == "identical_pair":
+        losses = np.column_stack([x, x, rng.standard_normal(50) + 3])
+    elif case == "two_identical_models":
+        losses = np.column_stack([x, x])
+    elif case == "constant_losses":
+        losses = np.ones((20, 3))
+    else:
+        losses = np.array([[0.5, 0.5]])
+    mcs, pvals = _compute_mcs(losses, method, reps=50)
+    if case == "identical_pair":
+        assert_equal(pvals, [1.0, 1.0, 0.0])
+        assert mcs.included == [0, 1]
+        assert mcs.excluded == [2]
+    else:
+        assert_equal(pvals, np.ones(losses.shape[1]))
+        assert mcs.included == list(range(losses.shape[1]))
+        assert mcs.excluded == []
+
+
+@pytest.mark.parametrize("method", ["r", "max"])
+@pytest.mark.parametrize("copied", [0, 2], ids=["best", "worse"])
+@pytest.mark.parametrize("copies", [1, 2, 5])
+def test_mcs_copies_same_pvalue(method, copied, copies):
+    # Losses that are not integers, so that sums are rounded
+    rng = np.random.default_rng(14)
+    scale = np.array([1.0, 1.1, 1.2, 1.5])
+    losses = rng.standard_normal((250, 4)) ** 2 * scale
+    labels = ["a", "b", "c", "d"]
+    data = pd.DataFrame(losses, columns=labels)
+    for i in range(copies):
+        data.insert(i, f"copy{i}", losses[:, copied])
+    mcs = _compute_mcs(data, method, reps=200)[0]
+    assert sorted(mcs.pvalues.index) == sorted(data.columns)
+    pvals = mcs.pvalues["Pvalue"]
+    same = [labels[copied]] + [f"copy{i}" for i in range(copies)]
+    assert (pvals[same] == pvals[labels[copied]]).all()
+    assert pvals["a"] == 1.0
+    assert 0.0 < pvals["c"] < 1.0
+    if method == "r":
+        expected = _compute_mcs(losses, method, reps=200)[1]
+        assert_equal(pvals[labels].to_numpy(), expected)
+
+
+@pytest.mark.parametrize("method", ["r", "max"])
+def test_mcs_copies_tied_with_other_model(method):
+    # All means are equal, and some resampled differences are exactly 0
+    losses = np.array([[1.0, -1.0, 1.0], [-1.0, 1.0, -1.0]] * 2)
+    pvals = _compute_mcs(losses, method, reps=200, block_size=1)[1]
+    assert 0.0 < pvals[0] < 1.0
+    assert_equal(pvals, [pvals[0], 1.0, pvals[0]])
 
 
 @pytest.fixture(scope="module")

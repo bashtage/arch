@@ -125,8 +125,8 @@ _ZERO_STD_WARNING = (
     "During computation of a step of the MCS the estimated standard "
     "deviation of at least one loss difference was 0.  This "
     "indicates that the MCS is not valid for this problem. This can "
-    "occur if the number of losses is too small, or if there are "
-    "repeated (identical) losses in the set under consideration."
+    "occur if the number of losses is too small, or if the losses of two "
+    "models in the set under consideration differ by a constant."
 )
 
 
@@ -339,6 +339,9 @@ class MCS(MultipleComparison):
     -----
     See [1]_ for details.
 
+    Models with identical losses are equally good. They are eliminated in the
+    same step or remain together, and so have the same p-value.
+
     References
     ----------
     .. [1] Hansen, P. R., Lunde, A., & Nason, J. M. (2011). The model confidence set.
@@ -445,6 +448,13 @@ class MCS(MultipleComparison):
             self._compute_max()
         self._results_computed = True
 
+    def _first_copy(self) -> IntArray:
+        """Location of the first model with the same losses, for each model"""
+        _, loc, inverse = np.unique(
+            self._losses_arr, axis=1, return_index=True, return_inverse=True
+        )
+        return loc[inverse.ravel()]
+
     def _compute_r(self) -> None:
         """
         Computes the model confidence set using the R method
@@ -452,7 +462,10 @@ class MCS(MultipleComparison):
         # R method
         # 1. Compute pairwise difference (k,k)
         losses = self._losses_arr
-        mean_losses = losses.mean(axis=0)[:, None]
+        # Copies of a model use the means of the first copy, so that the
+        # differences between them are exactly 0 and not rounding error
+        first = self._first_copy()
+        mean_losses = losses.mean(axis=0)[first, None]
         loss_diffs = mean_losses - mean_losses.T
         # Compute pairwise variance using bootstrap (k,k)
         # In each bootstrap, save the average difference of each pair (b,k,k)
@@ -468,7 +481,7 @@ class MCS(MultipleComparison):
             # The mean of the resampled rows weights each row by the number of
             # times it is drawn, which avoids copying the resampled losses
             counts = np.bincount(bs_index, minlength=self.t)
-            mean_losses_star = (counts @ losses / self.t)[:, None]
+            mean_losses_star = (counts @ losses / self.t)[first, None]
             bootstrapped_mean_losses[j] = mean_losses_star - mean_losses_star.T
         # Recenter
         bootstrapped_mean_losses -= loss_diffs
@@ -477,6 +490,7 @@ class MCS(MultipleComparison):
         self._variances = variances
         # Standardize everything
         std_devs = np.sqrt(variances)
+        std_devs[first[:, None] == first] = 1.0
         if np.any(std_devs <= 0):
             warnings.warn(_ZERO_STD_WARNING, RuntimeWarning, stacklevel=3)
             std_devs[std_devs <= 0] = np.finfo(float).eps
@@ -485,9 +499,9 @@ class MCS(MultipleComparison):
         # 3. Using the models still in the set, compute the max (b,1)
         # Initialize the set
         included = np.ones(self.k, dtype=np.bool_)
-        # Loop until there is only 1 model left
+        # Loop until there is only 1 model, and its copies, left
         eliminated = []
-        while included.sum() > 1:
+        while np.unique(first[included]).shape[0] > 1:
             indices = np.argwhere(included)
             included_loss_diffs = std_loss_diffs[indices, indices.T]
             test_stat = np.max(included_loss_diffs)
@@ -501,15 +515,15 @@ class MCS(MultipleComparison):
             # Diffs are L(i) - L(j), so large value in [i,j] indicates
             # i is worse than j
             # Elimination is for
-            # The first is used if several models are tied
-            dropped = int(indices.flat[loc[0, 0]])
-            eliminated.append((dropped, pval))
+            # The first is used if several models are tied, with its copies
+            dropped = np.flatnonzero(first == first[indices.flat[loc[0, 0]]])
+            eliminated.extend([(int(idx), pval) for idx in dropped])
             included[dropped] = False
-            # Neither direction of a pair involving this model can contribute
-            # again. Mask it once instead of copying the active pairs each step.
+            # Neither direction of a pair involving these models can contribute
+            # again. Mask them once instead of copying the active pairs each step.
             bootstrapped_mean_losses[:, dropped, :] = -np.inf
             bootstrapped_mean_losses[:, :, dropped] = -np.inf
-        # Add pval of 1 for model remaining
+        # Add pval of 1 for the models remaining
         remaining_indices = np.argwhere(included).flatten()
         eliminated.extend([(int(ind), 1.0) for ind in remaining_indices])
         self._pvalues = self._format_pvalues(eliminated)
@@ -522,6 +536,7 @@ class MCS(MultipleComparison):
         losses = self._losses_arr
         # 1. compute loss "errors"
         loss_errors = losses - losses.mean(axis=0)
+        first = self._first_copy()
         # Generate bootstrap samples
         bs_avg_loss_errors = np.zeros((self.reps, self.k))
         for i in range(self.reps):
@@ -530,14 +545,14 @@ class MCS(MultipleComparison):
                 # For testing
                 self._bootstrap_indices.append(np.asarray(bs_index, dtype=int))
             counts = np.bincount(bs_index, minlength=self.t)
-            avg_bs_errors = counts @ loss_errors / self.t
+            avg_bs_errors = (counts @ loss_errors / self.t)[first]
             avg_bs_errors -= avg_bs_errors.mean()
             bs_avg_loss_errors[i] = avg_bs_errors
             # Initialize the set
         included = np.ones(self.k, dtype=np.bool_)
-        # Loop until there is only 1 model left
+        # Loop until there is only 1 model, and its copies, left
         eliminated = []
-        while included.sum() > 1:
+        while np.unique(first[included]).shape[0] > 1:
             indices = np.argwhere(included)
             incl_losses = losses[:, included]
             incl_bs_avg_loss_err = bs_avg_loss_errors[:, included]
@@ -565,13 +580,9 @@ class MCS(MultipleComparison):
                 # full ties using the first index (matching _compute_r) so a
                 # surviving model remains to receive p-value 1.0.
                 locs = locs[:1]
-            eliminated.extend(
-                [
-                    (int(idx_val), pval)
-                    for idx_val in indices.flat[np.atleast_1d(locs.squeeze())]
-                ]
-            )
-            included[indices.flat[locs]] = False
+            dropped = np.flatnonzero(np.isin(first, first[indices.flat[locs]]))
+            eliminated.extend([(int(idx), pval) for idx in dropped])
+            included[dropped] = False
 
         remaining_indices = np.argwhere(included).flatten()
         eliminated.extend([(int(ind), 1.0) for ind in remaining_indices])
@@ -623,7 +634,8 @@ class MCS(MultipleComparison):
             and the column Pvalue contains the MCS p-value of the model. The
             model is in the MCS of size alpha, and so in ``included``, if its
             p-value is at least alpha. The models are in the order that
-            they were eliminated and the p-value of the remaining model is 1.
+            they were eliminated. All models that remain at the end, which
+            are one model and any models with identical losses, have p-value 1.
         """
         self._has_been_computed()
         return self._pvalues
