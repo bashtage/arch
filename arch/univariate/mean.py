@@ -130,10 +130,7 @@ def _ar_forecast(
     arp: Float64Array,
     x: Float64Array,
     exogp: Float64Array,
-    *,
-    kappa: float = 0.0,
-    trans_vol: Callable[[Float64Array], Float64Array] | None = None,
-    var_fcasts: Float64Array | None = None,
+    in_mean: Float64Array | None = None,
 ) -> Float64Array:
     """
     Generate mean forecasts from an AR-X model
@@ -147,14 +144,9 @@ def _ar_forecast(
     arp : ndarray
     exogp : ndarray
     x : ndarray
-    kappa : float
-        Coefficient on the transformed conditional variance in the mean.
-    trans_vol : callable, optional
-        Transform of the conditional variance entering the mean equation.
-        Required when ``kappa`` is non-zero.
-    var_fcasts : ndarray, optional
-        Conditional variance forecasts, aligned with the forecast horizons.
-        Required when ``trans_vol`` is provided.
+    in_mean : ndarray, optional
+        Expected value of the term of the mean that depends on the conditional
+        variance. One row for each origin and one column for each horizon.
 
     Returns
     -------
@@ -170,9 +162,8 @@ def _ar_forecast(
     arp_rev = arp[::-1]
     for i in range(p, horizon + p):
         fcasts[:, i] = constant + fcasts[:, i - p : i].dot(arp_rev)
-        if trans_vol is not None:
-            assert var_fcasts is not None
-            fcasts[:, i] += kappa * trans_vol(var_fcasts[:, i - p])
+        if in_mean is not None:
+            fcasts[:, i] += in_mean[:, i - p]
         if x.shape[0] > 0:
             fcasts[:, i] += x[:, :, i - p].T @ exogp
     fcasts = cast("Float64Array2D", fcasts[:, p:])
@@ -1487,6 +1478,73 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
             arr = arr[:, start:]
         return arr
 
+    def _forecast_resids(
+        self, params: Float64Array1D
+    ) -> tuple[Float64Array1D, float | Float64Array1D, Float64Array2D]:
+        """
+        Residuals, backcast and variance bounds used to forecast the variance
+
+        Parameters
+        ----------
+        params
+            All model parameters
+
+        Returns
+        -------
+        resids
+            Residuals from the first observation in the fit sample to the last
+            observation in the data
+        backcast
+            Value to use for pre-sample observations
+        var_bounds
+            Bounds on the conditional variance, one row for each residual
+        """
+        mp, _, _ = self._parse_parameters(params)
+        earliest = self._fit_indices[0]
+        # Back cast should use only the sample used in fitting
+        resids = self.resids(mp)
+        backcast = self._fit_backcast
+        if backcast is None:
+            backcast = self._volatility.backcast(resids)
+        full_resids = to_array_1d(
+            self.resids(
+                mp,
+                cast("Float64Array1D", self._y[earliest:]),
+                cast("Float64Array2D", self.regressors[earliest:]),
+            )
+        )
+        return full_resids, backcast, self._volatility.variance_bounds(full_resids, 2.0)
+
+    def _forecast_in_mean(
+        self,
+        params: Float64Array1D,
+        var_fcasts: Float64Array,
+        variance_paths: Float64Array | None,
+    ) -> tuple[Float64Array | None, Float64Array | None]:
+        """
+        Forecasts of the term of the mean that depends on the conditional variance
+
+        Parameters
+        ----------
+        params
+            Parameters of the mean
+        var_fcasts
+            Variance forecasts with shape (norigin, horizon)
+        variance_paths
+            Simulated variances with shape (norigin, nsimulation, horizon), or None
+            if the forecasts are analytic
+
+        Returns
+        -------
+        expected
+            Expected value with the shape of var_fcasts. None if the variance does
+            not enter the mean.
+        paths
+            Values with the shape of variance_paths. None if the variance does not
+            enter the mean or the forecasts are analytic.
+        """
+        return None, None
+
     def forecast(
         self,
         params: ArrayLike1D,
@@ -1534,19 +1592,7 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         #####################################
         # Compute residual variance forecasts
         #####################################
-        # Back cast should use only the sample used in fitting
-        resids = self.resids(mp)
-        backcast = self._fit_backcast
-        if backcast is None:
-            backcast = self._volatility.backcast(resids)
-        full_resids = to_array_1d(
-            self.resids(
-                mp,
-                cast("Float64Array1D", self._y[earliest:]),
-                cast("Float64Array2D", self.regressors[earliest:]),
-            )
-        )
-        vb = self._volatility.variance_bounds(full_resids, 2.0)
+        full_resids, backcast, vb = self._forecast_resids(params)
         if rng is None:
             rng = self._distribution.simulate(dp)
         variance_start = max(0, start_index - earliest)
@@ -1569,27 +1615,9 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
         if start_index < earliest:
             # Pad if asking for variance forecast before earliest available
             var_fcasts = _forecast_pad(earliest - start_index, var_fcasts)
-
-        arp = self._har_to_ar(mp)
-        nexog = 0 if self._x is None else self._x.shape[1]
-        exog_p = np.empty([]) if self._x is None else mp[-nexog:]
-        constant = arp[0] if self.constant else 0.0
-        dynp = arp[int(self.constant) :]
-        expected_x = self._reformat_forecast_x(x, horizon, start_index)
-        mean_fcast = _ar_forecast(
-            self._y, horizon, start_index, constant, dynp, expected_x, exog_p
-        )
-        # Compute total variance forecasts, which depend on model
-        impulse = _ar_to_impulse(horizon, dynp)
-        longrun_var_fcasts = var_fcasts.copy()
-        for i in range(horizon):
-            lrf = var_fcasts[:, : (i + 1)].dot(impulse[i::-1] ** 2)
-            longrun_var_fcasts[:, i] = lrf
         variance_paths: Float64Array | None = None
-        mean_paths: Float64Array | None = None
         shocks: Float64Array | None = None
-        long_run_variance_paths: Float64Array | None = None
-        if method.lower() in ("simulation", "bootstrap"):
+        if method in ("simulation", "bootstrap"):
             assert isinstance(vfcast.forecast_paths, np.ndarray)
             variance_paths = vfcast.forecast_paths
             assert isinstance(vfcast.shocks, np.ndarray)
@@ -1599,6 +1627,26 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
                 variance_paths = _forecast_pad(earliest - start_index, variance_paths)
                 shocks = _forecast_pad(earliest - start_index, shocks)
 
+        arp = self._har_to_ar(mp)
+        nreg = self.regressors.shape[1]
+        nexog = 0 if self._x is None else self._x.shape[1]
+        exog_p = np.empty([]) if self._x is None else mp[nreg - nexog : nreg]
+        constant = arp[0] if self.constant else 0.0
+        dynp = arp[int(self.constant) :]
+        expected_x = self._reformat_forecast_x(x, horizon, start_index)
+        in_mean, in_mean_paths = self._forecast_in_mean(mp, var_fcasts, variance_paths)
+        mean_fcast = _ar_forecast(
+            self._y, horizon, start_index, constant, dynp, expected_x, exog_p, in_mean
+        )
+        # Compute total variance forecasts, which depend on model
+        impulse = _ar_to_impulse(horizon, dynp)
+        longrun_var_fcasts = var_fcasts.copy()
+        for i in range(horizon):
+            lrf = var_fcasts[:, : (i + 1)].dot(impulse[i::-1] ** 2)
+            longrun_var_fcasts[:, i] = lrf
+        mean_paths: Float64Array | None = None
+        long_run_variance_paths: Float64Array | None = None
+        if variance_paths is not None and shocks is not None:
             long_run_variance_paths = variance_paths.copy()
             for i in range(horizon):
                 _impulses = impulse[i::-1][:, None]
@@ -1618,6 +1666,8 @@ class HARX(ARCHModel, metaclass=AbstractDocStringInheritor):
                         + mean_paths[path_loc, :, j : m + j].dot(dynp_rev)
                         + shocks[path_loc, :, j]
                     )
+                    if in_mean_paths is not None:
+                        mean_paths[path_loc, :, m + j] += in_mean_paths[path_loc, :, j]
                     if expected_x.shape[0] > 0:
                         mean_paths[path_loc, :, m + j] += (
                             expected_x[:, path_loc, j].T @ exog_p
@@ -2398,6 +2448,50 @@ class ARCHInMean(ARX):
         assert self.regressors is not None
         return int(self.regressors.shape[1]) + 1
 
+    def _variance_in_mean(self, sigma2: Float64Array) -> Float64Array:
+        """The transformation of the conditional variance that enters the mean"""
+        if self._form_id == 0:
+            return np.log(sigma2)
+        return sigma2 ** (self._form_power / 2.0)
+
+    def _forecast_resids(
+        self, params: Float64Array1D
+    ) -> tuple[Float64Array1D, float | Float64Array1D, Float64Array2D]:
+        # The residuals and the variance are computed jointly, and so the backcast and
+        # the bounds come from the starting values, which is what fit and fix use
+        sv = self.starting_values()
+        backcast = self._fit_backcast
+        if backcast is None:
+            backcast = self._volatility.backcast(self.resids(sv))
+        earliest = self._fit_indices[0]
+        y = cast("Float64Array1D", self._y[earliest:])
+        regressors = cast("Float64Array2D", self.regressors[earliest:])
+        var_bounds = self._volatility.variance_bounds(
+            self.resids(sv, y, regressors), 2.0
+        )
+        resids, _ = self._joint_resids_variance(
+            params, y, regressors, backcast, var_bounds
+        )
+        return resids, backcast, var_bounds
+
+    def _forecast_in_mean(
+        self,
+        params: Float64Array1D,
+        var_fcasts: Float64Array,
+        variance_paths: Float64Array | None,
+    ) -> tuple[Float64Array | None, Float64Array | None]:
+        kappa = params[-1]
+        if variance_paths is not None:
+            paths = kappa * self._variance_in_mean(variance_paths)
+            return paths.mean(axis=1), paths
+        if var_fcasts.shape[1] > 1 and self._form_power != 2.0:
+            # E[f(sigma2)] is not f(E[sigma2]) unless f is linear
+            raise ValueError(
+                "Analytic forecasts not available for horizon > 1 when form is not "
+                "'var'. Use method='simulation' or method='bootstrap'."
+            )
+        return kappa * self._variance_in_mean(var_fcasts), None
+
     def forecast(
         self,
         params: ArrayLike1D,
@@ -2409,149 +2503,136 @@ class ARCHInMean(ARX):
         rng: Callable[[int | tuple[int, ...]], Float64Array] | None = None,
         random_state: np.random.RandomState | None = None,
         *,
-        reindex: bool | None = None,
+        reindex: bool = False,
         x: dict[Label, ArrayLike] | ArrayLike | None = None,
     ) -> ARCHModelForecast:
-        if not isinstance(horizon, (int, np.integer)) or horizon < 1:
-            raise ValueError("horizon must be an integer >= 1.")
-        # Check start
-        earliest, default_start = self._fit_indices
-        default_start = max(0, default_start - 1)
-        start_index = cutoff_to_index(start, self._y_series.index, default_start)
-        if start_index < (earliest - 1):
-            raise ValueError(
-                "Due to backcasting and/or data availability start cannot be less "
-                "than the index of the largest value in the right-hand-side "
-                "variables used to fit the first observation.  In this model, "
-                f"this value is {max(0, earliest - 1)}."
-            )
-        # Parse params
-        params = to_array_1d(params)
-        mp, vp, dp = self._parse_parameters(params)
+        r"""
+        Construct forecasts from a (G)ARCH-in-mean model.
 
-        #####################################
-        # Compute residual variance forecasts
-        #####################################
-        # Back cast should use only the sample used in fitting
-        resids = self.resids(mp)
-        backcast = self._volatility.backcast(resids)
-        full_resids = to_array_1d(
-            self.resids(
-                mp,
-                cast("Float64Array1D", self._y[earliest:]),
-                cast("Float64Array2D", self.regressors[earliest:]),
-            )
-        )
-        vb = self._volatility.variance_bounds(full_resids, 2.0)
-        if rng is None:
-            rng = self._distribution.simulate(dp)
-        variance_start = max(0, start_index - earliest)
-        vfcast = self._volatility.forecast(
-            vp,
-            full_resids,
-            backcast,
-            vb,
-            start=variance_start,
-            horizon=horizon,
-            method=method,
-            simulations=simulations,
-            rng=rng,
-            random_state=random_state,
-        )
-        var_fcasts = vfcast.forecasts
-        assert var_fcasts is not None
-        if start_index < earliest:
-            # Pad if asking for variance forecast before earliest available
-            var_fcasts = _forecast_pad(earliest - start_index, var_fcasts)
+        Parameters
+        ----------
+        params : array_like
+            Parameters required to forecast. Must be identical in
+            shape to the parameters computed by fitting the model.
+        horizon : int, optional
+            Number of steps to forecast. Must be positive.
+        start : int, str, date, datetime, datetime64, Timestamp or Period, optional
+            First forecast origin. An integer must be in [-nobs, nobs], where a
+            negative integer counts from the end of the input data. With an
+            increasing, unique DatetimeIndex or PeriodIndex, a date within its
+            range selects the first observation at or after that date. The default
+            is the last observation of the data or, after a call to ``fit`` or
+            ``fix`` that uses ``last_obs``, the last observation of that sample.
+            The earliest origin is ``max(0, first_obs + hold_back - 1)``, where
+            ``hold_back`` is the largest lag of ``y`` by default.
+        align : {"origin", "target", "horizon"}, optional
+            With 'origin', row t contains forecasts made using data through t
+            for t+1, t+2, ..., t+h. With 'target', row t contains the one-step
+            forecast from t-1, the two-step forecast from t-2, and so on. The
+            options are case insensitive. 'horizon' is an alias of 'target'.
+        method : {"analytic", "simulation", "bootstrap"}, optional
+            Method to use when producing the forecasts of the mean and the variance.
+            The default is analytic, which is only available for horizons > 1 if
+            ``form`` is "var" or 2 and the volatility process supports it. Not
+            case sensitive.
+        simulations : int, optional
+            Number of simulations to run when computing the forecast using
+            either simulation or bootstrap. Must be positive for every method.
+        rng : callable, optional
+            Custom random number generator to use in simulation-based forecasts.
+            Must produce random samples using the syntax `rng(size)` where size
+            the 2-element tuple (simulations, horizon).
+        random_state : RandomState, optional
+            NumPy RandomState instance to use when method is 'bootstrap'.
+        reindex : bool, optional
+            Whether to use the full index of the original data and fill added
+            rows with NaN. By default, the output index starts at the first
+            forecast origin. The integers 0 and 1 are accepted as flags.
+        x : dict of array_like or array_like, optional
+            Values to use for exogenous regressors if any are included in the
+            model. See :meth:`arch.univariate.HARX.forecast` for the formats that
+            are accepted.
 
-        arp = self._har_to_ar(mp)
-        nexog = 0 if self._x is None else self._x.shape[1]
-        exog_p = np.empty([]) if self._x is None else mp[-nexog - 1 : -1]
-        constant = arp[0] if self.constant else 0.0
-        dynp = arp[int(self.constant) :]
-        kappa = mp[-1]
-        expected_x = self._reformat_forecast_x(x, horizon, start_index)
+        Returns
+        -------
+        arch.univariate.base.ARCHModelForecast
+            Container for forecasts. Key properties are ``mean``,
+            ``variance`` and ``residual_variance``.
 
-        def trans_vol(sigma2: Float64Array) -> Float64Array:
-            if self._form_id == 0:
-                return np.log(sigma2)
-            return sigma2 ** (self._form_power / 2.0)
+        Raises
+        ------
+        TypeError
+            If ``horizon`` or ``simulations`` is not an integer, ``reindex`` is not
+            a boolean or integer flag, ``rng`` is not callable, ``random_state``
+            is not a RandomState, ``start`` is not an integer or a date, or
+            ``align`` or ``method`` is not a string.
+        ValueError
+            If ``method`` is 'analytic', ``horizon`` is larger than 1 and ``form`` is
+            not "var" or the volatility process does not support analytic forecasts,
+            if ``horizon`` or ``simulations`` is less than 1, ``params`` does not
+            have one finite element for each parameter of the model, ``start``
+            is outside the allowed range or gives a date that cannot be used
+            with the index, ``reindex`` is an integer other than 0 or 1, or
+            ``align`` or ``method`` is not one of the options.
 
-        mean_fcast = _ar_forecast(
-            self._y,
+        See Also
+        --------
+        arch.univariate.HARX.forecast
+            Forecasts from models without the conditional variance in the mean.
+
+        Notes
+        -----
+        The forecast of the mean is
+
+        .. math::
+
+            E_t[y_{t+h}] = \mu + \kappa E_t[f(\sigma^2_{t+h})]
+                           + \sum_{i=1}^p \phi_{L_{i}} E_t[y_{t+h-L_{i}}]
+                           + \gamma' x_{t+h}
+
+        where :math:`f(\cdot)` is the function specified by ``form``. The variance
+        :math:`\sigma^2_{t+1}` is known at the origin, so the forecast for horizon 1
+        is exact for every ``form`` and ``method``. For longer horizons,
+
+        * if ``form`` is "var", :math:`E_t[\sigma^2_{t+h}]` is the variance forecast,
+          and analytic forecasts are exact.
+        * for any other ``form``, :math:`E_t[f(\sigma^2_{t+h})]` is not
+          :math:`f(E_t[\sigma^2_{t+h}])` and has no closed form. Simulation and
+          bootstrap forecasts use the average of :math:`f(\sigma^2_{t+h})` across the
+          simulated paths of the variance, and analytic forecasts raise an error.
+
+        ``residual_variance`` contains :math:`E_t[\sigma^2_{t+h}]`, and ``variance``
+        adds the effect of the lags of ``y`` on the shocks, as in the other models.
+        For horizons > 1, neither includes the variance of the in-mean term. It is
+        included in the simulated paths, so that the variance of :math:`y_{t+h}` can be
+        estimated using ``forecasts.simulations.values.var(1)``.
+
+        Examples
+        --------
+        >>> from arch.data.sp500 import load
+        >>> from arch.univariate import ARCHInMean, GARCH
+        >>> rets = 100 * load()["Adj Close"].pct_change().dropna()
+        >>> gim = ARCHInMean(rets, volatility=GARCH(), form="var")
+        >>> res = gim.fit(disp="off")
+        >>> forecasts = res.forecast(horizon=5)
+
+        Models that use another ``form`` require simulation for horizons > 1.
+
+        >>> gim = ARCHInMean(rets, volatility=GARCH(), form="vol")
+        >>> res = gim.fit(disp="off")
+        >>> forecasts = res.forecast(horizon=5, method="simulation")
+        """
+        return super().forecast(
+            params,
             horizon,
-            start_index,
-            constant,
-            dynp,
-            expected_x,
-            exog_p,
-            kappa=kappa,
-            trans_vol=trans_vol,
-            var_fcasts=var_fcasts,
-        )
-        # Compute total variance forecasts, which depend on model
-        impulse = _ar_to_impulse(horizon, dynp)
-        longrun_var_fcasts = var_fcasts.copy()
-        for i in range(horizon):
-            lrf = var_fcasts[:, : (i + 1)].dot(impulse[i::-1] ** 2)
-            longrun_var_fcasts[:, i] = lrf
-        variance_paths: Float64Array | None = None
-        mean_paths: Float64Array | None = None
-        shocks: Float64Array | None = None
-        long_run_variance_paths: Float64Array | None = None
-        if method.lower() in ("simulation", "bootstrap"):
-            assert isinstance(vfcast.forecast_paths, np.ndarray)
-            variance_paths = vfcast.forecast_paths
-            assert isinstance(vfcast.shocks, np.ndarray)
-            shocks = vfcast.shocks
-            if start_index < earliest:
-                # Pad if asking for variance forecast before earliest available
-                variance_paths = _forecast_pad(earliest - start_index, variance_paths)
-                shocks = _forecast_pad(earliest - start_index, shocks)
-
-            long_run_variance_paths = variance_paths.copy()
-            for i in range(horizon):
-                _impulses = impulse[i::-1][:, None]
-                lrvp = variance_paths[:, :, : (i + 1)].dot(_impulses**2)
-                lrvp = lrvp[:, :, 0]
-                long_run_variance_paths[:, :, i] = lrvp
-            t, m = self._y.shape[0], self._max_lags
-            mean_paths = np.empty(shocks.shape[:2] + (m + horizon,))
-            dynp_rev = dynp[::-1]
-            for i in range(start_index, t):
-                path_loc = i - start_index
-                mean_paths[path_loc, :, :m] = self._y[i - m + 1 : i + 1]
-
-                for j in range(horizon):
-                    mean_paths[path_loc, :, m + j] = (
-                        constant
-                        + mean_paths[path_loc, :, j : m + j].dot(dynp_rev)
-                        + shocks[path_loc, :, j]
-                    )
-                    mean_paths[path_loc, :, m + j] += kappa * trans_vol(
-                        variance_paths[path_loc, :, j]
-                    )
-                    if expected_x.shape[0] > 0:
-                        mean_paths[path_loc, :, m + j] += (
-                            expected_x[:, path_loc, j].T @ exog_p
-                        )
-
-            mean_paths = mean_paths[:, :, m:]
-
-        index = self._y_series.index
-        reindex = True if reindex is None else reindex
-        return ARCHModelForecast(
-            index,
-            start_index,
-            mean_fcast,
-            longrun_var_fcasts,
-            var_fcasts,
-            align=align,
-            simulated_paths=mean_paths,
-            simulated_residuals=shocks,
-            simulated_variances=long_run_variance_paths,
-            simulated_residual_variances=variance_paths,
+            start,
+            align,
+            method,
+            simulations,
+            rng,
+            random_state,
             reindex=reindex,
+            x=x,
         )
 
     def resids(
@@ -2571,15 +2652,27 @@ class ARCHInMean(ARX):
         backcast: float | Float64Array1D,
         var_bounds: Float64Array2D,
     ) -> tuple[Float64Array1D, Float64Array1D]:
+        return self._joint_resids_variance(
+            params, self._fit_y, self._fit_regressors, backcast, var_bounds
+        )
+
+    def _joint_resids_variance(
+        self,
+        params: Float64Array1D,
+        y: Float64Array1D,
+        regressors: Float64Array2D,
+        backcast: float | Float64Array1D,
+        var_bounds: Float64Array2D,
+    ) -> tuple[Float64Array1D, Float64Array1D]:
         # The residuals depend on the conditional variance, so both come from
         # the recursion that is used to compute the log-likelihood
         mp, vp, _ = self._parse_parameters(params)
-        nobs = self._fit_y.shape[0]
+        nobs = y.shape[0]
         variance = np.zeros(nobs, dtype=float)
         self._volatility_updater.initialize_update(vp, backcast, nobs)
         resids = self._recursion.recursion(
-            self._fit_y,
-            self._fit_regressors,
+            y,
+            regressors,
             mp,
             vp,
             variance,
@@ -2682,10 +2775,7 @@ class ARCHInMean(ARX):
         -------
 
         """
-        if self._form_id == 0:
-            trans_vol = np.log(conditional_variance)
-        else:
-            trans_vol = conditional_variance ** (self._form_power / 2)
+        trans_vol = self._variance_in_mean(conditional_variance)
 
         max_lag = 0 if not self._lags.size else int(np.max(self._lags))
         nobs_and_burn = errors.shape[0]
