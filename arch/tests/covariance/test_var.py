@@ -1073,3 +1073,91 @@ def test_var_results_nonstationary_var():
     assert pwrc.resid_cov.shape == (2, 2)
     with pytest.raises(ValueError, match="not compatible with covariance"):
         _ = pwrc.cov
+
+
+@pytest.mark.parametrize("method", ["aic", "bic", "hqc"])
+@pytest.mark.parametrize("diagonal", [True, False])
+@pytest.mark.parametrize("scale", [1e-8, 1.0, 1e8])
+@pytest.mark.parametrize("kernel", [None, "bartlett"])
+def test_ic_rejects_singular_sigma_constant_column(method, diagonal, scale, kernel):
+    rng = np.random.default_rng(0)
+    x = np.column_stack([np.ones(50), rng.standard_normal(50)]) * scale
+    pwrc = PreWhitenedRecolored(
+        x, method=method, center=False, diagonal=diagonal, kernel=kernel
+    )
+    cov = pwrc.cov
+    assert pwrc.order == (0, 0)
+    assert np.isfinite(pwrc._ics[(0, 0)])
+    for order, value in pwrc._ics.items():
+        if order != (0, 0):
+            assert np.isposinf(value)
+    expected = PreWhitenedRecolored(x, lags=0, center=False, kernel=kernel).cov
+    assert_allclose(cov.long_run, expected.long_run)
+    assert_allclose(cov.short_run, expected.short_run)
+
+
+@pytest.mark.parametrize("method", ["aic", "bic", "hqc"])
+@pytest.mark.parametrize("scale", [1e-100, 1.0, 1e8])
+def test_ic_rejects_singular_sigma_univariate_constant(method, scale):
+    x = np.ones(50) * scale
+    pwrc = PreWhitenedRecolored(x, method=method, center=False, kernel=None)
+    cov = pwrc.cov
+    assert pwrc.order == (0, 0)
+    assert np.isfinite(pwrc._ics[(0, 0)])
+    for order, value in pwrc._ics.items():
+        if order != (0, 0):
+            assert np.isposinf(value)
+    expected = PreWhitenedRecolored(x, lags=0, center=False, kernel=None).cov
+    assert_allclose(cov.long_run, expected.long_run)
+
+
+@pytest.mark.parametrize("method", ["aic", "bic", "hqc"])
+@pytest.mark.parametrize("scale", [1e-100, 1.0, 1e8])
+def test_ic_rejects_singular_sigma_univariate_linear_ramp(method, scale):
+    x = np.arange(50, dtype=float) * scale
+    pwrc = PreWhitenedRecolored(x, method=method, center=False, kernel=None)
+    pwrc._select_lags()
+    assert np.isfinite(pwrc._ics[(0, 0)])
+    assert np.isfinite(pwrc._ics[(1, 1)])
+    for order, value in pwrc._ics.items():
+        if order[0] >= 2:
+            assert np.isposinf(value)
+    assert pwrc.order == (1, 1)
+
+
+@pytest.mark.parametrize("kind", ["constant", "collinear", "zeros"])
+def test_ic_rejects_singular_sigma_falls_back_to_zero_order(kind):
+    rng = np.random.default_rng(1)
+    if kind == "constant":
+        x = np.ones((50, 2))
+    elif kind == "collinear":
+        z = rng.standard_normal(50)
+        x = np.column_stack([z, 2.0 * z])
+    else:
+        x = np.zeros((50, 2))
+    pwrc = PreWhitenedRecolored(x, method="bic", center=True, kernel=None)
+    cov = pwrc.cov
+    assert pwrc.order == (0, 0)
+    assert all(np.isposinf(v) for v in pwrc._ics.values())
+    expected = PreWhitenedRecolored(x, lags=0, center=True, kernel=None).cov
+    assert_allclose(cov.long_run, expected.long_run)
+
+
+def test_ic_accepts_mixed_scale_non_singular_series():
+    rng = np.random.default_rng(2)
+    x = np.column_stack(
+        [rng.standard_normal(100) * 1e-8, rng.standard_normal(100) * 1e8]
+    )
+    pwrc = PreWhitenedRecolored(x, method="bic", center=False, kernel=None)
+    cov = pwrc.cov
+    assert all(np.isfinite(v) for v in pwrc._ics.values())
+    assert np.all(np.isfinite(np.asarray(cov.long_run)))
+
+
+def test_ic_direct_singular_and_indefinite_sigma(var_data):
+    pwrc = PreWhitenedRecolored(var_data, method="bic")
+    assert np.isposinf(pwrc._ic(np.zeros((2, 2)), 0, 100))
+    assert np.isposinf(pwrc._ic(np.diag([1.0, 0.0]), 0, 100))
+    assert np.isposinf(pwrc._ic(np.diag([1.0, 1e-32]), 0, 100))
+    assert np.isposinf(pwrc._ic(np.diag([1.0, -1.0]), 0, 100))
+    assert np.isfinite(pwrc._ic(np.diag([1.0, 1e-4]), 0, 100))
