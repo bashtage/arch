@@ -26,12 +26,10 @@ New features
   by LuYuan-Zjyy (:issue:`800`, :issue:`1023`).
 - Added :meth:`~arch.univariate.base.ARCHModelResult.li_mak_test` to the results of
   ``fit``, the test of Li and Mak (1994) for remaining ARCH effects in the standardized
-  residuals. It accounts for the estimation of the parameters, which
+  residuals. It accounts for the estimation of the parameters.
   :meth:`~arch.univariate.base.ARCHModelResult.arch_lm_test` with ``standardized=True``
-  does not. In 2,000 simulated samples with 1,000 observations of a GARCH(1,1) with
-  normal errors, a test at 5% with 5 lags rejected the correct model 4.4% of the time,
-  and ``arch_lm_test`` rejected it 2.9% of the time. Contributed by hass-nation
-  (:issue:`856`).
+  does not, and so rejects a correct model too rarely. Contributed by hass-nation
+  (:issue:`405`, :issue:`856`).
 - :func:`~arch.unitroot.cointegration.engle_granger` accepts up to 12 regressors in
   ``x``, as :func:`~arch.unitroot.cointegration.phillips_ouliaris` does. It accepted up
   to 11.
