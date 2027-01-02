@@ -540,6 +540,13 @@ def test_pvalues_complex_statistic(bs_setup):
         IIDBootstrap(bs_setup.x, seed=0).pvalues(complex_mean, reps=50)
 
 
+def test_pvalues_keyword_only(bs_setup):
+    # The second argument of conf_int is reps, and would be null here
+    bs = IIDBootstrap(bs_setup.x, seed=0)
+    with pytest.raises(TypeError, match="positional argument"):
+        bs.pvalues(bs_setup.func, 50)
+
+
 def test_pvalues_evaluates_func_once_on_data(bs_setup):
     func = _CountingMean()
     IIDBootstrap(bs_setup.x, seed=0).pvalues(func, reps=50)
@@ -741,6 +748,48 @@ def test_pvalues_tied_replications(method):
                 else:
                     assert bool(ci[0, 0] <= null <= ci[1, 0]) is contains
     assert tested > 10
+
+
+def test_pvalues_proportion():
+    # 10 of 50, where the reflected null 2 * 0.2 - 0.1 is not 15 / 50 in floats
+    x = np.r_[np.ones(10), np.zeros(40)]
+    bs = IIDBootstrap(x, seed=0)
+    bs.conf_int(np.mean, reps=9999)
+    greater = stats.binom.sf(14, 50, 0.2)
+    less = stats.binom.cdf(15, 50, 0.2)
+    expected = {"greater": greater, "less": less, "two-sided": 2 * greater}
+    for alternative in ALTERNATIVES:
+        p = bs.pvalues(
+            np.mean, null=0.1, alternative=alternative, reps=9999, reuse=True
+        )
+        assert_allclose(p, expected[alternative], rtol=0, atol=0.01)
+
+
+@pytest.mark.parametrize("method", ["basic", "percentile"])
+def test_pvalues_difference_of_proportions(method):
+    def diff(x, y):
+        return x.mean() - y.mean()
+
+    # Equal differences of counts have different rounding errors
+    x = np.r_[np.ones(30), np.zeros(20)]
+    y = np.r_[np.ones(25), np.zeros(25)]
+    bs = IndependentSamplesBootstrap(x, y, seed=0)
+    bs.conf_int(diff, reps=999)
+    counts = np.rint(50 * bs._results[:, 0])
+    if method == "basic":
+        counts = 2 * 5 - counts
+    # The null is a difference of 2 in 50
+    expected = {"greater": np.mean(counts <= 2), "less": np.mean(counts >= 2)}
+    for alternative, value in expected.items():
+        p = bs.pvalues(
+            diff,
+            null=0.04,
+            alternative=alternative,
+            reps=999,
+            method=method,
+            reuse=True,
+        )
+        assert_allclose(p, value, rtol=0, atol=2 / 999)
 
 
 def test_pvalues_norm_far_from_estimate(bs_setup):
@@ -1513,6 +1562,62 @@ def test_unequal_reset():
     assert_equal(state[1], orig_state[1])
 
 
+def test_independent_samples_initial_index():
+    x = np.arange(5, dtype=float)
+    y = pd.Series(np.arange(3, dtype=float), index=["a", "b", "c"])
+    z = np.arange(8, dtype=float).reshape(4, 2)
+    w = pd.DataFrame({"c1": np.arange(2, dtype=float), "c2": [10.0, 20.0]})
+
+    bs = IndependentSamplesBootstrap(x, y, z=z, w=w, seed=0)
+    assert isinstance(bs.index, tuple)
+    pos_indices, kw_indices = bs.index
+    assert isinstance(pos_indices, list)
+    assert isinstance(kw_indices, dict)
+    assert len(pos_indices) == 2
+    assert list(kw_indices.keys()) == ["z", "w"]
+    assert_equal(pos_indices[0], np.arange(5, dtype=np.int64))
+    assert_equal(pos_indices[1], np.arange(3, dtype=np.int64))
+    assert_equal(kw_indices["z"], np.arange(4, dtype=np.int64))
+    assert_equal(kw_indices["w"], np.arange(2, dtype=np.int64))
+    assert pos_indices[0].dtype == np.int64
+    assert kw_indices["z"].dtype == np.int64
+
+    pos_data, kw_data = bs._resample()
+    assert_equal(pos_data[0], x)
+    assert_series_equal(pos_data[1], y)
+    assert_equal(kw_data["z"], z)
+    assert_frame_equal(kw_data["w"], w)
+
+    bs.reset()
+    reset_pos, reset_kw = bs.index
+    assert_equal(reset_pos[0], pos_indices[0])
+    assert_equal(reset_pos[1], pos_indices[1])
+    assert_equal(reset_kw["z"], kw_indices["z"])
+    assert_equal(reset_kw["w"], kw_indices["w"])
+
+    bs_pos = IndependentSamplesBootstrap(x, z, seed=0)
+    pos_only, kw_empty = bs_pos.index
+    assert len(pos_only) == 2
+    assert kw_empty == {}
+    assert_equal(pos_only[0], np.arange(5, dtype=np.int64))
+    assert_equal(pos_only[1], np.arange(4, dtype=np.int64))
+    pos_data, kw_data = bs_pos._resample()
+    assert_equal(pos_data[0], x)
+    assert_equal(pos_data[1], z)
+    assert kw_data == {}
+
+    bs_kw = IndependentSamplesBootstrap(x=x, y=y, seed=0)
+    pos_empty, kw_only = bs_kw.index
+    assert pos_empty == []
+    assert list(kw_only.keys()) == ["x", "y"]
+    assert_equal(kw_only["x"], np.arange(5, dtype=np.int64))
+    assert_equal(kw_only["y"], np.arange(3, dtype=np.int64))
+    pos_data, kw_data = bs_kw._resample()
+    assert pos_data == ()
+    assert_equal(kw_data["x"], x)
+    assert_series_equal(kw_data["y"], y)
+
+
 def test_studentization_error():
     def f(x):
         return np.array([x.mean(), 3])
@@ -1654,6 +1759,41 @@ def test_generator(seed):
         assert isinstance(state, tuple)
 
 
+@pytest.mark.parametrize(
+    ("bootstrap", "args"),
+    [
+        (IIDBootstrap, ()),
+        (IndependentSamplesBootstrap, ()),
+        (StationaryBootstrap, (3,)),
+    ],
+)
+@pytest.mark.parametrize("original", [np.random.default_rng, RandomState])
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        np.random.default_rng,
+        RandomState,
+        lambda seed: np.random.Generator(np.random.Philox(seed)),
+    ],
+    ids=["pcg64", "randomstate", "philox"],
+)
+def test_reset_after_replacing_generator(bootstrap, args, original, replacement):
+    x = np.arange(20)
+    bs = bootstrap(*args, x, y=x + 100, seed=original(1))
+    gen = replacement(2)
+    # Capture the state at assignment, rather than the generator's seed state.
+    gen.random(5)
+    bs.generator = gen
+    expected = bs.apply(lambda x, y: np.r_[x, y], reps=4)
+    bs.reset()
+    assert bs.generator is gen
+    assert_equal(bs.pos_data[0], x)
+    assert_equal(bs.kw_data["y"], x + 100)
+    assert_equal(bs.apply(lambda x, y: np.r_[x, y], reps=4), expected)
+    bs.reset()
+    assert_equal(bs.apply(lambda x, y: np.r_[x, y], reps=4), expected)
+
+
 def test_staionary_seed(bs_setup, seed):
     sb = StationaryBootstrap(10, bs_setup.y, seed=seed)
     for pos, _ in sb.bootstrap(10):
@@ -1707,3 +1847,27 @@ def test_stationary_mean_block_length_is_block_size():
             runs.append(index.shape[0] / (1 + breaks))
         # A new block can continue the previous one with probability 1/n
         assert_allclose(np.mean(runs), block_size, rtol=0.06)
+
+
+@pytest.mark.parametrize("block_size", [6, 10])
+def test_moving_block_update_indices_block_size_gt_nobs(block_size, seed):
+    x = np.arange(5.0)
+    bs = MovingBlockBootstrap(block_size, x, seed=seed)
+    state = bs.state
+    msg = rf"^block_size must be an integer in \[1, 5\]; got {block_size} \(int\)"
+    with pytest.raises(ValueError, match=msg):
+        bs.update_indices()
+    if isinstance(state, dict):
+        assert bs.state == state
+    else:
+        assert state[0] == bs.state[0]
+        assert_equal(state[1], bs.state[1])
+        assert state[2:] == bs.state[2:]
+
+
+def test_block_bootstraps_update_indices_boundary(seed):
+    x = np.arange(5.0)
+    mbb = MovingBlockBootstrap(5, x, seed=seed)
+    assert_equal(mbb.update_indices(), np.arange(5, dtype=np.int64))
+    assert CircularBlockBootstrap(10, x, seed=seed).update_indices().shape == (5,)
+    assert StationaryBootstrap(10, x, seed=seed).update_indices().shape == (5,)

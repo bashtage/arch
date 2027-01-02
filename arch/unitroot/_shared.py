@@ -324,6 +324,7 @@ def _check_cointegrating_regression(
         hint=_COINTEGRATION_SINGULAR,
         result="the test statistic or the estimates cannot be computed",
     )
+    y_is_pandas = isinstance(y, (pd.Series, pd.DataFrame))
     y = ensure1d(y, "y", True)
     x = ensure2d(x, "x")
     if not isinstance(x, pd.DataFrame):
@@ -332,6 +333,8 @@ def _check_cointegrating_regression(
         x_df = pd.DataFrame(x, columns=cols, index=y.index)
     else:
         x_df = x
+        if not y_is_pandas:
+            y.index = x_df.index
     if not y.index.equals(x_df.index):
         raise ValueError(
             f"x must be array_like with the same index as y; got a different index "
@@ -397,7 +400,7 @@ class CointegrationTestResult:
 
     @name.setter
     def name(self, value: str) -> None:
-        self._name = value
+        self._name = check_str("name", value)
 
     @property
     def stat(self) -> float:

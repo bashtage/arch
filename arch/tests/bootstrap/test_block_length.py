@@ -33,6 +33,25 @@ def test_block_length():
     assert tuple(bl.index) == (0, 1)
 
 
+def test_block_length_uses_matched_lag_pairs():
+    x = np.array([0, 2, 0, 2, 0, 0, -2, -1, -2, 0, -2, 1, -2, 2, 0, 1, -1, -1, 1, 0])
+    # Using all 13 pairs at lag 7 gives |rho| = 0.5021 < 0.5101. Lags 3 to 7
+    # are the first five below the cutoff, so m = 6.
+    expected = [1.793448873608, 2.052986468910]
+    assert_allclose(optimal_block_length(x).iloc[0], expected, rtol=1e-12)
+
+
+def test_block_length_strong_dependence():
+    rs = np.random.RandomState(1)
+    y = rs.standard_normal(1000)
+    for i in range(1, len(y)):
+        y[i] += 0.85 * y[i - 1]
+    # The autocorrelations are below the cutoff from lag 9. This is known at lag 14,
+    # but the autocovariances up to lag 18 are used.
+    expected = [20.624514754, 23.609175785]
+    assert_allclose(optimal_block_length(y).iloc[0], expected, rtol=1e-6)
+
+
 @pytest.mark.parametrize("exponent", [-400, 400])
 def test_block_length_is_invariant_to_scale(exponent):
     x = np.array([2.0, 5.0, 4.0, 0.0, 5.0, 5.0, 5.0, -5.0, -1.0, 1.0, -2.0, -1.0])

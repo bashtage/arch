@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 from numpy.testing import assert_allclose
 import pytest
@@ -49,6 +51,22 @@ def test_bca_acceleration_non_finite(bad):
     jk[3, 1] = bad
     with pytest.raises(RuntimeError, match="not finite"):
         _get_acceleration(jk)
+
+
+def test_bca_acceleration_independent_samples():
+    def diff(x, y):
+        return x.mean() - y.mean()
+
+    x, y = np.random.default_rng(0).standard_exponential((2, 50))
+    # Each observation is left out of its own sample only
+    jk_x = (x.sum() - x) / 49 - y.mean()
+    jk_y = x.mean() - (y.sum() - y) / 49
+    u = np.concatenate([jk_x.mean() - jk_x, jk_y.mean() - jk_y])
+    expected = (u**3).sum() / (6 * (u**2).sum() ** 1.5)
+    # The order of the rows of a sample does not matter
+    for rows in (y, np.sort(y)):
+        bs = IndependentSamplesBootstrap(x, y=rows, seed=0)
+        assert_allclose(bs._bca_acceleration(diff, None), [[expected]])
 
 
 BLOCK_BOOTSTRAPS = [
@@ -256,3 +274,86 @@ def test_bca_bias_message():
     bs._results = np.zeros((5, 1))
     with pytest.raises(RuntimeError, match=r"is 0 or 1, and so bias cannot be"):
         bs._bca_bias()
+
+
+@pytest.mark.parametrize("method", ["basic", "percentile", "norm", "studentized"])
+@pytest.mark.parametrize("alternative", ["two-sided", "less", "greater"])
+def test_pvalues_nan_data_returns_nan(method, alternative):
+    x = np.random.default_rng(0).standard_normal(50)
+    x[0] = np.nan
+    bs = IIDBootstrap(x, seed=1)
+    kwargs = {"studentize_reps": 10} if method == "studentized" else {}
+    p = bs.pvalues(
+        np.mean, null=0.0, alternative=alternative, reps=50, method=method, **kwargs
+    )
+    assert p.shape == (1,)
+    assert np.isnan(p[0])
+
+
+@pytest.mark.parametrize("method", ["basic", "percentile", "norm", "bc", "bca"])
+@pytest.mark.parametrize("alternative", ["two-sided", "less", "greater"])
+def test_pvalues_nan_replication_per_parameter(method, alternative):
+    x = np.random.default_rng(0).standard_normal((50, 2))
+
+    def func(y):
+        return y.mean(axis=0)
+
+    bs = IIDBootstrap(x, seed=1)
+    p_clean = bs.pvalues(
+        func, null=0.0, alternative=alternative, reps=50, method=method
+    )
+    bs._results[0, 1] = np.nan
+    p = bs.pvalues(
+        func, null=0.0, alternative=alternative, reps=50, method=method, reuse=True
+    )
+    assert p.shape == (2,)
+    assert_allclose(p[0], p_clean[0])
+    assert np.isnan(p[1])
+
+
+@pytest.mark.parametrize("method", ["basic", "norm"])
+@pytest.mark.parametrize("alternative", ["two-sided", "less", "greater"])
+def test_pvalues_nan_base_returns_nan(method, alternative):
+    x = np.random.default_rng(0).standard_normal(50)
+    bs = IIDBootstrap(x, seed=1)
+    bs.conf_int(np.mean, reps=50, method=method)
+    bs._base = np.array(np.nan)
+    p = bs.pvalues(
+        np.mean, null=0.0, alternative=alternative, reps=50, method=method, reuse=True
+    )
+    assert p.shape == (1,)
+    assert np.isnan(p[0])
+
+
+@pytest.mark.parametrize("null", [np.nan, np.inf, -np.inf])
+@pytest.mark.parametrize("tail", ["two", "lower", "upper"])
+def test_invert_interval_non_finite_null_returns_nan(null, tail):
+    x = np.random.default_rng(0).standard_normal(50)
+    bs = IIDBootstrap(x, seed=1)
+    bs.conf_int(np.mean, reps=50)
+    assert np.isnan(bs._invert_interval(null, tail, "basic", 0, None, None))
+
+
+@pytest.mark.parametrize(
+    ("null", "alternative", "expected"),
+    [
+        (1.0, "two-sided", 1.0),
+        (1.0, "less", 1.0),
+        (1.0, "greater", 1.0),
+        (0.0, "two-sided", 0.0),
+        (0.0, "less", 1.0),
+        (0.0, "greater", 0.0),
+        (2.0, "two-sided", 0.0),
+        (2.0, "less", 0.0),
+        (2.0, "greater", 1.0),
+    ],
+)
+def test_pvalues_norm_zero_std_err(null, alternative, expected):
+    x = np.ones(50)
+    bs = IIDBootstrap(x, seed=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        p = bs.pvalues(
+            np.mean, null=null, alternative=alternative, reps=50, method="norm"
+        )
+    assert_allclose(p, [expected], atol=1e-15)

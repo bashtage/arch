@@ -270,7 +270,7 @@ def _object_values(
     # NumPy casts a string that contains a number, such as "1.5", to the number, but
     # strings are not numbers, as they are not in an array of strings
     is_text = np.frompyfunc(lambda v: isinstance(v, (str, bytes)), 1, 1)(values)
-    if np.any(is_text.astype(bool)):
+    if np.any(is_text):
         raise TypeError(
             f"{name} must contain real numbers that can be converted to float64; "
             f"got strings in {source} ({type(x).__name__})"
@@ -285,7 +285,7 @@ def _object_values(
             f"({exc})."
         ) from exc
     if not np.any(as_complex.imag):
-        return np.ascontiguousarray(as_complex.real)
+        return as_complex.real.copy()
     if not allow_complex:
         raise TypeError(
             f"{name} must contain real numbers that can be converted to float64; "
@@ -662,7 +662,7 @@ def parse_dataframe(
     else:
         if not isinstance(name, list):
             name = [name]
-        return name, np.arange(np.squeeze(x).shape[0])
+        return name, np.arange(np.atleast_1d(np.squeeze(x)).shape[0])
 
 
 class DocStringInheritor(type):  # numpydoc ignore=PR02
@@ -772,7 +772,9 @@ def date_to_index(
     Parameters
     ----------
     date : str, datetime, datetime64 or Timestamp
-        Date to use when returning the index.
+        Date to use when returning the index. If date_index has a time zone, a
+        date without one is a time in the time zone of date_index. If only date
+        has a time zone, it is converted to UTC.
     date_index : DatetimeIndex, Series or ndarray
         Index data containing datetime64 values.
 
@@ -799,7 +801,11 @@ def date_to_index(
     are not within the index.
     """
     # Imported here because the validation module imports this module
-    from arch.utility._validation import _describe, _fail  # noqa: PLC0415
+    from arch.utility._validation import (  # noqa: PLC0415
+        _date_value,
+        _describe,
+        _fail,
+    )
 
     if not is_datetime64_any_dtype(date_index):
         _fail(
@@ -813,6 +819,7 @@ def date_to_index(
     dates = date_index
     if isinstance(dates, Series):
         dates = DatetimeIndex(dates)
+    tz = getattr(dates, "tz", None)
     if isinstance(dates, DatetimeIndex):
         if dates.tzinfo is not None:
             # The same UTC values without a time zone that .values returned. Using
@@ -843,6 +850,10 @@ def date_to_index(
             _describe(date),
         )
 
+    if tz is not None:
+        # In UTC, as values are. An invalid date is left for the errors below
+        when = _date_value(date, tz)
+        date = date if when is None else when
     if isinstance(date, Timestamp):
         # A naive Timestamp is used as is, like a date string
         if date.tzinfo is not None:
@@ -950,7 +961,7 @@ def cutoff_to_index(cutoff: int | DateLike | None, index: Index, default: int) -
                 "PeriodIndex",
                 _describe(cutoff),
             )
-        when = _date_value(cutoff)
+        when = _date_value(cutoff, index.tz)
         if nobs == 0 or when is None:
             first = last = "-"
         else:
@@ -984,7 +995,8 @@ def find_index(s: AnyPandas, index: int | DateLike) -> int:
     index : int, str, datetime, datetime64 or Timestamp
         Index value, either an integer location between -nobs and nobs, where
         nobs is the number of observations, a string convertible to a datetime
-        or a datetime. A negative location counts from the end, as in Python
+        or a datetime. A date without a time zone is a time in the time zone of
+        the index of s. A negative location counts from the end, as in Python
         indexing, so that -1 is nobs - 1. A non-negative location is returned
         unchanged.
 
@@ -1000,8 +1012,8 @@ def find_index(s: AnyPandas, index: int | DateLike) -> int:
         or a date-like value.
     ValueError
         If index is an integer that is not between -nobs and nobs, is a str
-        that cannot be converted to a date, or is a
-        date that is not in the index of s.
+        that cannot be converted to a date, is a date that is not in the index
+        of s, or appears multiple times in the index of s.
     """
     # Imported here because the validation module imports this module
     from arch.utility._validation import (  # noqa: PLC0415
@@ -1032,10 +1044,20 @@ def find_index(s: AnyPandas, index: int | DateLike) -> int:
             "a value that can be converted to a date",
             _describe(index),
         )
-    loc = np.argwhere(s.index == date_index).squeeze()
-    if loc.size == 0:
+    tz = getattr(s.index, "tz", None)
+    if tz is not None and getattr(date_index, "tzinfo", None) is None:
+        date_index = date_index.tz_localize(tz)
+    locs = np.argwhere(s.index == date_index).squeeze()
+    if locs.size == 0:
         _fail(ValueError, "index", "a date in the index of s", _describe(index))
-    return int(loc)
+    if locs.size > 1:
+        _fail(
+            ValueError,
+            "index",
+            f"a unique date in the index of s (appears {locs.size} times)",
+            _describe(index),
+        )
+    return int(locs)
 
 
 def _is_real_scalar(value: Any) -> bool:

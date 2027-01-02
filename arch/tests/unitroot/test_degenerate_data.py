@@ -347,6 +347,60 @@ def test_zivot_andrews_extreme_scale(trend, scale):
     assert_allclose(ZivotAndrews(scale * y, trend=trend, lags=2).stat, expected)
 
 
+@pytest.mark.parametrize("trend", ["n", "c"])
+@pytest.mark.parametrize("robust", [True, False])
+@pytest.mark.parametrize("overlap", [True, False])
+@pytest.mark.parametrize("debiased", [True, False])
+@pytest.mark.parametrize("scale", [1e-300, 1e-100, 1e100, 1e300])
+def test_variance_ratio_extreme_scale(trend, robust, overlap, debiased, scale):
+    # VarianceRatio forms squared and fourth-power sums of centered increments,
+    # which overflowed or underflowed at extreme scales (producing NaN and
+    # InfeasibleTestException). Use 249 observations (248 differences, divisible
+    # by lags=4) so overlap=False does not warn about dropped observations.
+    y = RANDOM_WALK[:-1]
+    kwargs = {
+        "lags": 4,
+        "trend": trend,
+        "robust": robust,
+        "overlap": overlap,
+        "debiased": debiased,
+    }
+    expected = VarianceRatio(y, **kwargs)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        res = VarianceRatio(scale * y, **kwargs)
+        assert_allclose(res.vr, expected.vr, rtol=1e-13)
+        assert_allclose(res.stat, expected.stat, rtol=1e-13)
+        assert_allclose(res.pvalue, expected.pvalue, rtol=1e-13)
+
+
+@pytest.mark.parametrize("trend", ["n", "c"])
+@pytest.mark.parametrize("robust", [True, False])
+@pytest.mark.parametrize("overlap", [True, False])
+@pytest.mark.parametrize("exponent", [-400, 400])
+def test_variance_ratio_power_of_two_scale(trend, robust, overlap, exponent):
+    y = RANDOM_WALK[:-1]
+    kwargs = {"lags": 4, "trend": trend, "robust": robust, "overlap": overlap}
+    expected = VarianceRatio(y, **kwargs)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        res = VarianceRatio(np.ldexp(y, exponent), **kwargs)
+        assert_allclose(res.vr, expected.vr, rtol=1e-14)
+        assert_allclose(res.stat, expected.stat, rtol=1e-14)
+        assert_allclose(res.pvalue, expected.pvalue, rtol=1e-14)
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+@pytest.mark.parametrize("exponent", [-400, 0, 400])
+def test_variance_ratio_zero_centered_increments_infeasible(exponent):
+    # Exact linear trend has delta_y - mu == 0 identically; rescaling must
+    # handle zero max increment cleanly and still raise InfeasibleTestException.
+    y = np.ldexp(1.0 + 0.5 * np.arange(NOBS), exponent)
+    vr = VarianceRatio(y, lags=2, trend="c", robust=True, overlap=True)
+    with pytest.raises(InfeasibleTestException, match="statistic is nan"):
+        _ = vr.stat
+
+
 def test_linear_algebra_error_is_converted(monkeypatch):
     # A LinAlgError while the statistic is computed raises InfeasibleTestException,
     # every time, on every platform
@@ -562,6 +616,18 @@ def test_phillips_perron_level_does_not_change_statistic(trend, test_type):
     for level, step in ((1e3, 1e-3), (1e3, 1e-6), (1e8, 1.0)):
         res = PhillipsPerron(level + step * e, trend=trend, test_type=test_type)
         assert_allclose(res.stat, expected, rtol=1e-6)
+
+
+@pytest.mark.parametrize("trend", ["c", "ct", "ctt"])
+@pytest.mark.parametrize(("level", "scale"), [(0.0, 1e12), (1e3, 1e-6)])
+def test_adf_selected_lags_do_not_depend_on_units_or_level(level, scale, trend):
+    # Values in dollars and not in trillions of dollars were treated as singular, and
+    # a small variation around a large level as well, or changed the selected lags
+    y = np.random.default_rng(12).standard_normal(1000).cumsum()
+    expected = ADF(y, trend=trend)
+    res = ADF(level + scale * y, trend=trend)
+    assert res.lags == expected.lags
+    assert_allclose(res.stat, expected.stat, rtol=1e-3)
 
 
 def test_check_not_deterministic_short_series():

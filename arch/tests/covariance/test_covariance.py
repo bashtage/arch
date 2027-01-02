@@ -5,6 +5,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pandas as pd
 import pytest
+from scipy.special import spherical_jn
 
 from arch._typing import ArrayLike
 from arch.covariance import kernel as kernel_module
@@ -209,6 +210,16 @@ def test_parzen_auto(data: ArrayLike):
         assert_allclose(pz.kernel_weights, np.array(expected_weights), rtol=1e-4)
 
 
+@pytest.mark.parametrize("bandwidth", [300.0, 1e9])
+def test_qs_large_bandwidth(bandwidth: float):
+    x = np.arange(12.0)
+    weights = QuadraticSpectral(x, bandwidth=bandwidth).kernel_weights
+    z = 6 * np.pi * x[1:] / (5 * bandwidth)
+    # The kernel is 3 * j_1(z) / z, with limit 1 at the origin.
+    assert weights[0] == 1.0
+    assert_allclose(weights[1:], 3 * spherical_jn(1, z) / z, rtol=3e-13)
+
+
 def test_qs_auto(data: ArrayLike):
     qs = QuadraticSpectral(data, force_int=True)
     if data.ndim == 1:
@@ -311,6 +322,13 @@ def test_kernel_estimators():
     assert ZeroLag not in KERNEL_ESTIMATORS.values()
 
 
+@pytest.mark.parametrize("cls", [*ESTIMATORS, ZeroLag])
+def test_estimator_name(cls: type[CovarianceEstimator]):
+    cov = cls(np.arange(10.0))
+    assert cov.name == cls.__name__
+    assert str(cov).startswith(f"Kernel: {cls.__name__}\n")
+
+
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
@@ -397,3 +415,68 @@ SANDWICH_NW_BANDWIDTHS = {
 def test_opt_bandwidth_matches_sandwich(data: ArrayLike, kernel):
     expected = SANDWICH_NW_BANDWIDTHS[(data.ndim, kernel.__name__)]
     assert_allclose(kernel(data).opt_bandwidth, expected, rtol=1e-11)
+
+
+BOUNDED_ESTIMATORS = [
+    est for est in ESTIMATORS if est not in (Andrews, QuadraticSpectral)
+]
+
+
+@pytest.mark.parametrize("cls", BOUNDED_ESTIMATORS)
+@pytest.mark.parametrize("bandwidth", [1e18, float(np.finfo(float).max)])
+@pytest.mark.parametrize("force_int", [False, True])
+def test_bounded_kernel_huge_bandwidth(
+    cls: type[CovarianceEstimator], bandwidth: float, force_int: bool
+) -> None:
+    x = np.array(
+        [[1.0, -0.5], [2.0, 0.25], [-1.5, 1.0], [0.5, -1.25], [3.0, 2.0]],
+        dtype=float,
+    )
+    nobs = x.shape[0]
+    est = cls(x, bandwidth=bandwidth, center=False, force_int=force_int)
+    assert est.kernel_weights.shape == (nobs,)
+    assert_allclose(est.kernel_weights, np.ones(nobs))
+    total = x.sum(axis=0, keepdims=True)
+    expected_long_run = (total.T @ total) / nobs
+    assert_allclose(est.cov.long_run, expected_long_run, rtol=1e-12, atol=1e-12)
+
+    est_centered = cls(x, bandwidth=bandwidth, center=True, force_int=force_int)
+    assert est_centered.kernel_weights.shape == (nobs,)
+    assert_allclose(est_centered.cov.long_run, np.zeros((2, 2)), atol=1e-12)
+
+
+@pytest.mark.parametrize("cls", BOUNDED_ESTIMATORS)
+@pytest.mark.parametrize("bandwidth", [4.0, 4.5, 20.0])
+def test_bounded_kernel_bandwidth_capped_at_nobs(
+    cls: type[CovarianceEstimator], bandwidth: float
+) -> None:
+    rng = np.random.default_rng(12345)
+    x_long = rng.standard_normal((30, 2))
+    nobs = 5
+    x = x_long[:nobs]
+
+    est = cls(x, bandwidth=bandwidth, center=False)
+    ref = cls(x_long, bandwidth=bandwidth, center=False)
+    assert est.kernel_weights.shape == (nobs,)
+    assert_allclose(est.kernel_weights, ref.kernel_weights[:nobs])
+
+    expected_oss = np.zeros((2, 2))
+    for i in range(1, nobs):
+        expected_oss += est.kernel_weights[i] * (x[i:].T @ x[:-i]) / nobs
+    expected_sr = (x.T @ x) / nobs
+    assert_allclose(est.cov.one_sided_strict, expected_oss, rtol=1e-12, atol=1e-12)
+    assert_allclose(
+        est.cov.long_run,
+        expected_sr + expected_oss + expected_oss.T,
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
+
+@pytest.mark.parametrize("cls", BOUNDED_ESTIMATORS)
+def test_bounded_kernel_normal_bandwidth_length(cls: type[CovarianceEstimator]) -> None:
+    rng = np.random.default_rng(54321)
+    x = rng.standard_normal((20, 2))
+    assert cls(x, bandwidth=0.0).kernel_weights.shape == (1,)
+    assert cls(x, bandwidth=3.0).kernel_weights.shape == (4,)
+    assert cls(x, bandwidth=3.4).kernel_weights.shape == (5,)

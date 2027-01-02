@@ -3,6 +3,9 @@ Pure Python implementations of the core recursions in the models. Only used for
 testing and if it is not possible to install the Cython version using
 export ARCH_NO_BINARY=1
 python -m pip install .
+
+The arrays have the same requirements as in recursions.pyx, where the docstrings list
+them, including the minimum lengths.
 """
 
 from arch.compat.numba import jit

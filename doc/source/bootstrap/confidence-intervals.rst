@@ -137,8 +137,8 @@ Confidence Interval Methods
 
     ``conf_int`` can construct two-sided, upper or lower (one-sided) confidence
     intervals.  All examples use two-sided, 95% confidence intervals (the
-    default).  This can be modified using the keyword inputs ``type``
-    (``'upper'``, ``'lower'`` or ``'two-sided'``) and ``size``.
+    default).  This can be modified using the keyword inputs ``tail``
+    (``'two'``, ``'upper'`` or ``'lower'``) and ``size``.
 
 Basic (``basic``)
 ~~~~~~~~~~~~~~~~~
@@ -196,7 +196,7 @@ distribution.  The confidence interval is then
 .. math::
 
     \left[\hat{\theta} + \hat{\sigma}\Phi^{-1}\left(\alpha/2\right),
-    \hat{\theta} - \hat{\sigma}\Phi^{-1}\left(\alpha/2\right), \right]
+    \hat{\theta} - \hat{\sigma}\Phi^{-1}\left(\alpha/2\right) \right]
 
 where :math:`\hat{\sigma}` is the bootstrap estimate of the parameter standard
 error.
@@ -221,12 +221,13 @@ The confidence interval is then
 
 .. math::
 
-    \left[\hat{\theta} + \hat{\sigma}\hat{G}^{-1}\left(\alpha/2\right),
-    \hat{\theta} + \hat{\sigma}\hat{G}^{-1}\left(1-\alpha/2\right), \right]
+    \left[\hat{\theta} - \hat{\sigma}\hat{G}^{-1}\left(1-\alpha/2\right),
+    \hat{\theta} - \hat{\sigma}\hat{G}^{-1}\left(\alpha/2\right) \right]
 
-where :math:`\hat{G}` is the estimated quantile function for the studentized
-data and where :math:`\hat{\sigma}` is a bootstrap estimate of the parameter
-standard error.
+where :math:`\hat{G}^{-1}` is the estimated quantile function of the studentized
+values :math:`(\hat{\theta}_b^\star - \hat{\theta}) / \hat{\sigma}_b^\star`,
+:math:`\hat{\sigma}_b^\star` is the standard error of replication :math:`b` and
+:math:`\hat{\sigma}` is a bootstrap estimate of the parameter standard error.
 
 The version that uses a nested bootstrap is simple to implement although it can
 be slow since it requires :math:`B` inner bootstraps of each of the :math:`B`
@@ -250,7 +251,7 @@ the mathematical formula is beyond the intent of this document.
         mu, sigma, sr = params
         y = 12 * x
         e1 = y - mu
-        e2 = y ** 2.0 - sigma ** 2.0
+        e2 = e1 ** 2.0 / 12 - sigma ** 2.0
         errors = np.vstack((e1, e2)).T
         t = errors.shape[0]
         vcv = errors.T.dot(errors) / t

@@ -148,6 +148,10 @@ _UNIT_ROOT_SINGULAR = (
     "values, or has differences that are exactly a deterministic trend."
 )
 
+# The observations before the first break date of a Zivot-Andrews regression that the
+# lags cannot use, since its regressors are collinear without them
+_ZA_MIN_BREAK_NOBS = {"c": 1, "ct": 2, "t": 3}
+
 
 def _is_reduced_rank(
     x: Float64Array | DataFrame,
@@ -162,7 +166,9 @@ def _is_reduced_rank(
     elif sum(amax(x, axis=0) == amin(x, axis=0)) > 1:
         return True, None
     else:
-        x_rank = matrix_rank(x)
+        # Scale the columns so that the rank does not depend on the units of the data
+        scale = amax(abs(x), axis=0)
+        x_rank = matrix_rank(x / np.where(scale > 0, scale, 1.0))
         return x_rank < x.shape[1], x_rank
 
 
@@ -332,12 +338,13 @@ def _autolag_ols_low_memory(
             b = solve(xpx_sub, xpy[:i])
         except LinAlgError as exc:
             raise InfeasibleTestException(
-                singular_array_error.format(max_lags=maxlag, lag=m - i)
+                singular_array_error.format(max_lags=maxlag, lag=i - m)
             ) from exc
         sigma2[i - m] = squeeze(ypy - b.T @ xpx_sub @ b) / nobs
         if lower_method == "t-stat" and i > m:
             xpxi = inv(xpx_sub)
-            stderr = sqrt(sigma2[i - m] * xpxi[-1, -1])
+            # Use the residual degrees of freedom as in the reported regression
+            stderr = sqrt(sigma2[i - m] * nobs / (nobs - i) * xpxi[-1, -1])
             tstat[i - m] = squeeze(b[-1]) / stderr
         elif lower_method == "maic":
             tau[i - m] = squeeze(b[0]) ** 2 * level_ss / sigma2[i - m]
@@ -420,7 +427,8 @@ def _autolag_ols(
         sigma2[i - startlag] = squeeze(ypy - b.T @ xpx[:i, :i] @ b) / nobs
         if lower_method == "t-stat" and i > startlag:
             xpxi = inv(xpx[:i, :i])
-            stderr = sqrt(sigma2[i - startlag] * xpxi[-1, -1])
+            # Use the residual degrees of freedom as in the reported regression
+            stderr = sqrt(sigma2[i - startlag] * nobs / (nobs - i) * xpxi[-1, -1])
             tstat[i - startlag] = squeeze(b[-1]) / stderr
         elif lower_method == "maic":
             tau[i - startlag] = (
@@ -487,6 +495,9 @@ def _df_select_lags(
                 stacklevel=2,
             )
     assert max_lags is not None
+    if trend != "n":
+        # The regressions have a constant, so the mean of y only adds rounding error
+        y = y - y.mean()
     if low_memory:
         out = _autolag_ols_low_memory(y, max_lags, trend, method)
         return out
@@ -1169,8 +1180,17 @@ class DFGLS(UnitRootTest, metaclass=AbstractDocStringInheritor):
     DFGLS differs from the ADF test in that an initial GLS detrending step
     is used before a trend-less ADF regression is run.
 
-    Critical values and p-values when trend is "c" are identical to
-    the ADF.  When trend is set to "ct", they are from novel simulations.
+    The critical values and p-values are from simulations of this statistic for
+    each trend. When trend is "c", its asymptotic distribution is that of the ADF
+    statistic without trend components ("n"), and not that of the ADF statistic
+    with a constant.
+
+    The critical values depend on the number of observations. The p-values are
+    asymptotic, and are too small in small samples. Without lags, a test that
+    rejects when the p-value is below 5% rejects a random walk 17% of the time
+    with 25 observations and 7.5% of the time with 100, while a test that uses
+    the 5% critical value rejects it 5% of the time. Use the critical values to
+    judge whether to reject the null unless the sample is large.
 
     References
     ----------
@@ -1201,7 +1221,7 @@ class DFGLS(UnitRootTest, metaclass=AbstractDocStringInheritor):
     >>> print(f"{dfgls.stat:0.4f}")
     -2.9036
     >>> print(f"{dfgls.pvalue:0.4f}")
-    0.0442
+    0.0441
     """
 
     def __init__(
@@ -1725,7 +1745,7 @@ class KPSS(UnitRootTest, metaclass=AbstractDocStringInheritor):
                 "automatic bandwidth selection cannot be used. This happens when the "
                 "values of y are too large in scale (such as 1e300)."
             )
-        if s0 <= 0:
+        if s0 == 0:
             raise InfeasibleTestException(
                 "Residuals are all zero and so automatic bandwidth selection cannot "
                 "be used. This is usually an indication that the series being tested "
@@ -1767,7 +1787,10 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
         excluded, int(nobs * trim), must be larger than the number of lags, so
         that trim cannot be 0.
     max_lags : int, optional
-        The maximum number of lags to use when selecting lag length.
+        The maximum number of lags to use when selecting lag length. If omitted
+        or None, the maximum number of lags is 12 * (nobs/100) ** (1/4), rounded
+        up. If more lags are selected than `trim` allows, which can happen in short
+        samples, they are selected again using the largest maximum that it allows.
     method : {"aic", "bic", "t-stat", "maic"}, optional
         The method to use when selecting the lag length. Not case sensitive.
 
@@ -1794,7 +1817,9 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
 
     Notes
     -----
-    H0 = unit root with a single structural break
+    H0 = unit root without a structural break
+
+    H1 = trend stationary with a single structural break
 
     Algorithm follows Baum (2004/2015) approximation to original
     Zivot-Andrews method. Rather than performing an autolag regression at
@@ -1806,6 +1831,9 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
     statistics than the original Zivot-Andrews method.
 
     No attempt has been made to characterize the size/power trade-off.
+
+    The p-values and critical values are simulated with trim=0.15 and no lags.
+    They are approximate for other values of trim.
 
     Based on the description in Zivot and Andrews [3]_. See [2]_ for
     a general discussion of unit root tests. Code tested against Baum [1]_.
@@ -1842,7 +1870,7 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
         self._test_name = "Zivot-Andrews"
         self._all_stats = full(self._y.shape[0], nan)
         self._null_hypothesis = (
-            "The process contains a unit root with a single structural break."
+            "The process contains a unit root without a structural break."
         )
         self._alternative_hypothesis = "The process is trend and break stationary."
         self._validate()
@@ -1877,11 +1905,9 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
 
         self._check_nobs("Zivot-Andrews", limit)
         # The break dummies need observations before the first break date, which is
-        # int(nobs * trim) + 1. The regressors are collinear unless there are at
-        # least 1 (trend "c"), 2 (trend "ct") or 3 (trend "t") observations before the
-        # break that are not used by the lags.
+        # int(nobs * trim) + 1, that are not used by the lags
         lags = 0 if self._lags is None else self._lags
-        required = lags + {"c": 1, "ct": 2, "t": 3}[self._trend]
+        required = lags + _ZA_MIN_BREAK_NOBS[self._trend]
         if int(nobs * self._trim) < required:
             raise InfeasibleTestException(
                 f"trim must be large enough that int(nobs * trim) is at least "
@@ -1906,6 +1932,10 @@ class ZivotAndrews(UnitRootTest, metaclass=AbstractDocStringInheritor):
             baselags = self._lags
         else:
             adf = ADF(self._y, max_lags=self._max_lags, trend="ct", method=self._method)
+            max_lags = int(nobs * trim) - _ZA_MIN_BREAK_NOBS[trend]
+            if self._max_lags is None and adf.lags > max_lags:
+                # The default maximum is too large for the first break date
+                adf = ADF(self._y, max_lags=max_lags, trend="ct", method=self._method)
             self._lags = baselags = adf.lags
 
         trimcnt = int(nobs * trim)
@@ -2159,22 +2189,36 @@ class VarianceRatio(UnitRootTest, metaclass=AbstractDocStringInheritor):
         # The observations dropped from the end of y are not used
         self._nobs = nobs
         if trend == "n":
-            mu = 0
+            mu = 0.0
         else:
             mu = (y[-1] - y[0]) / (nobs - 1)
 
         delta_y = diff(y)
         nq = delta_y.shape[0]
-        sigma2_1 = sum((delta_y - mu) ** 2.0) / nq
+        centered_1 = delta_y - mu
 
         if not overlap:
             delta_y_q = y[q::q] - y[0:-q:q]
-            sigma2_q = sum((delta_y_q - q * mu) ** 2.0) / nq
             self._summary_text = ["Computed with non-overlapping blocks"]
         else:
             delta_y_q = y[q:] - y[:-q]
-            sigma2_q = sum((delta_y_q - q * mu) ** 2.0) / (nq * q)
             self._summary_text = ["Computed with overlapping blocks"]
+        centered_q = delta_y_q - q * mu
+
+        # Rescale increments by an exact power of 2 before forming squares and
+        # fourth powers so scale-invariant ratios avoid overflow/underflow
+        # without introducing rounding error at ordinary scales.
+        largest = float(amax(abs(centered_1)))
+        if np.isfinite(largest) and largest > 0.0:
+            exponent = -int(np.frexp(largest)[1])
+            centered_1 = np.ldexp(centered_1, exponent)
+            centered_q = np.ldexp(centered_q, exponent)
+
+        sigma2_1 = sum(centered_1**2.0) / nq
+        if not overlap:
+            sigma2_q = sum(centered_q**2.0) / nq
+        else:
+            sigma2_q = sum(centered_q**2.0) / (nq * q)
 
         if debiased and overlap:
             if trend == "n":
@@ -2189,20 +2233,22 @@ class VarianceRatio(UnitRootTest, metaclass=AbstractDocStringInheritor):
             sigma2_q *= (nq * q) / m
             self._summary_text = ["Computed with overlapping blocks (de-biased)"]
 
-        if not overlap:
-            self._stat_variance = 2.0 * (q - 1)
-        elif not robust:
-            # GH 286, CLM 2.4.39
-            self._stat_variance = (2 * (2 * q - 1) * (q - 1)) / (3 * q)
-        else:
-            z2 = (delta_y - mu) ** 2.0
+        if robust:
+            z2 = centered_1**2.0
             scale = sum(z2) ** 2.0
+            # GH 286, CLM 2.4.43. Without overlap, a share 1 - k / q of the pairs of
+            # increments k apart is in the same block, and each pair is used once
+            power = 2.0 if overlap else 1.0
             theta = 0.0
             for k in range(1, q):
                 delta = nq * z2[k:] @ z2[:-k] / scale
-                # GH 286, CLM 2.4.43
-                theta += 4 * (1 - k / q) ** 2.0 * delta
+                theta += 4 * (1 - k / q) ** power * delta
             self._stat_variance = theta
+        elif not overlap:
+            self._stat_variance = 2.0 * (q - 1)
+        else:
+            # GH 286, CLM 2.4.39
+            self._stat_variance = (2 * (2 * q - 1) * (q - 1)) / (3 * q)
         self._vr = sigma2_q / sigma2_1
         assert self._vr is not None
 
@@ -2545,8 +2591,9 @@ def auto_bandwidth(
     TypeError
         If `y` cannot be converted to numbers or `kernel` is not a str.
     ValueError
-        If `y` is not 1-d, has fewer than 2 observations or contains NaN or inf, or
-        `kernel` is not one of the options.
+        If `y` is not 1-d, has fewer than 2 observations or contains NaN or inf,
+        `kernel` is not one of the options, or the zero-frequency variance
+        estimate is zero (for example when `y` is all zeros).
     """
     y_arr = to_array_1d(check_array("y", y, ndim=1, min_length=2))
 
@@ -2564,6 +2611,15 @@ def auto_bandwidth(
             "andrews": "qs",
         },
     )
+    largest = float(np.max(np.abs(y_arr)))
+    if largest == 0.0:
+        raise ValueError(
+            "auto_bandwidth cannot estimate the bandwidth because y is all zeros"
+        )
+    # Scaling by a power of 2 is exact so normal-scale inputs keep identical ratios,
+    # while very large or very small scales avoid overflow or underflow when squared.
+    y_arr = np.ldexp(y_arr, -int(np.frexp(largest)[1]))
+
     n_power = {"ba": 2 / 9, "pa": 4 / 25, "qs": 2 / 25}[kernel]
 
     n = int(4 * ((len(y_arr) / 100) ** n_power))
@@ -2571,6 +2627,11 @@ def auto_bandwidth(
 
     sigma_m1 = sig[1 : len(sig)]  # sigma without the 1st element
     s0 = sig[0] + 2 * sum(sigma_m1)
+    if s0 == 0.0:
+        raise ValueError(
+            "auto_bandwidth cannot estimate the bandwidth because the "
+            "long-run variance denominator is zero"
+        )
 
     if kernel == "ba":
         s1 = 0.0

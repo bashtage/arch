@@ -34,14 +34,15 @@ The function that returns the parameters.
 
 Like all applications of the bootstrap, it is important to choose a bootstrap
 that captures the dependence in the data.  This example uses the stationary
-bootstrap with an average block size of 12.
+bootstrap with an average block size of 12.  Setting the seed makes the
+estimated covariance matrix reproducible.
 
 .. code-block:: python
 
     import pandas as pd
     from arch.bootstrap import StationaryBootstrap
 
-    bs = StationaryBootstrap(12, returns)
+    bs = StationaryBootstrap(12, returns, seed=0)
     param_cov = bs.cov(sharpe_ratio)
     index = ['mu', 'sigma', 'SR']
     params = sharpe_ratio(returns)
@@ -60,9 +61,9 @@ The output is
 
     >>> param_cov
                   mu     sigma        SR
-    mu     12.521785 -3.272164  0.941381
-    sigma  -3.272164  2.137770 -0.280233
-    SR      0.941381 -0.280233  0.072791
+    mu     13.242040 -3.470657  1.009999
+    sigma  -3.470657  2.092008 -0.297068
+    SR      1.009999 -0.297068  0.079255
 
 .. note::
 

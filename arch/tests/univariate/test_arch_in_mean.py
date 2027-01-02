@@ -8,6 +8,7 @@ from arch.data import sp500
 from arch.univariate import ARCHInMean, Normal
 from arch.univariate.recursions_python import ARCHInMeanRecursion
 from arch.univariate.volatility import (
+    APARCH,
     ARCH,
     EGARCH,
     FIAPARCH,
@@ -15,7 +16,9 @@ from arch.univariate.volatility import (
     GARCH,
     HARCH,
     NGARCH,
+    ConstantVariance,
     EWMAVariance,
+    FixedVariance,
     MIDASHyperbolic,
     RiskMetrics2006,
 )
@@ -223,6 +226,16 @@ def test_not_updateable():
         _ = ARCHInMean(SP500, volatility=nug)
 
 
+@pytest.mark.parametrize(
+    "volatility",
+    [None, ConstantVariance(), FixedVariance(np.ones(SP500.shape[0])), APARCH()],
+    ids=["default", "constant", "fixed", "aparch"],
+)
+def test_no_updater(volatility):
+    with pytest.raises(ValueError, match=r"not updateable.*, ``volatility=GARCH\(\)``"):
+        ARCHInMean(SP500, volatility=volatility)
+
+
 def test_wrong_process():
 
     with pytest.raises(TypeError, match=r"updater must be a VolatilityUpdater"):
@@ -334,3 +347,47 @@ def test_in_mean_fix_resid_and_volatility(form, spec):
     params = np.r_[np.full(k, 0.02), 0.15, 0.05, 0.08, 0.9]
     res = mod.fix(params)
     _assert_in_mean_result(res, mod, spec, form, params)
+
+
+@pytest.mark.parametrize("form", ["log", "vol", 1.5])
+@pytest.mark.parametrize(("nobs", "burn"), [(2, 0), (2, 1), (1, 2)])
+def test_simulate_short_path_vector_initial_value(form, nobs, burn):
+    gim = ARCHInMean(lags=4, volatility=GARCH(), form=form)
+    params = np.array([0.1, 0.2, 0.1, 0.05, 0.05, 0.1, 0.1, 0.1, 0.8])
+    initial = np.array([1.0, 2.0, 3.0, 4.0])
+    sim = gim.simulate(params, nobs=nobs, burn=burn, initial_value=initial)
+    full = gim.simulate(params, nobs=6, burn=0, initial_value=initial)
+    assert sim.shape == (nobs, 3)
+    assert_allclose(sim["data"].to_numpy(), initial[burn : burn + nobs])
+    assert_allclose(
+        sim["data"].to_numpy(), full["data"].iloc[burn : burn + nobs].to_numpy()
+    )
+
+
+@pytest.mark.parametrize("process", [GARCH, EGARCH])
+def test_reassign_volatility_matches_fresh(process):
+    y = SP500.iloc[-400:]
+    mod = ARCHInMean(y, lags=1, volatility=GARCH())
+    first = mod.fit(disp="off", backcast=1.5)
+    mod.volatility = process(1, 1, 1)
+
+    fresh = ARCHInMean(y, lags=1, volatility=process(1, 1, 1))
+    result = mod.fit(disp="off")
+    expected = fresh.fit(disp="off")
+    assert_allclose(result.params, expected.params)
+    assert_allclose(result.loglikelihood, expected.loglikelihood)
+    assert_allclose(result.conditional_volatility, expected.conditional_volatility)
+    assert_allclose(mod.fix(expected.params).resid, fresh.fix(expected.params).resid)
+    assert isinstance(first.model.volatility, GARCH)
+    assert first.model.volatility.o == 0
+
+
+def test_reassign_volatility_rejects_invalid():
+    vol = GARCH()
+    mod = ARCHInMean(SP500.iloc[-400:], volatility=vol)
+    with pytest.raises(ValueError, match="not updateable"):
+        mod.volatility = ConstantVariance()
+    with pytest.raises(TypeError, match="volatility"):
+        mod.volatility = "GARCH"
+    assert mod.volatility is vol
+    assert mod._volatility_updater is vol.volatility_updater

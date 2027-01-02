@@ -69,6 +69,9 @@ from arch.univariate import (
     SkewStudent,
     StudentsT,
     ZeroMean,
+    christoffersen_conditional_coverage,
+    kupiec_pof,
+    var_exceptions,
 )
 from arch.utility.cov import cov_nw
 from arch.utility.timeseries import add_trend
@@ -470,6 +473,43 @@ def volatility_integer_parameters(d: dict[str, Any]) -> dict[str, Any]:
     sigma2 = np.empty(NOBS)
     const.compute_variance(d["params"][:1], resids, sigma2, 1.0, np.ones((NOBS, 2)))
     out["constant"] = sigma2
+    return out
+
+
+def _forecast_arrays() -> dict[str, np.ndarray]:
+    return {
+        "params": np.array([20.0, 0.0, 1.0]),
+        "resids": _garch_counts(),
+        "backcast": np.array(200.0),
+        "var_bounds": np.column_stack((np.ones(NOBS), np.full(NOBS, 250.0))),
+    }
+
+
+@case(_forecast_arrays, kinds=("int64", "int32", "uint8"))
+def volatility_forecasts(d: dict[str, Any]) -> dict[str, Any]:
+    out = {}
+    args = (d["params"], d["resids"], d["backcast"], d["var_bounds"])
+    for method in ("analytic", "simulation", "bootstrap"):
+        forecast = GARCH(1, 0, 1).forecast(
+            *args,
+            horizon=3,
+            start=200,
+            method=method,
+            simulations=10,
+            rng=RandomState(0).standard_normal,
+            random_state=RandomState(0),
+        )
+        out[method] = forecast.forecasts
+    return out
+
+
+@case(lambda: {"returns": _garch_counts(), "var": np.full(NOBS, 20.0)})
+def var_backtests(d: dict[str, Any]) -> dict[str, Any]:
+    # There are no exceptions, but -returns of unsigned integers wraps to large values
+    returns, var = d["returns"], d["var"]
+    out = {"exceptions": var_exceptions(returns, var)}
+    for test in (kupiec_pof, christoffersen_conditional_coverage):
+        out[test.__name__] = test(returns, var).stat
     return out
 
 

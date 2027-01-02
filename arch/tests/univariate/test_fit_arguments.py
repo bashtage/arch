@@ -6,7 +6,18 @@ from numpy.testing import assert_allclose
 import pandas as pd
 import pytest
 
-from arch.univariate import ARX, GARCH, ConstantMean, FixedVariance, MAMean, arch_model
+import arch.data.sp500
+from arch.univariate import (
+    ARX,
+    EGARCH,
+    GARCH,
+    ARCHInMean,
+    ConstantMean,
+    FixedVariance,
+    MAMean,
+    RiskMetrics2006,
+    arch_model,
+)
 from arch.utility.exceptions import ConvergenceWarning, StartingValueWarning
 
 
@@ -69,6 +80,16 @@ def test_valid_starting_values_used(returns):
         disp="off", starting_values=sv, options={"maxiter": 0}, show_warning=False
     )
     assert_allclose(res.params, sv)
+
+
+def test_failed_optimizer_returns_best_point():
+    # The optimizer can fail for this sample after it leaves the region of the
+    # optimum. The result is then at least as good as the first iterate.
+    sp500 = 100 * arch.data.sp500.load()["Adj Close"].pct_change().dropna()
+    mod = ConstantMean(sp500.iloc[750:1750], volatility=EGARCH(2, 2, 2))
+    first = mod.fit(disp="off", show_warning=False, options={"maxiter": 1})
+    res = mod.fit(disp="off", show_warning=False)
+    assert res.loglikelihood >= first.loglikelihood
 
 
 def test_invalid_starting_values_fit_matches_default_fit(returns):
@@ -169,6 +190,19 @@ def test_forecast_start_types(indexed, kind):
     assert fcast.mean.shape[0] == indexed.shape[0] - 150
     assert_allclose(fcast.mean.to_numpy(), ref.mean.to_numpy())
     assert_allclose(fcast.variance.to_numpy(), ref.variance.to_numpy())
+
+
+@pytest.mark.parametrize(
+    "tz", [None, "UTC", "Europe/London", "Asia/Tokyo", "America/New_York"]
+)
+def test_dates_are_in_time_zone_of_index(returns, tz):
+    # The same rows are selected in any time zone, in winter and in summer
+    y = returns.tz_localize(tz)
+    res = ConstantMean(y).fit(disp="off", first_obs="2000-01-01", last_obs="2001-07-01")
+    assert res.fit_start == 0
+    assert res.fit_stop == returns.index.get_loc("2001-07-01")
+    fcast = res.forecast(start="2000-07-01")
+    assert fcast.mean.index[0] == y.index[returns.index.get_loc("2000-07-01")]
 
 
 @pytest.mark.parametrize("kind", ["date", "period", "datetime"])
@@ -312,3 +346,28 @@ def test_cov_type_changes_standard_errors(returns):
     # robust covariance: H^{-1} S H^{-1}, classic: H^{-1}, from the same estimates
     assert_allclose(robust.params, classic.params, rtol=1e-8)
     assert np.all(np.abs(robust.std_err / classic.std_err - 1) > 1e-4)
+
+
+@pytest.mark.parametrize("mean", [ConstantMean, ARCHInMean])
+def test_new_volatility_discards_backcast(returns, mean):
+    # The backcast of a GARCH process is a variance, and that of EGARCH is its log
+    mod = mean(returns, volatility=GARCH())
+    mod.fit(disp="off", backcast=1.5)
+    mod.volatility = EGARCH(1, 1, 1)
+    fresh = mean(returns, volatility=EGARCH(1, 1, 1))
+    # With maxiter=0 the optimizer returns the starting values
+    options = {"maxiter": 0}
+    params = fresh.fit(disp="off", options=options, show_warning=False).params
+    params = params.to_numpy()
+    assert_allclose(mod.compute_param_cov(params), fresh.compute_param_cov(params))
+
+
+def test_new_volatility_discards_fit_backcast(returns):
+    # RiskMetrics2006 uses one backcast for each component
+    mod = ConstantMean(returns, volatility=GARCH())
+    mod.fit(disp="off", backcast=1.5)
+    mod.volatility = RiskMetrics2006()
+    fresh = ConstantMean(returns, volatility=RiskMetrics2006())
+    params = np.array([0.05])
+    forecast = mod.forecast(params).variance
+    assert_allclose(forecast, fresh.forecast(params).variance)

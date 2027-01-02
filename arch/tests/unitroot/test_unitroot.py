@@ -116,10 +116,11 @@ class TestUnitRoot:
             assert_almost_equal(v, adf_cv[k])
 
     def test_adf_auto_t_stat(self):
+        # adfuller in statsmodels also selects 10 lags
         adf = ADF(self.inflation, method="t-stat")
-        assert_equal(adf.lags, 11)
+        assert_equal(adf.lags, 10)
         adf2 = ADF(self.inflation, method="t-stat", low_memory=True)
-        assert_equal(adf2.lags, 11)
+        assert_equal(adf2.lags, 10)
         old_stat = adf.stat
         adf = ADF(self.inflation, method="t-stat", lags=adf.lags + 1)
         assert adf.stat != old_stat
@@ -231,6 +232,35 @@ class TestUnitRoot:
             self.inflation, max_lags=max_lags, method="MAIC", low_memory=low_memory
         )
         assert_equal(dfgls.lags, lag)
+
+    @pytest.mark.parametrize("low_memory", [False, True])
+    @pytest.mark.parametrize("trend", ["n", "c", "ct", "ctt"])
+    def test_tstat_lag_selection_small_sample(self, trend, low_memory):
+        # Compare to the t-statistics of regressions estimated on the common sample
+        y = np.cumsum(RandomState(30).standard_normal(30))
+        max_lags = 9
+        delta_y = np.diff(y)
+        lhs = delta_y[max_lags:]
+        nobs = lhs.shape[0]
+        time = np.arange(1, nobs + 1)
+        order = 0 if trend == "n" else len(trend)
+        det = [time**i for i in range(order)]
+        lagged = [delta_y[max_lags - i : -i] for i in range(1, max_lags + 1)]
+        expected_lag, expected_tstat = 0, np.inf
+        for lag in range(1, max_lags + 1):
+            rhs = np.column_stack([y[max_lags:-1], *det, *lagged[:lag]])
+            tstat = OLS(lhs, rhs).fit().tvalues[-1]
+            if np.abs(tstat) >= stats.norm.ppf(0.95):
+                expected_lag, expected_tstat = lag, tstat
+        tstat, lag = _df_select_lags(
+            y, trend, max_lags, "t-stat", low_memory=low_memory
+        )
+        assert_equal(lag, expected_lag)
+        assert_allclose(tstat, expected_tstat)
+        adf = ADF(
+            y, trend=trend, max_lags=max_lags, method="t-stat", low_memory=low_memory
+        )
+        assert_equal(adf.lags, expected_lag)
 
     def test_dfgls_auto_low_memory(self):
         y = np.cumsum(self.rng.standard_normal(200000))
@@ -601,6 +631,8 @@ kpss_autolag_data = (
     (dataset_loader(nile)["volume"], "c", 5),
     (dataset_loader(randhie)["lncoins"], "ct", 75),
     (dataset_loader(modechoice)["invt"], "ct", 18),
+    # Differenced noise, where the sum of the autocovariances is negative
+    (np.diff(np.random.default_rng(7).standard_normal(101)), "c", 25),
 )
 
 
@@ -640,7 +672,7 @@ class ZATestResult(NamedTuple):
 series = {
     "REAL_GNP": ZATestResult(
         stat=-5.57615,
-        pvalue=0.00312,
+        pvalue=0.00348,
         lags=8,
         trend="c",
         max_lags=None,
@@ -649,7 +681,7 @@ series = {
     ),
     "GNP_DEFLATOR": ZATestResult(
         stat=-4.12155,
-        pvalue=0.28024,
+        pvalue=0.26011,
         lags=None,
         trend="c",
         max_lags=8,
@@ -658,7 +690,7 @@ series = {
     ),
     "STOCK_PRICES": ZATestResult(
         stat=-5.60689,
-        pvalue=0.00894,
+        pvalue=0.00953,
         lags=None,
         trend="ct",
         max_lags=8,
@@ -667,7 +699,7 @@ series = {
     ),
     "REAL_GNP_QTR": ZATestResult(
         stat=-3.02761,
-        pvalue=0.63993,
+        pvalue=0.62164,
         lags=None,
         trend="t",
         max_lags=12,
@@ -676,7 +708,7 @@ series = {
     ),
     "RAND10000": ZATestResult(
         stat=-3.48223,
-        pvalue=0.69111,
+        pvalue=0.64695,
         lags=None,
         trend="c",
         max_lags=None,
@@ -704,6 +736,27 @@ def test_zivot_andrews(series_name):
     assert_almost_equal(za.pvalue, result.pvalue, decimal=3)
     assert_equal(za.lags, result.actual_lags)
     assert isinstance(za.__repr__(), str)
+
+
+def test_zivot_andrews_hypotheses():
+    # Zivot and Andrews (1992, p. 252): the null "is a unit-root process with drift
+    # that excludes any structural change". The break is only in the alternative.
+    y = np.random.default_rng(0).standard_normal(200).cumsum()
+    za = ZivotAndrews(y, lags=0)
+    null = "The process contains a unit root without a structural break."
+    assert za.null_hypothesis == null
+    assert za.alternative_hypothesis == "The process is trend and break stationary."
+    assert f"Null Hypothesis: {null}" in str(za)
+
+
+@pytest.mark.parametrize(("trend", "max_lags"), [("c", 6), ("ct", 5), ("t", 4)])
+def test_zivot_andrews_default_lags_short_series(trend, max_lags):
+    # The ADF selects 9 of at most 11 lags, and the first break is after 7 observations
+    y = np.random.default_rng(34).standard_normal(50).cumsum()
+    assert_equal(ADF(y, trend="ct").lags, 9)
+    za = ZivotAndrews(y, trend=trend)
+    assert np.isfinite(za.stat)
+    assert_equal(za.lags, ADF(y, trend="ct", max_lags=max_lags).lags)
 
 
 def test_zivot_andrews_error():
@@ -771,6 +824,38 @@ def test_bw_selection_scale_invariant(kernel, expected):
     # cointReg::getBandwidthNW gives the same bandwidths for the series over 10
     scaled = np.asarray(REAL_TIME_SERIES) / 10
     assert_allclose(auto_bandwidth(scaled, kernel=kernel), expected, rtol=1e-6)
+
+
+@pytest.mark.parametrize("kernel", ["ba", "pa", "qs"])
+def test_bw_selection_extreme_scale(kernel):
+    y = np.asarray(REAL_TIME_SERIES, dtype=float)
+    expected = auto_bandwidth(y, kernel=kernel)
+    scales = (1e-200, 1e-150, 1e-100, 1e100, 1e150, 1e200, 2.0**-600, 2.0**600)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for scale in scales:
+            bw = auto_bandwidth(scale * y, kernel=kernel)
+            assert np.isfinite(bw)
+            assert_allclose(bw, expected, rtol=1e-13)
+        for power_of_two in (2.0**-600, 2.0**600):
+            assert auto_bandwidth(power_of_two * y, kernel=kernel) == expected
+
+
+@pytest.mark.parametrize("kernel", ["ba", "pa", "qs"])
+def test_bw_selection_zero_series_raises(kernel):
+    with pytest.raises(ValueError, match=r"auto_bandwidth cannot estimate"):
+        auto_bandwidth(np.zeros(20), kernel=kernel)
+    with pytest.raises(ValueError, match=r"auto_bandwidth cannot estimate"):
+        auto_bandwidth(np.zeros(2), kernel=kernel)
+
+
+@pytest.mark.parametrize("kernel", ["ba", "pa", "qs"])
+def test_bw_selection_zero_denominator_raises(kernel):
+    # sig[0] = 2, sig[1] = -1, sig[2] = 0 -> s0 = 2 + 2 * (-1) = 0
+    y = np.array([1.0, -1.0])
+    for scale in (1.0, 1e-200, 1e200):
+        with pytest.raises(ValueError, match=r"auto_bandwidth cannot estimate"):
+            auto_bandwidth(scale * y, kernel=kernel)
 
 
 def test_invalid_trend():
@@ -864,9 +949,24 @@ def test_low_memory_singular():
     rng = np.random.default_rng(1234)
     x[:3] = rng.standard_normal()
     x[-3:] = rng.standard_normal()
-    match = "The maximum lag you are"
+    match = (
+        r"The maximum lag you are considering \(10\) results in an ADF regression "
+        r"with a\nsingular regressor matrix after including 3 lags"
+    )
     with pytest.raises(InfeasibleTestException, match=match):
         _ = ADF(x, max_lags=10, low_memory=True).stat
+
+
+def test_low_memory_singular_lag_count():
+    # The lagged differences are exactly 0, so the solver fails on every platform
+    z = np.ones(20)
+    z[-1] = 2.0
+    match = (
+        r"The maximum lag you are considering \(3\) results in an ADF regression "
+        r"with a\nsingular regressor matrix after including 1 lags"
+    )
+    with pytest.raises(InfeasibleTestException, match=match):
+        _ = ADF(z, trend="n", max_lags=3, low_memory=True).stat
 
 
 @pytest.mark.parametrize("method", ["aic", "bic", "t-stat", "maic"])
@@ -981,3 +1081,24 @@ def test_variance_ratio_nobs_without_overlap():
     assert first.nobs == 97
     assert_allclose(vr.stat, first.stat, rtol=1e-12)
     assert_allclose(vr.vr, first.vr, rtol=1e-12)
+
+
+@pytest.mark.parametrize("trend", ["n", "c"])
+@pytest.mark.parametrize("q", [2, 5])
+def test_variance_ratio_robust_without_overlap(q, trend):
+    # robust was ignored when overlap is False. VR - 1 is a sum over the pairs of
+    # increments that are in the same block, 1 - k / q of the pairs k apart
+    rng = np.random.default_rng(0)
+    e = rng.standard_normal(500) * np.repeat([1.0, 3.0], 250)
+    y = np.r_[0.0, np.cumsum(e)]
+    vr = VarianceRatio(y, lags=q, trend=trend, overlap=False, robust=True)
+
+    z2 = (e - (e.mean() if trend == "c" else 0.0)) ** 2
+    delta = [500 * z2[k:] @ z2[:-k] / z2.sum() ** 2 for k in range(1, q)]
+    theta = 4 * sum((1 - k / q) * d for k, d in enumerate(delta, 1))
+    assert_allclose(vr.stat, np.sqrt(500) * (vr.vr - 1) / np.sqrt(theta), rtol=1e-10)
+
+    # The variance is unchanged if robust is False
+    vr = VarianceRatio(y, lags=q, trend=trend, overlap=False, robust=False)
+    expected = np.sqrt(500) * (vr.vr - 1) / np.sqrt(2 * (q - 1))
+    assert_allclose(vr.stat, expected, rtol=1e-10)
