@@ -198,6 +198,15 @@ Changes that alter results
   interval for the variance was 10% of the exact bound, and is now 96% of it.
   Nonparametric and semiparametric intervals do not change. Contributed by
   louis75aubin-prog (:issue:`1079`).
+- :class:`~arch.bootstrap.MCS` treats models with identical losses as equally good, and
+  all copies of a model have the same p-value. With a model entered twice,
+  ``method="r"`` usually raised a ``RuntimeError`` or gave the two copies different
+  p-values, and ``method="max"`` could exclude both and return an empty set. When the
+  last models left with ``method="max"`` are different but have exactly the same mean
+  loss, one of them now has a p-value of 1, as with ``method="r"``. If the losses of two
+  models differ by a constant, ``method="r"`` issues the same ``RuntimeWarning`` as
+  ``method="max"`` instead of a division by zero warning from NumPy. Contributed by
+  yinbowen-dc (:issue:`1089`, :issue:`1099`).
 - The bounds of ``omega`` in :class:`~arch.univariate.EGARCH` with ``q`` of 1 or more
   now always include 0. When the mean squared residual was above 1e4, for example with
   returns in basis points, or below 1e-4, the bounds could exclude the optimum, and the
